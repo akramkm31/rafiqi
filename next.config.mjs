@@ -6,6 +6,10 @@ const nextConfig = {
   async redirects() {
     return [{ source: "/dashboard", destination: "/accueil", permanent: false }];
   },
+  experimental: {
+    // Server Actions behind the host's reverse proxy.
+    serverActions: { allowedOrigins: ["rafiqi.gosto.online"] },
+  },
   cacheComponents: true,
   partialPrefetching: true,
 };
