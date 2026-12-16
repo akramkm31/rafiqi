@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { TICKET_STATUSES, type TicketStatus } from "@/features/support/schema";
 import { checkKey, clearCookie, isAdmin, sessionCookie } from "@/server/desk/auth";
 import { adminData, announce, DeskError, deleteTicket, setStatus, teamReply, unannounce } from "@/server/desk/store";
+import { addMember, listMembers, removeMember } from "@/server/desk/members";
 import { adminListRequests, adminRemoveRequest } from "@/server/friends/store";
 
 const headers = { "Cache-Control": "no-store" };
@@ -19,7 +20,7 @@ export async function GET(request: Request) {
   await connection();
   try {
     if (!(await isAdmin(request))) throw new DeskError("unauthorized", 401);
-    return Response.json({ ...(await adminData()), requests: await adminListRequests() }, { headers });
+    return Response.json({ ...(await adminData()), requests: await adminListRequests(), members: await listMembers() }, { headers });
   } catch (e) {
     return failure(e);
   }
@@ -60,6 +61,8 @@ export async function POST(request: Request) {
       case "announce": await announce(text(b.title, 140), text(b.body, 2000)); break;
       case "unannounce": await unannounce(text(b.id, 64)); break;
       case "removeRequest": if (!(await adminRemoveRequest(text(b.id, 64)))) throw new DeskError("unknown", 404); break;
+      case "memberAdd": await addMember(b); break;
+      case "memberRemove": await removeMember(text(b.id, 64)); break;
       default: throw new DeskError("validation", 400);
     }
     return Response.json({ ok: true }, { headers });

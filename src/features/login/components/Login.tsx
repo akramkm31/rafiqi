@@ -8,12 +8,12 @@ import { Icon } from "@/components/ui/Icon";
 import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
 import { useHydrated } from "@/hooks/useHydrated";
 import { useLang } from "@/hooks/useLang";
-import { loadAccount, normalizeMatricule } from "@/lib/account";
+import { loadAccount, normalizeMatricule, saveAccount, type Account } from "@/lib/account";
 import { LANGS } from "@/i18n/copy";
 import { tc, type CKey } from "@/i18n/copyCare";
 import { useDemo } from "@/lib/store3";
 import { SavedAccounts } from "@/features/session/components/Session";
-import { resume, savedAccounts } from "@/lib/session";
+import { logout, resume, savedAccounts } from "@/lib/session";
 
 const MAX_FAILS = 5;
 const LOCK_MS = 15 * 60_000;
@@ -58,21 +58,43 @@ function Form({ lang }: { lang: ReturnType<typeof useLang>[0] }) {
   const [msg, setMsg] = useState<{ key: CKey; vars?: Record<string, number> } | null>(null);
   const [account] = useState(() => loadAccount());
 
-  const submit = (e: React.FormEvent) => {
+  const [busy, setBusy] = useState(false);
+
+  /** A student added by the administration. Whoever is logged in on this device is put aside first. */
+  const loginAsMember = async () => {
+    try {
+      const res = await fetch("/api/members", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ matricule: mat, birthDate: birth }) });
+      if (!res.ok) return false;
+      const { member } = (await res.json()) as { member: Pick<Account, "matricule" | "birthDate" | "firstName" | "lastName"> };
+      if (!logout()) return false;
+      saveAccount({ ...member, status: "unverified", createdAt: new Date().toISOString() });
+      return loadAccount()?.matricule === member.matricule;
+    } catch (err) {
+      console.error("login: member check failed", err);
+      return false;
+    }
+  };
+
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     const lockedMs = demo.login.until ? demo.login.until - Date.now() : 0;
     if (lockedMs > 0) { setMsg({ key: "lg.locked", vars: { m: Math.ceil(lockedMs / 60_000) } }); return; }
     const stored = savedAccounts();
     const mine = stored.find((a) => a.matricule && a.birthDate === birth && normalizeMatricule(a.matricule) === normalizeMatricule(mat));
     if (mine && resume(mine.id)) { window.location.replace("/accueil"); return; }
-    if ((!account || account.status === "visitor") && stored.length === 0) { setMsg({ key: "lg.none" }); return; }
-    if (account && account.status !== "visitor" && !account.birthDate) { setMsg({ key: "lg.noBirth" }); return; }
     const ok = !!account?.birthDate && normalizeMatricule(account.matricule ?? "") === normalizeMatricule(mat) && account.birthDate === birth;
     if (ok) {
       update((d) => ({ ...d, login: { fails: 0 } }));
       router.push("/accueil");
       return;
     }
+    setBusy(true);
+    const member = await loginAsMember();
+    if (member) { window.location.replace("/accueil"); return; }
+    setBusy(false);
+    if ((!account || account.status === "visitor") && stored.length === 0) { setMsg({ key: "lg.none" }); return; }
+    if (account && account.status !== "visitor" && !account.birthDate) { setMsg({ key: "lg.noBirth" }); return; }
     const fails = demo.login.fails + 1;
     const until = fails >= MAX_FAILS ? Date.now() + LOCK_MS : undefined;
     update((d) => ({ ...d, login: { fails: until ? 0 : fails, until } }));
@@ -105,7 +127,7 @@ function Form({ lang }: { lang: ReturnType<typeof useLang>[0] }) {
               <input id={`${uid}-b`} type="date" value={birth} onChange={(e) => setBirth(e.target.value)} autoComplete="bday" required className={inputBase} />
             </div>
             {msg && <p role="alert" className="rounded-2xl bg-danger-100 px-4 py-3 text-sm font-semibold text-danger-600">{tc(lang, msg.key, msg.vars)}</p>}
-            <button type="submit" className={`${btnPrimary} w-full !rounded-xl`} disabled={!mat.trim() || !birth}>{tc(lang, "lg.go")}</button>
+            <button type="submit" className={`${btnPrimary} w-full !rounded-xl`} disabled={busy || !mat.trim() || !birth}>{tc(lang, "lg.go")}</button>
           </form>
           <div className="mt-5 flex flex-col gap-2 border-t border-ink-100 pt-5">
             <Link href="/inscription" className={`${btnSecondary} w-full !rounded-xl`}>{tc(lang, "lg.create")}</Link>

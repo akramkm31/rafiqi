@@ -6,9 +6,10 @@ import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
 import type { TicketStatus } from "@/features/support/schema";
 import type { AdminTicket, Announcement } from "@/server/desk/store";
 import type { PublicRequest } from "@/server/friends/store";
+import type { Member } from "@/server/desk/members";
 
-type Data = { tickets: AdminTicket[]; announcements: Announcement[]; requests: (PublicRequest & { reports: number })[] };
-type Tab = "tickets" | "announcements" | "rafiq";
+type Data = { members: Member[]; tickets: AdminTicket[]; announcements: Announcement[]; requests: (PublicRequest & { reports: number })[] };
+type Tab = "tickets" | "members" | "announcements" | "rafiq";
 type Act = (body: Record<string, unknown>) => Promise<boolean>;
 
 const CAT: Record<string, string> = {
@@ -102,6 +103,7 @@ function Dashboard({ data, reload }: { data: Data; reload: () => Promise<void> }
   const fresh = data.tickets.filter((t) => t.status === "sent").length;
   const tabs: { id: Tab; label: string; n: number }[] = [
     { id: "tickets", label: "Réclamations et demandes", n: fresh },
+    { id: "members", label: "Étudiants", n: data.members.length },
     { id: "announcements", label: "Annonces", n: data.announcements.length },
     { id: "rafiq", label: "Mon Rafiqi", n: data.requests.length },
   ];
@@ -123,7 +125,7 @@ function Dashboard({ data, reload }: { data: Data; reload: () => Promise<void> }
       </header>
       <main className="mx-auto max-w-[1280px] p-4 sm:p-6">
         {error && <p role="alert" className="mb-4 rounded-2xl bg-danger-100 px-4 py-3 text-sm font-semibold text-danger-600">{error}</p>}
-        {tab === "tickets" ? <Tickets tickets={data.tickets} act={act} /> : tab === "announcements" ? <News items={data.announcements} act={act} /> : <Rafiq items={data.requests} act={act} />}
+        {tab === "tickets" ? <Tickets tickets={data.tickets} act={act} /> : tab === "members" ? <Members items={data.members} act={act} /> : tab === "announcements" ? <News items={data.announcements} act={act} /> : <Rafiq items={data.requests} act={act} />}
       </main>
     </div>
   );
@@ -255,6 +257,44 @@ function News({ items, act }: { items: Announcement[]; act: Act }) {
             <h3 className="mt-1 font-semibold" dir="auto">{a.title}</h3>
             <p className="mt-1 whitespace-pre-wrap break-words text-sm text-ink-700" dir="auto">{a.body}</p>
             <button type="button" className={`${btnGhost} -ms-3 mt-1 !text-danger-600`} onClick={() => { if (window.confirm("Retirer cette annonce ?")) void act({ op: "unannounce", id: a.id }); }}>Retirer</button>
+          </article>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function Members({ items, act }: { items: Member[]; act: Act }) {
+  const empty = { matricule: "", birthDate: "", firstName: "", lastName: "" };
+  const [form, setForm] = useState(empty);
+  const field = (k: keyof typeof empty, label: string, type = "text") => (
+    <label className="block font-semibold">{label}<input type={type} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} className={`${inputBase} mt-1`} /></label>
+  );
+  const add = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (await act({ op: "memberAdd", ...form })) setForm(empty);
+  };
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      <form onSubmit={add} className="space-y-4 rounded-[28px] bg-white p-5 shadow-e2">
+        <h2 className="font-display text-xl font-semibold">Ajouter un étudiant</h2>
+        <p className="text-sm text-ink-700">Il pourra se connecter sur n&apos;importe quel appareil avec son matricule et sa date de naissance. Le même matricule met à jour la fiche.</p>
+        {field("matricule", "Matricule")}
+        {field("birthDate", "Date de naissance", "date")}
+        {field("firstName", "Prénom (facultatif)")}
+        {field("lastName", "Nom (facultatif)")}
+        <button type="submit" className={btnPrimary} disabled={!form.matricule.trim() || !form.birthDate}>Ajouter</button>
+      </form>
+      <section className="space-y-3 rounded-[28px] bg-white p-5 shadow-e2">
+        <h2 className="font-display text-xl font-semibold">Étudiants ajoutés</h2>
+        {items.length === 0 && <p className="text-sm text-ink-500">Aucun étudiant.</p>}
+        {items.map((m) => (
+          <article key={m.id} className="flex items-center justify-between gap-3 rounded-2xl border border-ink-100 p-4">
+            <div className="min-w-0">
+              <p className="font-semibold" dir="auto">{[m.firstName, m.lastName].filter(Boolean).join(" ") || "Sans nom"}</p>
+              <p className="text-sm text-ink-700" dir="ltr">{m.matricule} · {m.birthDate.split("-").reverse().join("/")}</p>
+            </div>
+            <button type="button" className={`${btnGhost} !text-danger-600`} onClick={() => { if (window.confirm("Retirer cet étudiant ?")) void act({ op: "memberRemove", id: m.id }); }}>Retirer</button>
           </article>
         ))}
       </section>
