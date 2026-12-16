@@ -17,6 +17,13 @@ npm run db:migrate
 After changing `src/server/db/schema/`, run `npm run db:generate` and commit the new migration.
 Before the first deploy, run `SELECT VERSION();` on the Hostinger database and use the same engine in `compose.yaml`.
 
+## Database tests
+Use an empty, disposable database (it wipes the login attempts table), never staging or production.
+```
+TEST_DATABASE_URL="mysql://user:password@127.0.0.1:3306/rafiqi_test" npm run test:db
+```
+In PowerShell set `$env:TEST_DATABASE_URL` first.
+
 ## Checks
 ```
 npm run typecheck
