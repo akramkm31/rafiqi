@@ -1,0 +1,13 @@
+# Local database for development only.
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: rafiqi
+      MARIADB_USER: rafiqi
+      MARIADB_PASSWORD: change-me
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    ports: ["127.0.0.1:3306:3306"]
+    volumes: [dbdata:/var/lib/mysql]
+volumes:
+  dbdata:

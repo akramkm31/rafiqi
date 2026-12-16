@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Rafiqi web app
 
-## Getting Started
+Specs: `../docs/specs/` (start with `00-foundations.md`). Read `AGENTS.md` before writing Next.js code.
 
-First, run the development server:
-
-```bash
+## Run
+```
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Database (needed for login and protected pages)
+```
+cp .env.example .env.local
+docker compose up -d
+npm run db:migrate
+```
+After changing `src/server/db/schema/`, run `npm run db:generate` and commit the new migration.
+Before the first deploy, run `SELECT VERSION();` on the Hostinger database and use the same engine in `compose.yaml`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Checks
+```
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Layout
+- `src/app/` routes only, grouped by shell: `(public)`, `(auth)`, `(student)`, `(admin)`
+- `src/features/<name>/` screens, actions and rules of one feature
+- `src/components/` shared UI, `src/i18n/` texts
+- `src/server/` database, sessions, guard, audit
 
-## Learn More
+Protected page or action: start with `await requireAccess(level)` from `@/server/guard`.
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Not done yet
+- The existing screens still use browser storage and demo data. The login screen is not connected to the `login` action (page AUTH-07).
+- The back-office guard requires a second factor, which is not built, so no one can pass it yet.
+- Tables for later modules are added together with their module.
