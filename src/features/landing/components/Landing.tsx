@@ -221,7 +221,7 @@ export function Landing() {
                 <li><Ic n="shield" size={19} w={1.800} />{x.t3}</li>
               </ul>
             </div>
-            <Image className={s.heroArt} src="/home/hero.webp" alt="" width={572} height={389} priority unoptimized />
+            <Image className={s.heroArt} src="/home/hero-campus.webp" alt="" width={1280} height={853} priority unoptimized />
           </section>
 
           <section id="how" className={s.how}>

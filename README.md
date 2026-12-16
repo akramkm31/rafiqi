@@ -17,6 +17,9 @@ npm run db:migrate
 After changing `src/server/db/schema/`, run `npm run db:generate` and commit the new migration.
 Before the first deploy, run `SELECT VERSION();` on the Hostinger database and use the same engine in `compose.yaml`.
 
+The first migration sets the database to utf8mb4, so Arabic is stored correctly even where the server default is latin1. The database user needs the ALTER right.
+Tested on MariaDB 11.4.14 (2026-12-16).
+
 ## Database tests
 Use an empty, disposable database (it wipes the login attempts table), never staging or production.
 ```

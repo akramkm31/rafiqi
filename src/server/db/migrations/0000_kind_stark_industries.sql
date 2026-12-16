@@ -1,3 +1,6 @@
+-- Arabic needs utf8mb4; some servers default to latin1. Tables created afterwards inherit this.
+ALTER DATABASE CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+--> statement-breakpoint
 CREATE TABLE `access_needs` (
 	`user_id` char(36) NOT NULL,
 	`need` enum('mobility','sight','hearing','speech','invisible','chronic') NOT NULL,
