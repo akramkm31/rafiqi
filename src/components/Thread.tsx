@@ -1,0 +1,139 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { t, type CopyKey } from "@/lib/copy";
+import { choiceLabel } from "@/lib/flow";
+import type { Lang, Message } from "@/lib/types";
+import { Dots } from "./Brand";
+
+interface Props {
+  messages: Message[];
+  lang: Lang;
+  reduceMotion: boolean;
+  readAloud: boolean;
+  /** Changes whenever the expected answer changes (drives focus and scrolling). */
+  widgetKey: string;
+  widget: React.ReactNode;
+  focusFallback: () => void;
+  /** True while a dialog is open: never steal focus from it. */
+  paused: boolean;
+}
+
+const SPEECH_LANG: Record<Lang, string> = { fr: "fr-FR", ar: "ar-DZ", en: "en-US" };
+
+export function Thread({ messages, lang, reduceMotion, readAloud, widgetKey, widget, focusFallback, paused }: Props) {
+  // Messages restored from storage are shown at once; only new ones get the "typing" beat.
+  const [shown, setShown] = useState(messages.length);
+  const visible = Math.min(shown, messages.length);
+  const settled = visible === messages.length;
+  const bottom = useRef<HTMLDivElement>(null);
+  const widgetRef = useRef<HTMLDivElement>(null);
+
+  // Reveal queued messages one by one (assistant ones after a short typing indicator).
+  useEffect(() => {
+    if (shown > messages.length) {
+      const id = setTimeout(() => setShown(messages.length), 0);
+      return () => clearTimeout(id);
+    }
+    if (shown === messages.length) return;
+    const next = messages[shown];
+    const delay = next.from === "assistant" && !reduceMotion && shown > 0 ? 600 : 0;
+    const id = setTimeout(() => setShown((s) => s + 1), delay);
+    return () => clearTimeout(id);
+  }, [shown, messages, reduceMotion]);
+
+  // Keep the latest content in view.
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "end" });
+  }, [visible, settled, widgetKey, reduceMotion]);
+
+  // Move focus to the new question's first control (or the composer for free-text questions).
+  useEffect(() => {
+    if (!settled || paused) return;
+    const id = setTimeout(() => {
+      const first = widgetRef.current?.querySelector<HTMLElement>("input, select, button:not([disabled])");
+      if (first) first.focus({ preventScroll: true });
+      else focusFallback();
+    }, 80);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settled, widgetKey, paused]);
+
+  const textOf = (m: Message): string => {
+    if (m.from === "assistant") {
+      return [{ key: m.key, vars: m.vars }, ...(m.parts ?? [])].map((p) => t(lang, p.key as CopyKey, p.vars)).join(" ");
+    }
+    if (m.kind === "text") return m.text;
+    return m.values.map((v) => choiceLabel(m.step, v, lang)).join(", ");
+  };
+
+  // Read the newest assistant message aloud when the user turned that on.
+  const lastShown = messages[visible - 1];
+  const lastText = lastShown?.from === "assistant" ? textOf(lastShown) : "";
+  useEffect(() => {
+    if (!readAloud || !lastText || typeof speechSynthesis === "undefined") return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(lastText);
+    u.lang = SPEECH_LANG[lang];
+    speechSynthesis.speak(u);
+    return () => speechSynthesis.cancel();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [readAloud, lastText]);
+
+  const shownMessages = messages.slice(0, visible);
+
+  return (
+    <div className="mx-auto flex w-full max-w-[760px] flex-col gap-3 px-4 pb-6 pt-4 sm:px-6">
+      <ol role="log" aria-live="polite" aria-relevant="additions" aria-label={t(lang, "ft.assistant")} className="flex flex-col gap-2.5">
+        {shownMessages.map((m, i) => {
+          const prev = shownMessages[i - 1];
+          const mine = m.from === "user";
+          const firstOfGroup = !mine && prev?.from !== "assistant";
+          return (
+            <li
+              key={m.id}
+              className={`flex items-end gap-2 motion-safe:animate-msg-in ${mine ? "justify-end" : ""} ${firstOfGroup && i > 0 ? "mt-2" : ""}`}
+            >
+              {!mine && (
+                <span className="flex w-10 shrink-0 items-end pb-1">
+                  {firstOfGroup && <Dots size={36} />}
+                </span>
+              )}
+              <p
+                data-bubble
+                dir="auto"
+                className={`max-w-[85%] text-[1.0625rem] leading-snug sm:max-w-[78%] ${
+                  mine
+                    ? "rounded-3xl rounded-ee-md border border-sun-300 bg-sun-100 px-4 py-3"
+                    : `rounded-3xl rounded-es-md bg-brand-100 px-4 py-3 ${m.strong ? "font-bold" : ""}`
+                }`}
+              >
+                {textOf(m)}
+              </p>
+            </li>
+          );
+        })}
+        {!settled && messages[visible]?.from === "assistant" && (
+          <li className="flex items-end gap-2" role="status">
+            <span className="flex w-10 shrink-0 items-end pb-1">
+              {shownMessages[shownMessages.length - 1]?.from !== "assistant" && <Dots size={36} />}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-3xl rounded-es-md bg-brand-100 px-4 py-4" data-bubble>
+              <span className="sr-only">{t(lang, "c.typing")}</span>
+              {[0, 1, 2].map((d) => (
+                <span key={d} aria-hidden="true" className="size-2 rounded-full bg-brand-500 motion-safe:animate-dot" style={{ animationDelay: `${d * 150}ms` }} />
+              ))}
+            </span>
+          </li>
+        )}
+      </ol>
+
+      {settled && widget && (
+        <div ref={widgetRef} className="ps-12 motion-safe:animate-msg-in" key={widgetKey}>
+          {widget}
+        </div>
+      )}
+      <div ref={bottom} aria-hidden="true" />
+    </div>
+  );
+}

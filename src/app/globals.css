@@ -1,26 +1,213 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* ───────── Rafiqi design tokens (from logo/brand.png) ───────── */
+@theme {
+  /* Teal — brand, trust, primary action */
+  --color-brand-50: #eef9f8;
+  --color-brand-100: #d8f1ef;
+  --color-brand-200: #a9e0dd;
+  --color-brand-400: #3fc4bf;
+  --color-brand-500: #007a78;
+  --color-brand-600: #006664;
+  --color-brand-700: #00504f;
+
+  /* Amber — warmth, the rafiq, exchange. FILL ONLY on light backgrounds (1.7:1 as text) */
+  --color-sun-50: #fff8ec;
+  --color-sun-100: #fff0d6;
+  --color-sun-300: #ffd28a;
+  --color-sun-500: #ffb64a;
+  --color-sun-600: #e09a2b;
+
+  /* Ink — text, dark surfaces */
+  --color-ink-50: #f4f7f7;
+  --color-ink-100: #e4ebec;
+  --color-ink-300: #a9b8ba;
+  --color-ink-500: #5a7074;
+  --color-ink-700: #2e4549;
+  --color-ink-900: #14272a;
+
+  /* Semantic */
+  --color-danger-600: #b3261e;
+  --color-danger-100: #fbe4e2;
+  --color-success-600: #1b7f4b;
+  --color-success-100: #dff3e7;
+
+  /* Calm space (confidential) */
+  --color-calm-bg: #f1f5f5;
+  --color-calm-line: #d5e0e1;
+  --color-calm-accent: #2f6f6d;
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
+
+  --shadow-e1: 0 1px 2px rgb(20 39 42 / 0.06);
+  --shadow-e2: 0 4px 16px rgb(20 39 42 / 0.08);
+  --shadow-e3: 0 12px 32px rgb(20 39 42 / 0.12);
+
+  --font-display: var(--font-fredoka), var(--font-cairo), system-ui, sans-serif;
+  --font-body: var(--font-nunito), var(--font-plex-ar), system-ui, sans-serif;
+
+  --animate-msg-in: msg-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-dot: dot 1s ease-in-out infinite;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+@keyframes msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@keyframes dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+@keyframes join-left {
+  from {
+    transform: translateX(-34px);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes join-right {
+  from {
+    transform: translateX(34px);
+  }
+  to {
+    transform: none;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* ───────── Base (in @layer so Tailwind utilities can override it) ───────── */
+@layer base {
+  html {
+    font-size: 100%;
+    scroll-behavior: smooth;
+  }
+  html[data-scale="125"] {
+    font-size: 125%;
+  }
+  html[data-scale="150"] {
+    font-size: 150%;
+  }
+
+  body {
+    background: var(--color-ink-50);
+    color: var(--color-ink-900);
+    font-family: var(--font-body);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  html[lang="ar"] body {
+    line-height: 1.65;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+}
+
+/* ───────── Accessibility modes (toggled on <html>) ───────── */
+html.dys {
+  --font-display: var(--font-atkinson), system-ui, sans-serif;
+  --font-body: var(--font-atkinson), system-ui, sans-serif;
+}
+html.dys body {
+  line-height: 1.75;
+  letter-spacing: 0.02em;
+  word-spacing: 0.06em;
+}
+
+/* High contrast: ink on white, 2px borders, amber only as fill with ink border */
+html.hc {
+  --color-ink-50: #ffffff;
+  --color-ink-100: #14272a;
+  --color-ink-300: #14272a;
+  --color-ink-500: #14272a;
+  --color-ink-700: #14272a;
+  --color-brand-100: #ffffff;
+  --color-brand-50: #ffffff;
+  --color-sun-100: #ffffff;
+  --color-brand-500: #004948;
+}
+html.hc :focus-visible {
+  outline-color: #14272a;
+  outline-width: 4px;
+}
+html.hc [data-bubble],
+html.hc [data-card] {
+  border: 2px solid #14272a;
+}
+
+/* Reduced motion: system setting OR in-app toggle */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+html.rm {
+  scroll-behavior: auto;
+}
+html.rm *,
+html.rm *::before,
+html.rm *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* Native <dialog> styling (drawer, panels, safe space) */
+dialog {
+  color: var(--color-ink-900);
+}
+dialog::backdrop {
+  background: rgb(20 39 42 / 0.45);
+  backdrop-filter: blur(2px);
+}
+dialog[open] {
+  animation: msg-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.sr-only-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Scrollbar discreet inside the chat */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-ink-300) transparent;
 }

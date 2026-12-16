@@ -1,0 +1,137 @@
+import type { FlowState, Lang, Prefs } from "./types";
+
+const FLOW_KEY = "rafiqi.flow.v1";
+const PREFS_KEY = "rafiqi.prefs.v1";
+
+export const defaultPrefs: Prefs = { scale: 100, contrast: false, dyslexia: false, reduceMotion: false, readAloud: false };
+
+const safe = <T,>(fn: () => T): T | undefined => {
+  try { return fn(); } catch { return undefined; }
+};
+
+/**
+ * Privacy rule from the brief: nothing is stored "for real" before the user consents.
+ * Without consent the progress only lives in sessionStorage (this tab). With consent it goes to
+ * localStorage. Nothing leaves the device in this version.
+ */
+export function saveFlow(state: FlowState) {
+  if (typeof window === "undefined" || !state.started) return;
+  const payload = JSON.stringify(state);
+  safe(() => {
+    if (state.profile.consent) {
+      localStorage.setItem(FLOW_KEY, payload);
+      sessionStorage.removeItem(FLOW_KEY);
+    } else {
+      sessionStorage.setItem(FLOW_KEY, payload);
+      localStorage.removeItem(FLOW_KEY);
+    }
+  });
+}
+
+export function loadFlow(): FlowState | undefined {
+  if (typeof window === "undefined") return undefined;
+  return safe(() => {
+    const raw = localStorage.getItem(FLOW_KEY) ?? sessionStorage.getItem(FLOW_KEY);
+    if (!raw) return undefined;
+    const s = JSON.parse(raw) as FlowState;
+    if (!s?.profile || !Array.isArray(s.messages) || typeof s.answered !== "object") return undefined;
+    return { ...s, past: Array.isArray(s.past) ? s.past : [], misses: s.misses ?? 0 };
+  });
+}
+
+export function clearFlow() {
+  safe(() => { localStorage.removeItem(FLOW_KEY); sessionStorage.removeItem(FLOW_KEY); });
+}
+
+export function loadPrefs(): Prefs {
+  if (typeof window === "undefined") return defaultPrefs;
+  return safe(() => ({ ...defaultPrefs, ...(JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}") as Partial<Prefs>) })) ?? defaultPrefs;
+}
+export function savePrefs(p: Prefs) {
+  safe(() => localStorage.setItem(PREFS_KEY, JSON.stringify(p)));
+}
+
+/* ───────── Dashboard (page 02) state: journey progress and what a rafiq may see ───────── */
+
+const DASH_KEY = "rafiqi.dash.v1";
+
+export interface DashState {
+  done: string[];
+  skipped: string[];
+  share: { name: boolean; place: boolean; field: boolean; needs: boolean };
+  phrase: number;
+}
+export const defaultDash: DashState = {
+  done: [], skipped: [], phrase: 0,
+  // Defaults are the least-sharing sensible ones; needs are ALWAYS off until the user turns them on.
+  share: { name: true, place: true, field: true, needs: false },
+};
+
+export function loadDash(): DashState {
+  if (typeof window === "undefined") return defaultDash;
+  return safe(() => {
+    const raw = localStorage.getItem(DASH_KEY) ?? sessionStorage.getItem(DASH_KEY);
+    if (!raw) return defaultDash;
+    const d = JSON.parse(raw) as Partial<DashState>;
+    return { ...defaultDash, ...d, share: { ...defaultDash.share, ...(d.share ?? {}) } };
+  }) ?? defaultDash;
+}
+
+/** Same privacy rule as the onboarding: session storage until the user consented. */
+export function saveDash(d: DashState, consent: boolean) {
+  safe(() => {
+    const raw = JSON.stringify(d);
+    if (consent) { localStorage.setItem(DASH_KEY, raw); sessionStorage.removeItem(DASH_KEY); }
+    else { sessionStorage.setItem(DASH_KEY, raw); localStorage.removeItem(DASH_KEY); }
+  });
+}
+
+/* ───────── Hub (map, alerts, calendar, professors…): what the user added or marked ───────── */
+
+const HUB_KEY = "rafiqi.hub.v1";
+
+export interface HubEvent { id: string; date: string; time?: string; type: "class" | "exam" | "deadline" | "sport" | "culture" | "academic"; title: string }
+export interface HubProf { id: string; name: string; dept: string; role?: string; email: string }
+export interface HubState {
+  read: string[];
+  favs: string[];
+  joined: string[];
+  events: HubEvent[];
+  profs: HubProf[];
+  showDemo: boolean;
+}
+export const defaultHub: HubState = { read: [], favs: [], joined: [], events: [], profs: [], showDemo: true };
+
+export function loadHub(): HubState {
+  if (typeof window === "undefined") return defaultHub;
+  return safe(() => {
+    const raw = localStorage.getItem(HUB_KEY) ?? sessionStorage.getItem(HUB_KEY);
+    return raw ? { ...defaultHub, ...(JSON.parse(raw) as Partial<HubState>) } : defaultHub;
+  }) ?? defaultHub;
+}
+export function saveHub(h: HubState, consent: boolean) {
+  safe(() => {
+    const raw = JSON.stringify(h);
+    if (consent) { localStorage.setItem(HUB_KEY, raw); sessionStorage.removeItem(HUB_KEY); }
+    else { sessionStorage.setItem(HUB_KEY, raw); localStorage.removeItem(HUB_KEY); }
+  });
+}
+
+/** "Delete my data": everything Rafiqi keeps on this device. */
+export function clearAll() {
+  safe(() => {
+    for (const k of [FLOW_KEY, PREFS_KEY, DASH_KEY, HUB_KEY, "rafiqi.account.v1", "rafiqi.demo.v1"]) { localStorage.removeItem(k); sessionStorage.removeItem(k); }
+  });
+}
+
+export const LANG_KEY = "rafiqi.lang";
+
+export function detectLang(): Lang {
+  if (typeof navigator === "undefined") return "fr";
+  const saved = safe(() => localStorage.getItem(LANG_KEY));
+  if (saved === "ar" || saved === "en" || saved === "fr") return saved;
+  const l = (navigator.language || "fr").toLowerCase();
+  if (l.startsWith("ar")) return "ar";
+  if (l.startsWith("en")) return "en";
+  return "fr";
+}
