@@ -1,7 +1,7 @@
 /* Rafiqi service worker: keeps the essentials usable without a connection.
    Strategy: pages = network first, then cache, then the emergency page. Static assets = cache first. */
-const VERSION = "rafiqi-v1";
-const PRECACHE = ["/", "/urgence", "/bienvenue", "/dashboard"];
+const VERSION = "rafiqi-v2";
+const PRECACHE = ["/", "/urgence", "/bienvenue", "/accueil"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));

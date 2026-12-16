@@ -1,4 +1,4 @@
-import type { Lang } from "./types";
+import type { Lang } from "@/lib/types";
 
 /**
  * SAMPLE CONTENT. Not real announcements, dates, people or partners.

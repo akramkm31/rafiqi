@@ -1,4 +1,4 @@
-import type { FlowState, Lang, Prefs } from "./types";
+import type { FlowState, Lang, Prefs } from "@/lib/types";
 
 const FLOW_KEY = "rafiqi.flow.v1";
 const PREFS_KEY = "rafiqi.prefs.v1";

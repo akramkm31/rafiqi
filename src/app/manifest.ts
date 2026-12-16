@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Rafiqi — رفيقي",
     short_name: "Rafiqi",
     description: "Du jour où tu es admis jusqu'au diplôme, Rafiqi t'accompagne.",
-    start_url: "/dashboard",
+    start_url: "/accueil",
     display: "standalone",
     background_color: "#ffffff",
     theme_color: "#007A78",
