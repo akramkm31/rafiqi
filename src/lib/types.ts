@@ -12,6 +12,8 @@ export type StepId =
   | "country"
   | "arrival"
   | "place"
+  | "studyLang"
+  | "living"
   | "seeking"
   | "offering"
   | "access"
@@ -29,6 +31,10 @@ export interface Profile {
   city?: string; // wilaya id
   university?: string;
   field?: string; // field id
+  /** Foreign students: the language they follow courses in most easily. */
+  studyLang?: string;
+  /** Algerian newcomers: at home with family, or from another wilaya. */
+  living?: string;
   seeking: string[];
   offering: string[];
   /** access need ids. "none" / "private" are explicit non-answers. */

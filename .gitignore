@@ -13,6 +13,9 @@
 # testing
 /coverage
 
+# OCR files copied by scripts/copy-ocr.mjs
+/public/ocr/
+
 # next.js
 /.next/
 /out/

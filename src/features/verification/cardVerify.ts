@@ -19,7 +19,7 @@ export type VerifyResult =
 
 export async function verifyCard(card: ParsedCard): Promise<VerifyResult> {
   const url = process.env.NEXT_PUBLIC_CARD_VERIFY_URL;
-  if (!url) return { state: "pending", reason: "no_verifier" };
+  if (!url || !card.raw) return { state: "pending", reason: "no_verifier" };
 
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 10_000);

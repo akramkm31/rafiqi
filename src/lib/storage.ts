@@ -1,4 +1,8 @@
+import { loadAccount } from "@/lib/account";
 import type { FlowState, Lang, Prefs } from "@/lib/types";
+
+/** Saved for good once the person has an account (until they log out), or agreed to it; otherwise for this tab only. */
+export const keeps = (consent: boolean) => consent || (loadAccount()?.status ?? "visitor") !== "visitor";
 
 const FLOW_KEY = "rafiqi.flow.v1";
 const PREFS_KEY = "rafiqi.prefs.v1";
@@ -18,7 +22,7 @@ export function saveFlow(state: FlowState) {
   if (typeof window === "undefined" || !state.started) return;
   const payload = JSON.stringify(state);
   safe(() => {
-    if (state.profile.consent) {
+    if (keeps(state.profile.consent)) {
       localStorage.setItem(FLOW_KEY, payload);
       sessionStorage.removeItem(FLOW_KEY);
     } else {
@@ -35,7 +39,11 @@ export function loadFlow(): FlowState | undefined {
     if (!raw) return undefined;
     const s = JSON.parse(raw) as FlowState;
     if (!s?.profile || !Array.isArray(s.messages) || typeof s.answered !== "object") return undefined;
-    return { ...s, past: Array.isArray(s.past) ? s.past : [], misses: s.misses ?? 0 };
+    // Profiles saved by an older version can lack the list fields, and every screen reads them as arrays.
+    const list = (v: unknown) => (Array.isArray(v) ? (v as string[]) : []);
+    const p = s.profile;
+    const profile = { ...p, seeking: list(p.seeking), offering: list(p.offering), access: list(p.access), accessPrefs: list(p.accessPrefs) };
+    return { ...s, profile, past: Array.isArray(s.past) ? s.past : [], misses: s.misses ?? 0 };
   });
 }
 
@@ -81,7 +89,7 @@ export function loadDash(): DashState {
 export function saveDash(d: DashState, consent: boolean) {
   safe(() => {
     const raw = JSON.stringify(d);
-    if (consent) { localStorage.setItem(DASH_KEY, raw); sessionStorage.removeItem(DASH_KEY); }
+    if (keeps(consent)) { localStorage.setItem(DASH_KEY, raw); sessionStorage.removeItem(DASH_KEY); }
     else { sessionStorage.setItem(DASH_KEY, raw); localStorage.removeItem(DASH_KEY); }
   });
 }
@@ -112,7 +120,7 @@ export function loadHub(): HubState {
 export function saveHub(h: HubState, consent: boolean) {
   safe(() => {
     const raw = JSON.stringify(h);
-    if (consent) { localStorage.setItem(HUB_KEY, raw); sessionStorage.removeItem(HUB_KEY); }
+    if (keeps(consent)) { localStorage.setItem(HUB_KEY, raw); sessionStorage.removeItem(HUB_KEY); }
     else { sessionStorage.setItem(HUB_KEY, raw); localStorage.removeItem(HUB_KEY); }
   });
 }
@@ -120,7 +128,7 @@ export function saveHub(h: HubState, consent: boolean) {
 /** "Delete my data": everything Rafiqi keeps on this device. */
 export function clearAll() {
   safe(() => {
-    for (const k of [FLOW_KEY, PREFS_KEY, DASH_KEY, HUB_KEY, "rafiqi.account.v1", "rafiqi.demo.v1"]) { localStorage.removeItem(k); sessionStorage.removeItem(k); }
+    for (const k of [FLOW_KEY, PREFS_KEY, DASH_KEY, HUB_KEY, "rafiqi.account.v1", "rafiqi.demo.v1", "rafiqi.tools.v1"]) { localStorage.removeItem(k); sessionStorage.removeItem(k); }
   });
 }
 

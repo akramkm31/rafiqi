@@ -32,7 +32,7 @@ function AlertRow({ a, lang, read, onRead }: { a: AlertItem; lang: Lang; read: b
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-display text-lg font-semibold leading-snug">{a.title}</h3>
-          {!read && <span className="rounded-full bg-brand-500 px-2 py-0.5 text-xs font-bold text-white">{th(lang, "al.new")}</span>}
+          {!read && <span className="rounded-full bg-sun-500 px-2 py-0.5 text-xs font-bold text-ink-900">{th(lang, "al.new")}</span>}
           {a.demo && <DemoBadge lang={lang} />}
         </div>
         {a.text && <p className="mt-0.5 text-ink-700">{a.text}</p>}

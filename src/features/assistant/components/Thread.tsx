@@ -17,11 +17,13 @@ interface Props {
   focusFallback: () => void;
   /** True while a dialog is open: never steal focus from it. */
   paused: boolean;
+  /** A message the assistant is still reading: shown with the typing dots. */
+  pendingText?: string;
 }
 
 const SPEECH_LANG: Record<Lang, string> = { fr: "fr-FR", ar: "ar-DZ", en: "en-US" };
 
-export function Thread({ messages, lang, reduceMotion, readAloud, widgetKey, widget, focusFallback, paused }: Props) {
+export function Thread({ messages, lang, reduceMotion, readAloud, widgetKey, widget, focusFallback, paused, pendingText }: Props) {
   // Messages restored from storage are shown at once; only new ones get the "typing" beat.
   const [shown, setShown] = useState(messages.length);
   const visible = Math.min(shown, messages.length);
@@ -45,7 +47,7 @@ export function Thread({ messages, lang, reduceMotion, readAloud, widgetKey, wid
   // Keep the latest content in view.
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "end" });
-  }, [visible, settled, widgetKey, reduceMotion]);
+  }, [visible, settled, widgetKey, reduceMotion, pendingText]);
 
   // Move focus to the new question's first control (or the composer for free-text questions).
   useEffect(() => {
@@ -104,8 +106,8 @@ export function Thread({ messages, lang, reduceMotion, readAloud, widgetKey, wid
                 dir="auto"
                 className={`max-w-[85%] text-[1.0625rem] leading-snug sm:max-w-[78%] ${
                   mine
-                    ? "rounded-3xl rounded-ee-md border border-sun-300 bg-sun-100 px-4 py-3"
-                    : `rounded-3xl rounded-es-md bg-brand-100 px-4 py-3 ${m.strong ? "font-bold" : ""}`
+                    ? "rounded-2xl rounded-ee-md bg-brand-500 px-4 py-3 text-white"
+                    : `rounded-2xl rounded-es-md border border-ink-100 bg-white px-4 py-3 shadow-e1 ${m.strong ? "font-bold" : ""}`
                 }`}
               >
                 {textOf(m)}
@@ -118,13 +120,23 @@ export function Thread({ messages, lang, reduceMotion, readAloud, widgetKey, wid
             <span className="flex w-10 shrink-0 items-end pb-1">
               {shownMessages[shownMessages.length - 1]?.from !== "assistant" && <Dots size={36} />}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-3xl rounded-es-md bg-brand-100 px-4 py-4" data-bubble>
+            <span className="inline-flex items-center gap-1.5 rounded-2xl rounded-es-md border border-ink-100 bg-white px-4 py-4 shadow-e1" data-bubble>
               <span className="sr-only">{t(lang, "c.typing")}</span>
               {[0, 1, 2].map((d) => (
                 <span key={d} aria-hidden="true" className="size-2 rounded-full bg-brand-500 motion-safe:animate-dot" style={{ animationDelay: `${d * 150}ms` }} />
               ))}
             </span>
           </li>
+        )}
+        {pendingText && (
+          <>
+            <li className="flex items-end justify-end gap-2">
+              <p data-bubble dir="auto" className="max-w-[85%] rounded-2xl rounded-ee-md bg-brand-500 px-4 py-3 text-white text-[1.0625rem] leading-snug sm:max-w-[78%]">
+                {pendingText}
+              </p>
+            </li>
+            <li className="ps-12 text-sm text-ink-500" role="status">{t(lang, "c.typing")}…</li>
+          </>
         )}
       </ol>
 

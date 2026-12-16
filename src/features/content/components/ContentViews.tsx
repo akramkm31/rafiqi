@@ -87,7 +87,7 @@ export function NewsView({ lang, hub, setHub, today }: P) {
           <li key={n.id} className="rounded-[28px] bg-white p-5 shadow-e2" data-card>
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className={`rounded-full px-3 py-1 font-bold ${n.tag === "opportunity" ? "bg-sun-500 text-ink-900" : "bg-brand-100 text-brand-700"}`}>{th(lang, `nw.${n.tag}` as HKey)}</span>
-              {n.ago <= 3 && <span className="rounded-full bg-brand-500 px-2.5 py-0.5 text-xs font-bold text-white">{th(lang, "nw.new")}</span>}
+              {n.ago <= 3 && <span className="rounded-full bg-sun-500 px-2.5 py-0.5 text-xs font-bold text-ink-900">{th(lang, "nw.new")}</span>}
               <span className="text-ink-500">{fmt.format(addDays(today, -n.ago))}</span>
               <DemoBadge lang={lang} />
             </div>

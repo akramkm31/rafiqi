@@ -7,7 +7,6 @@ import {
   Atkinson_Hyperlegible,
 } from "next/font/google";
 import "./globals.css";
-import { PwaRegister } from "@/components/PwaRegister";
 
 const fredoka = Fredoka({ variable: "--font-fredoka", subsets: ["latin", "latin-ext"], weight: ["500", "600"] });
 const nunito = Nunito_Sans({ variable: "--font-nunito", subsets: ["latin", "latin-ext"], weight: ["400", "600", "700"] });
@@ -35,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${fredoka.variable} ${nunito.variable} ${cairo.variable} ${plexAr.variable} ${atkinson.variable}`}
     >
-      <body className="min-h-dvh">{children}<PwaRegister /></body>
+      <body className="min-h-dvh">{children}</body>
     </html>
   );
 }

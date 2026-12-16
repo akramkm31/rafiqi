@@ -5,7 +5,8 @@ import type { Lang } from "@/lib/types";
 
 const META: Record<AccountStatus, { icon: IconId; cls: string; label: SKey }> = {
   verified: { icon: "shield", cls: "bg-success-100 text-success-600", label: "st.verified" },
-  pending: { icon: "clock", cls: "bg-sun-100 text-ink-900", label: "st.pending" },
+  // The card was read and accepted here. The university has not confirmed it: features that need that stay locked.
+  pending: { icon: "shield", cls: "bg-success-100 text-success-600", label: "st.pending" },
   unverified: { icon: "user", cls: "bg-ink-100 text-ink-700", label: "st.unverified" },
   visitor: { icon: "eye", cls: "bg-ink-100 text-ink-700", label: "st.visitor" },
 };

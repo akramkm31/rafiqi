@@ -16,7 +16,8 @@ interface Props {
 
 export function Header({ lang, onLang, onA11y, onProfile, profileCount = 0 }: Props) {
   return (
-    <header className="z-20 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-ink-100 bg-white px-4 sm:px-8">
+    <header className="z-20 shrink-0 border-b border-ink-100 bg-white">
+    <div className="mx-auto flex h-16 w-full max-w-[1160px] items-center justify-between gap-2 px-4 sm:h-[72px] sm:px-6">
       <Link href="/" aria-label="rafiqi" className="shrink-0 rounded-lg py-2">
         <Wordmark width={104} />
       </Link>
@@ -28,7 +29,7 @@ export function Header({ lang, onLang, onA11y, onProfile, profileCount = 0 }: Pr
             id="lang"
             value={lang}
             onChange={(e) => onLang(e.target.value as Lang)}
-            className="h-11 appearance-none rounded-xl border border-ink-300 bg-white ps-3.5 pe-9 text-sm font-semibold text-ink-900 hover:border-brand-500"
+            className="h-11 appearance-none rounded-xl border border-ink-100 bg-white ps-3.5 pe-9 text-sm font-semibold text-ink-900 hover:border-brand-500"
           >
             {LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
           </select>
@@ -44,7 +45,7 @@ export function Header({ lang, onLang, onA11y, onProfile, profileCount = 0 }: Pr
             <Icon name="user" size={18} />
             <span className="hidden min-[420px]:inline">{t(lang, "hdr.profile")}</span>
             {profileCount > 0 && (
-              <span className="grid min-w-5 place-items-center rounded-full bg-brand-500 px-1.5 text-xs text-white">{profileCount}</span>
+              <span className="grid min-w-5 place-items-center rounded-full bg-sun-500 px-1.5 text-xs font-bold text-ink-900">{profileCount}</span>
             )}
           </button>
         )}
@@ -59,10 +60,12 @@ export function Header({ lang, onLang, onA11y, onProfile, profileCount = 0 }: Pr
           <Icon name="access" size={26} />
         </button>
 
-        <Link href="/connexion" className="inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-semibold text-brand-700 hover:underline sm:px-3 sm:text-base">
+        {/* No room on a narrow phone; the welcome screen has its own log-in link. */}
+        <Link href="/connexion" className={`max-[429px]:hidden inline-flex min-h-11 items-center gap-2 rounded-xl border border-brand-500 px-3 text-sm font-bold text-brand-500 hover:bg-brand-50 sm:px-4`}>
           {t(lang, "hdr.login")}
         </Link>
       </nav>
+    </div>
     </header>
   );
 }

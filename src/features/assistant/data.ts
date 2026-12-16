@@ -91,29 +91,56 @@ export interface Option {
   id: string;
   icon: IconName;
   label: L3;
+  /** Offered only to this kind of student. Without it, to everyone. */
+  only?: "algerian" | "foreign";
 }
+
+/** The choices that make sense for this student. */
+export const optionsFor = (list: Option[], origin?: string) => list.filter((o) => !o.only || o.only === origin);
 
 export type IconName =
   | "pin" | "people" | "doc" | "chat" | "home" | "globe" | "cap" | "heart" | "plus"
   | "eye" | "ear" | "wheel" | "brain" | "shield" | "path" | "dots" | "user" | "hand" | "flag" | "clock" | "map" | "star" | "lock" | "x" | "check";
 
 export const SEEKING: Option[] = [
+  { id: "residency", icon: "shield", only: "foreign", label: { fr: "Carte de séjour et papiers", en: "Residence permit and papers", ar: "بطاقة الإقامة والوثائق" } },
+  { id: "translator", icon: "globe", only: "foreign", label: { fr: "Quelqu'un qui parle ma langue", en: "Someone who speaks my language", ar: "شخص يتكلم لغتي" } },
+  { id: "bank", icon: "doc", only: "foreign", label: { fr: "Argent, banque et carte SIM", en: "Money, bank and SIM card", ar: "المال والبنك وشريحة الهاتف" } },
+  { id: "darija", icon: "chat", only: "foreign", label: { fr: "Apprendre la darija", en: "Learn darija", ar: "تعلّم الدارجة" } },
+  { id: "residence", icon: "home", only: "algerian", label: { fr: "Résidence universitaire", en: "University residence", ar: "الإقامة الجامعية" } },
+  { id: "grant", icon: "doc", only: "algerian", label: { fr: "Bourse et inscription", en: "Grant and registration", ar: "المنحة والتسجيل" } },
+  { id: "transport", icon: "map", only: "algerian", label: { fr: "Transport universitaire", en: "University transport", ar: "النقل الجامعي" } },
+  { id: "languages", icon: "globe", only: "algerian", label: { fr: "Suivre les cours en français ou en anglais", en: "Follow courses in French or English", ar: "متابعة الدروس بالفرنسية أو الإنجليزية" } },
   { id: "city", icon: "pin", label: { fr: "Découvrir la ville", en: "Discover the city", ar: "اكتشاف المدينة" } },
   { id: "friends", icon: "people", label: { fr: "Rencontrer des étudiants", en: "Meet students", ar: "التعرف على طلبة" } },
   { id: "admin", icon: "doc", label: { fr: "Comprendre les démarches", en: "Understand the paperwork", ar: "فهم الإجراءات" } },
-  { id: "darija", icon: "chat", label: { fr: "Apprendre la darija", en: "Learn darija", ar: "تعلّم الدارجة" } },
   { id: "housing", icon: "home", label: { fr: "Trouver un logement", en: "Find housing", ar: "إيجاد سكن" } },
   { id: "study", icon: "cap", label: { fr: "Cours et méthode", en: "Courses & study method", ar: "الدروس وطرق الدراسة" } },
 ];
 
 export const OFFERING: Option[] = [
+  { id: "culture", icon: "globe", only: "foreign", label: { fr: "Partager ma langue et ma culture", en: "Share my language and culture", ar: "مشاركة لغتي وثقافتي" } },
+  { id: "darija", icon: "chat", only: "algerian", label: { fr: "Enseigner la darija", en: "Teach darija", ar: "تعليم الدارجة" } },
+  { id: "city", icon: "pin", only: "algerian", label: { fr: "Faire découvrir ma ville", en: "Show my city", ar: "التعريف بمدينتي" } },
+  { id: "admin", icon: "doc", only: "algerian", label: { fr: "Expliquer les démarches", en: "Explain the paperwork", ar: "شرح الإجراءات" } },
   { id: "english", icon: "globe", label: { fr: "Aider en anglais", en: "Help with English", ar: "المساعدة في الإنجليزية" } },
   { id: "french", icon: "chat", label: { fr: "Aider en français", en: "Help with French", ar: "المساعدة في الفرنسية" } },
-  { id: "darija", icon: "chat", label: { fr: "Enseigner la darija", en: "Teach darija", ar: "تعليم الدارجة" } },
-  { id: "city", icon: "pin", label: { fr: "Faire découvrir ma ville", en: "Show my city", ar: "التعريف بمدينتي" } },
   { id: "tutoring", icon: "cap", label: { fr: "Aider dans les cours", en: "Help with courses", ar: "المساعدة في الدروس" } },
-  { id: "admin", icon: "doc", label: { fr: "Expliquer les démarches", en: "Explain the paperwork", ar: "شرح الإجراءات" } },
   { id: "company", icon: "heart", label: { fr: "Simplement être là", en: "Just be there", ar: "أن أكون بجانبه فقط" } },
+];
+
+/** Foreign students only. */
+export const STUDY_LANG: Option[] = [
+  { id: "fr", icon: "chat", label: { fr: "Français", en: "French", ar: "الفرنسية" } },
+  { id: "en", icon: "globe", label: { fr: "Anglais", en: "English", ar: "الإنجليزية" } },
+  { id: "ar", icon: "chat", label: { fr: "Arabe", en: "Arabic", ar: "العربية" } },
+  { id: "learning", icon: "cap", label: { fr: "J'apprends encore", en: "I'm still learning", ar: "ما زلت أتعلم" } },
+];
+
+/** Algerian newcomers only. */
+export const LIVING: Option[] = [
+  { id: "family", icon: "home", label: { fr: "Chez ma famille", en: "With my family", ar: "مع عائلتي" } },
+  { id: "away", icon: "pin", label: { fr: "Je viens d'une autre wilaya", en: "I come from another wilaya", ar: "أتيت من ولاية أخرى" } },
 ];
 
 export const ACCESS: Option[] = [

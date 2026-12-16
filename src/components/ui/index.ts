@@ -1,6 +1,6 @@
 /** Shared class recipes. One primary action per screen; secondary actions are never visually hidden. */
 export const btnPrimary =
-  "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-brand-500 px-6 text-base font-semibold text-white transition-colors hover:bg-brand-600 active:bg-brand-700 disabled:cursor-not-allowed disabled:bg-ink-100 disabled:text-ink-500";
+  "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-sun-500 px-6 text-base font-bold text-ink-900 transition-colors hover:bg-sun-600 active:bg-sun-600 disabled:cursor-not-allowed disabled:bg-ink-100 disabled:text-ink-500";
 
 export const btnSecondary =
   "inline-flex min-h-12 items-center justify-center gap-2 rounded-full border-2 border-brand-500 bg-white px-6 text-base font-semibold text-brand-700 transition-colors hover:bg-brand-50 active:bg-brand-100 disabled:cursor-not-allowed disabled:border-ink-100 disabled:text-ink-500";

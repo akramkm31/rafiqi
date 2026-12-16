@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Icon, type IconId } from "@/components/ui/Icon";
+import { Icon } from "@/components/ui/Icon";
 import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
+import { GoogleMapCard, type MapPreset } from "@/features/map/components/GoogleMapCard";
+import { L } from "@/features/hub/kit";
 import { stepsFor, isPrio } from "@/features/home/components/views";
 import { JOURNEY } from "@/i18n/copyDash";
 import { tc, type CKey } from "@/i18n/copyCare";
@@ -13,9 +15,6 @@ import { nowIso, uid, useDemo, type BoPlace, type Ticket } from "@/lib/store3";
 import type { Lang, Profile } from "@/lib/types";
 
 const card = "rounded-[28px] bg-white p-5 shadow-e2 sm:p-6";
-const fmt = (lang: Lang, iso: string) =>
-  new Intl.DateTimeFormat(lang === "ar" ? "ar-DZ-u-nu-latn" : lang === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
-
 /* ─────────────────────── APP-04 · Ma prochaine étape ─────────────────────── */
 export function StepView({ lang, profile, dash, setDash }: { lang: Lang; profile: Profile; dash: DashState; setDash: (p: Partial<DashState>) => void }) {
   const steps = stepsFor(profile);
@@ -93,7 +92,7 @@ export function StepView({ lang, profile, dash, setDash }: { lang: Lang; profile
 /* ─────────────────────── APP-14 · Détail d'une démarche ─────────────────────── */
 export function JourneyDetail({ lang, id, dash, setDash }: { lang: Lang; id: string; dash: DashState; setDash: (p: Partial<DashState>) => void }) {
   const s = JOURNEY.find((x) => x.id === id);
-  if (!s) return <p className={card}>—</p>;
+  if (!s) return <Link href="#journey" className={btnSecondary}><Icon name="back" size={16} />{tc(lang, "dm.back")}</Link>;
   const done = dash.done.includes(s.id);
   const unconfirmed = s.id === "residence";
   const row = "border-t border-ink-100 py-4";
@@ -136,6 +135,19 @@ const TOPICS: { id: string; k: CKey; keys: string[]; step: string }[] = [
   { id: "health", k: "ow.t.health", keys: ["sante", "medecin", "health", "صحة"], step: "health" },
 ];
 
+/** Where each topic is dealt with, for the map. */
+const uni = L("université", "university", "جامعة");
+const UNI_KINDS = ["university"], HEALTH_KINDS = ["pharmacy", "hospital"];
+const TOPIC_MAP: Record<string, Omit<MapPreset, "title">> = {
+  residence: { cat: "housing", query: L("résidence universitaire", "student residence", "إقامة جامعية") },
+  grant: { query: L("Direction des œuvres universitaires", "Direction des œuvres universitaires", "مديرية الخدمات الجامعية") },
+  card: { cat: "campus", kinds: UNI_KINDS, query: uni },
+  cert: { cat: "campus", kinds: UNI_KINDS, query: uni },
+  enroll: { cat: "campus", kinds: UNI_KINDS, query: uni },
+  health: { cat: "health", kinds: HEALTH_KINDS, query: L("pharmacie", "pharmacy", "صيدلية") },
+};
+const SHOW_ON_MAP = L("Voir sur la carte et y aller", "Show on the map and go", "اعرض على الخريطة واذهب");
+
 const STALE_DAYS = 90;
 
 export function PlaceResult({ lang, p, today }: { lang: Lang; p: BoPlace; today: Date }) {
@@ -159,6 +171,8 @@ export function PlaceResult({ lang, p, today }: { lang: Lang; p: BoPlace; today:
 }
 
 export function WhereView({ lang, who, today, onAsk }: { lang: Lang; who?: string; today: Date; onAsk?: () => void }) {
+  /** Free-text search the person asked to see on the map (topics open it by themselves). */
+  const [mapQuery, setMapQuery] = useState("");
   const [demo, update] = useDemo();
   const [q, setQ] = useState("");
   const [asked, setAsked] = useState(false);
@@ -198,6 +212,10 @@ export function WhereView({ lang, who, today, onAsk }: { lang: Lang; who?: strin
       </section>
 
       {!nq && <p className="px-1 text-ink-500">{tc(lang, "ow.empty")}</p>}
+      {topic && <GoogleMapCard key={topic.id} lang={lang} preset={{ ...TOPIC_MAP[topic.id], title: tc(lang, topic.k) }} />}
+      {!topic && nq.length > 2 && (mapQuery === q.trim()
+        ? <GoogleMapCard key={mapQuery} lang={lang} preset={{ title: mapQuery, query: L(mapQuery, mapQuery, mapQuery) }} />
+        : <button type="button" className={btnPrimary} onClick={() => setMapQuery(q.trim())}><Icon name="map" size={18} />{SHOW_ON_MAP[lang]}</button>)}
       {nq && places.map((p) => <PlaceResult key={p.id} lang={lang} p={p} today={today} />)}
       {nq && places.length === 0 && (
         <section className={card} aria-live="polite">
@@ -213,112 +231,6 @@ export function WhereView({ lang, who, today, onAsk }: { lang: Lang; who?: strin
           )}
         </section>
       )}
-    </div>
-  );
-}
-
-/* ─────────────────────── APP-18/19 · J'ai besoin d'aide ─────────────────────── */
-const CATS: { id: string; k: CKey; icon: IconId }[] = [
-  { id: "procedure", k: "ai.c.procedure", icon: "doc" }, { id: "housing", k: "ai.c.housing", icon: "home" }, { id: "health", k: "ai.c.health", icon: "heart" },
-  { id: "safety", k: "ai.c.safety", icon: "shield" }, { id: "account", k: "ai.c.account", icon: "user" }, { id: "other", k: "ai.c.other", icon: "chat" },
-];
-const STATUS_TONE: Record<string, string> = { sent: "bg-ink-100 text-ink-700", read: "bg-brand-100 text-brand-700", answered: "bg-success-100 text-success-600", closed: "bg-ink-100 text-ink-500" };
-
-export function HelpView({ lang, who, ticketId }: { lang: Lang; who?: string; ticketId?: string }) {
-  const [demo, update] = useDemo();
-  const [cat, setCat] = useState("procedure");
-  const [msg, setMsg] = useState("");
-  const [err, setErr] = useState(false);
-  const [reply, setReply] = useState("");
-  const mine = demo.tickets.filter((t) => t.kind === "help");
-  const open = ticketId ? demo.tickets.find((t) => t.id === ticketId) : undefined;
-
-  const send = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (msg.trim().length < 5) { setErr(true); return; }
-    const t: Ticket = { id: uid("t"), kind: "help", category: cat, message: msg.trim(), status: "sent", urgent: cat === "safety", createdAt: nowIso(), who, thread: [] };
-    update((d) => ({ ...d, tickets: [t, ...d.tickets] }));
-    setMsg(""); setErr(false);
-    window.location.hash = `#aide/${t.id}`;
-  };
-  const sendReply = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!open || !reply.trim()) return;
-    update((d) => ({ ...d, tickets: d.tickets.map((t) => t.id === open.id ? { ...t, status: t.status === "closed" ? "sent" : t.status, thread: [...t.thread, { from: "student", text: reply.trim(), at: nowIso() }] } : t) }));
-    setReply("");
-  };
-
-  if (open) {
-    return (
-      <div className="space-y-5">
-        <Link href="#aide" className={`${btnGhost} -ms-3`}><Icon name="back" size={16} />{tc(lang, "ai.back")}</Link>
-        <article className={card}>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-2xl font-semibold">{tc(lang, (CATS.find((c) => c.id === open.category)?.k ?? "ai.c.other"))}</h1>
-            <span className={`rounded-full px-3 py-1 text-sm font-bold ${STATUS_TONE[open.status]}`}>{tc(lang, `ai.s.${open.status}` as CKey)}</span>
-          </div>
-          <p className="text-sm text-ink-500">{fmt(lang, open.createdAt)}</p>
-          <ul className="mt-4 space-y-3" aria-live="polite">
-            {[{ from: "student" as const, text: open.message, at: open.createdAt }, ...open.thread].map((m, i) => (
-              <li key={i} className={`max-w-[88%] rounded-3xl px-4 py-3 ${m.from === "team" ? "rounded-es-md bg-brand-100" : "ms-auto rounded-ee-md border border-sun-300 bg-sun-100"}`}>
-                <p className="text-xs font-bold text-ink-500">{tc(lang, m.from === "team" ? "ai.team" : "ai.you")} · {fmt(lang, m.at)}</p>
-                <p dir="auto">{m.text}</p>
-              </li>
-            ))}
-          </ul>
-          <form onSubmit={sendReply} className="mt-4 flex gap-2">
-            <label htmlFor="ai-reply" className="sr-only">{tc(lang, "ai.reply")}</label>
-            <input id="ai-reply" value={reply} onChange={(e) => setReply(e.target.value)} className={inputBase} />
-            <button type="submit" className={btnPrimary} disabled={!reply.trim()}>{tc(lang, "ai.reply")}</button>
-          </form>
-        </article>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-5">
-      <header className="px-1">
-        <h1 className="font-display text-3xl font-semibold">{tc(lang, "ai.title")}</h1>
-        <p className="mt-1 text-ink-700">{tc(lang, "ai.sub")}</p>
-      </header>
-      <p role="note" className="rounded-2xl border border-danger-600/30 bg-danger-100 px-4 py-3 text-sm font-semibold text-danger-600">{tc(lang, "ai.urgent")}</p>
-      <form onSubmit={send} className={`${card} space-y-4`} noValidate>
-        <fieldset>
-          <legend className="mb-2 font-display text-lg font-semibold">{tc(lang, "ai.cat")}</legend>
-          <div className="flex flex-wrap gap-2">
-            {CATS.map((c) => (
-              <label key={c.id} className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 px-4 text-sm font-semibold ${cat === c.id ? "border-brand-500 bg-brand-50 text-brand-700" : "border-ink-100"}`}>
-                <input type="radio" name="cat" value={c.id} checked={cat === c.id} onChange={() => setCat(c.id)} className="sr-only" />
-                <Icon name={c.icon} size={16} />{tc(lang, c.k)}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <div>
-          <label htmlFor="ai-msg" className="mb-1 block font-display text-lg font-semibold">{tc(lang, "ai.msg")}</label>
-          <textarea id="ai-msg" rows={5} dir="auto" value={msg} onChange={(e) => setMsg(e.target.value)} aria-invalid={err} aria-describedby={err ? "ai-err" : undefined} className={`${inputBase} h-auto py-3`} />
-          {err && <p id="ai-err" role="alert" className="mt-1 text-sm font-semibold text-danger-600">{tc(lang, "ai.need")}</p>}
-        </div>
-        <button type="submit" className={btnPrimary}>{tc(lang, "ai.send")}</button>
-        <p className="text-xs text-ink-500">{tc(lang, "ai.demo")}</p>
-      </form>
-
-      <section aria-labelledby="ai-mine" className={card}>
-        <h2 id="ai-mine" className="font-display text-xl font-semibold">{tc(lang, "ai.mine")}</h2>
-        {mine.length === 0 ? <p className="mt-2 text-ink-500">{tc(lang, "ai.empty")}</p> : (
-          <ul className="mt-2 divide-y divide-ink-100">
-            {mine.map((t) => (
-              <li key={t.id}>
-                <Link href={`#aide/${t.id}`} className="flex min-h-14 items-center justify-between gap-3 py-2">
-                  <span className="min-w-0"><span className="block truncate font-semibold" dir="auto">{t.message}</span><span className="text-sm text-ink-500">{fmt(lang, t.createdAt)}</span></span>
-                  <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${STATUS_TONE[t.status]}`}>{tc(lang, `ai.s.${t.status}` as CKey)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </div>
   );
 }

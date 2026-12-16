@@ -82,7 +82,7 @@ export function CalendarView({ lang, hub, setHub, today }: { lang: Lang; hub: Hu
             {e.mine && (
               <>
                 <span className="text-xs font-semibold text-brand-700">{th(lang, "cal.mine")}</span>
-                <button type="button" className={`${btnGhost} min-h-9 text-xs`} onClick={() => setHub({ events: hub.events.filter((x) => x.id !== e.id) })}>
+                <button type="button" className={`${btnGhost} min-h-11 text-xs`} onClick={() => setHub({ events: hub.events.filter((x) => x.id !== e.id) })}>
                   {th(lang, "cal.delete")}
                 </button>
               </>

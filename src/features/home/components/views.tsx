@@ -7,6 +7,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
 import { Switch } from "@/components/ui/Switch";
 import { StatusBadge } from "@/features/verification/components/StatusBadge";
+import { HomeShortcuts } from "@/features/hub/components/Shortcuts";
 import { displayName, type Account } from "@/lib/account";
 import { ts } from "@/i18n/copySignup";
 import { btnGhost, btnPrimary, btnSecondary } from "@/components/ui";
@@ -32,7 +33,7 @@ export interface ViewProps {
   today: Date;
 }
 
-const card = "rounded-[28px] bg-white p-5 shadow-e2 sm:p-6";
+const card = "rounded-2xl border border-ink-100 bg-white p-5 shadow-e2 sm:p-6";
 
 /* ───────────────────────── Journey logic ───────────────────────── */
 
@@ -70,29 +71,33 @@ export function HomeView(props: ViewProps) {
 
   return (
     <div className="space-y-5">
-      <header className={`${card} flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between`}>
-        <div>
-          <Dots size={40} />
-          <h1 className="mt-3 font-display text-3xl font-semibold sm:text-4xl">
+      <header className="flex flex-col gap-6 overflow-hidden rounded-3xl bg-linear-to-br from-[#015a61] to-[#017a76] p-6 text-white shadow-e3 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+        <div className="min-w-0">
+          <h1 className="font-display text-3xl font-semibold leading-tight sm:text-4xl">
             {p.name ? td(lang, "h.hello", { name: p.name }) : td(lang, "h.helloNoName")}
           </h1>
-          <p className="mt-1 text-lg text-ink-700">
+          <p className="mt-2 text-lg text-brand-100">
             {cityLabel ? td(lang, "h.sub", { city: cityLabel }) : td(lang, "h.subNoCity")}
           </p>
-          <p className="mt-1 text-sm font-semibold text-brand-700">{td(lang, "h.decide")}</p>
-          {props.account && props.account.status !== "visitor" && <div className="mt-3"><StatusBadge lang={lang} status={props.account.status} /></div>}
-        </div>
-        <div className="w-full sm:w-64">
-          <p className="text-sm font-semibold">{td(lang, "h.progress", { done: doneCount, total: steps.length })}</p>
-          <div
-            role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={doneCount}
-            aria-label={td(lang, "h.progress", { done: doneCount, total: steps.length })}
-            className="mt-2 h-3 overflow-hidden rounded-full bg-brand-100"
-          >
-            <div className="h-full rounded-full bg-brand-500 transition-[width] duration-300" style={{ width: `${steps.length ? (doneCount / steps.length) * 100 : 0}%` }} />
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            {props.account && props.account.status !== "visitor" && <StatusBadge lang={lang} status={props.account.status} />}
+            <span className="text-sm font-semibold text-brand-100">{td(lang, "h.decide")}</span>
           </div>
         </div>
+        <a href="#journey" className="flex shrink-0 items-center gap-4 rounded-2xl bg-white/10 p-4 hover:bg-white/15">
+          <span
+            role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={doneCount}
+            aria-label={td(lang, "h.progress", { done: doneCount, total: steps.length })}
+            className="grid size-20 shrink-0 place-items-center rounded-full"
+            style={{ background: `conic-gradient(#ffb64a ${steps.length ? (doneCount / steps.length) * 360 : 0}deg, rgb(255 255 255 / .25) 0)` }}
+          >
+            <span className="grid size-16 place-items-center rounded-full bg-[#016a6d] font-display text-xl font-semibold"><bdi dir="ltr">{doneCount}/{steps.length}</bdi></span>
+          </span>
+          <span className="max-w-32 text-sm font-semibold">{td(lang, "h.progress", { done: doneCount, total: steps.length })}</span>
+        </a>
       </header>
+
+      <HomeShortcuts lang={lang} />
 
       <div className="grid gap-5 lg:grid-cols-12">
         <section aria-labelledby="next-title" className={`${card} lg:col-span-7`}>
@@ -246,7 +251,7 @@ export function JourneyView(props: ViewProps) {
                       type="button" role="checkbox" aria-checked={done}
                       aria-label={`${td(lang, "j.mark")} : ${s.c[lang].title}`}
                       onClick={() => mark(s.id, !done)}
-                      className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl border-2 ${done ? "border-success-600 bg-success-600 text-white" : "border-ink-300 bg-white text-transparent hover:border-brand-500"}`}
+                      className={`grid size-11 shrink-0 place-items-center rounded-xl border-2 ${done ? "border-success-600 bg-success-600 text-white" : "border-ink-300 bg-white text-transparent hover:border-brand-500"}`}
                     >
                       <Icon name="check" size={20} />
                     </button>
@@ -352,7 +357,7 @@ export function ProfileView({ lang, flow, dash, hub, setHub, setLang, account }:
   const uid = useId();
 
   const exportData = () => {
-    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), profile: p, journey: dash }, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), profile: p, journey: dash, tools: JSON.parse(localStorage.getItem("rafiqi.tools.v1") ?? sessionStorage.getItem("rafiqi.tools.v1") ?? "{}") }, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "rafiqi-mes-donnees.json";
@@ -392,7 +397,7 @@ export function ProfileView({ lang, flow, dash, hub, setHub, setLang, account }:
             {displayName(account) && <span className="font-semibold" dir="auto">{displayName(account)}</span>}
             {account.matricule && <span dir="ltr" className="rounded-lg bg-ink-50 px-2 py-0.5 text-sm font-semibold">{account.matricule}</span>}
           </div>
-          {account.status !== "verified" && (
+          {account.status === "unverified" && (
             <div className="mt-4 rounded-2xl bg-brand-50 p-4">
               <p className="font-semibold">{ts(lang, "up.title")}</p>
               <p className="text-sm text-ink-700">{ts(lang, "up.text")}</p>

@@ -12,7 +12,7 @@ import { tc } from "@/i18n/copyCare";
 import { EMERGENCY } from "@/features/sos/components/Sos";
 import { ShowCard } from "@/features/sos/components/ShowCard";
 
-/** Public emergency page: must stay light, readable and usable offline. */
+/** Public emergency page: must stay light and readable. */
 export function Urgence() {
   const [lang, setLang] = useLang();
   const hydrated = useHydrated();
@@ -64,12 +64,11 @@ export function Urgence() {
         <section className="mt-10 rounded-3xl bg-ink-50 p-5">
           <h2 className="font-display text-xl font-semibold">{tc(lang, "u.notEmergency")}</h2>
           <div className="mt-3 flex flex-wrap gap-3">
-            <Link href="/accueil#help" className={btnSecondary}>{tc(lang, "u.help")}</Link>
+            <Link href="/accueil#aide" className={btnSecondary}>{tc(lang, "u.help")}</Link>
             <Link href="/accueil#safe" className={btnSecondary}><Icon name="shield" size={18} />{tc(lang, "u.safe")}</Link>
           </div>
         </section>
 
-        <p className="mt-8 flex items-center gap-2 text-sm text-ink-500"><Icon name="check" size={16} className="text-success-600" />{tc(lang, "u.offline")}</p>
       </main>
     </div>
   );

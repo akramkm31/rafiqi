@@ -1,9 +1,11 @@
-import { ACCESS, ACCESS_HELP, ACCESS_NONE, COUNTRIES, FIELDS, OFFERING, SEEKING, WILAYAS, type Option } from "@/features/assistant/data";
+import { ACCESS, ACCESS_HELP, ACCESS_NONE, COUNTRIES, FIELDS, LIVING, OFFERING, SEEKING, STUDY_LANG, WILAYAS, optionsFor, type Option } from "@/features/assistant/data";
 import { t, type CopyKey } from "@/i18n/copy";
 import {
   extractArrival, extractCity, extractCountry, extractField, extractName, extractNext, extractOptions,
   extractOrigin, extractRole,
 } from "@/features/assistant/extract";
+import type { AiResult } from "@/features/assistant/ai";
+import type { Account } from "@/lib/account";
 import type { FlowState, Lang, Message, NextChoice, Profile, Role, StepId } from "@/lib/types";
 
 /* ────────────────────────── Initial state ────────────────────────── */
@@ -16,6 +18,29 @@ export const initialState = (language: Lang): FlowState => ({
   profile: emptyProfile(language), messages: [], answered: {}, started: false, past: [], misses: 0,
 });
 
+/* ────────────────────────── What the card already tells us ────────────────────────── */
+
+export interface Prefill {
+  name?: string;
+  university?: string;
+  field?: string;
+  city?: string;
+  /** The details come from a student card (confirmed by the student, verified or awaiting the university). */
+  card?: boolean;
+}
+
+/** Only study identity is reused. Origin, country and community are never taken from a card. */
+export function prefillFromAccount(a: Account | undefined, lang: Lang): Prefill | undefined {
+  if (!a || a.status === "visitor") return undefined;
+  return {
+    name: (lang === "ar" && a.firstNameAr) || a.firstName || a.lastName,
+    university: a.university,
+    field: a.field || a.branch,
+    city: a.university ? extractCity(a.university) : undefined,
+    card: a.status === "verified" || a.status === "pending",
+  };
+}
+
 /* ────────────────────────── Step graph ────────────────────────── */
 
 const REAL_NEEDS = ["vision", "hearing", "mobility", "learning", "health"];
@@ -26,6 +51,9 @@ export function applicable(p: Profile): StepId[] {
   const steps: StepId[] = ["name", "role", "origin"];
   if (p.origin === "foreign") steps.push("country", "arrival");
   steps.push("place");
+  // Each kind of student gets a question the other does not.
+  if (p.origin === "foreign") steps.push("studyLang");
+  if (p.origin === "algerian" && p.role !== "rafiq") steps.push("living");
   steps.push(...(p.role === "rafiq" ? (["offering", "seeking"] as const) : (["seeking", "offering"] as const)));
   steps.push("access");
   if (p.access.some((a) => REAL_NEEDS.includes(a))) steps.push("accessHelp");
@@ -72,6 +100,8 @@ export function choiceLabel(step: StepId, value: string, lang: Lang): string {
     case "recap": return t(lang, "rc.ok");
     case "seeking": return find(SEEKING, value)?.label[lang] ?? value;
     case "offering": return find(OFFERING, value)?.label[lang] ?? value;
+    case "studyLang": return find(STUDY_LANG, value)?.label[lang] ?? value;
+    case "living": return find(LIVING, value)?.label[lang] ?? value;
     case "access": return find([...ACCESS, ...ACCESS_NONE], value)?.label[lang] ?? value;
     case "accessHelp": return find(ACCESS_HELP, value)?.label[lang] ?? value;
     default: return value;
@@ -94,8 +124,10 @@ function questionFor(step: StepId, p: Profile): Draft[] {
     case "origin": return [A("a.askOrigin", undefined, true)];
     case "country": return [A("a.askCountry", undefined, true)];
     case "arrival": return [A("a.askArrival", undefined, true)];
-    case "place": return [A("a.askPlace", undefined, true)];
-    case "seeking": return [A(rafiq ? "a.askSeeking.rafiq" : "a.askSeeking.newcomer", undefined, true)];
+    case "place": return [A(p.origin === "algerian" ? "a.askPlace.algerian" : "a.askPlace", undefined, true)];
+    case "studyLang": return [A("a.askStudyLang", undefined, true)];
+    case "living": return [A("a.askLiving", undefined, true)];
+    case "seeking": return [A(rafiq ? "a.askSeeking.rafiq" : p.origin === "foreign" ? "a.askSeeking.foreign" : p.origin === "algerian" ? "a.askSeeking.algerian" : "a.askSeeking.newcomer", undefined, true)];
     case "offering": return [A(rafiq ? "a.askOffering.rafiq" : "a.askOffering.newcomer", undefined, true)];
     case "access": return [A("a.askAccess", undefined, true)];
     case "accessHelp": return [A("a.askAccessHelp", undefined, true)];
@@ -157,17 +189,60 @@ function advance(prev: FlowState, next: FlowState, step: StepId): FlowState {
   return { ...next, messages: push(next, drafts), misses: 0 };
 }
 
+/* ────────────────────────── Free text read by Claude ────────────────────────── */
+
+/** Same rules as the local parser: fill what is empty, never overwrite an earlier answer. */
+function applyAi(state: FlowState, text: string, { facts, reply }: AiResult): FlowState {
+  const step = nextStep(state);
+  if (step === "next" && facts.next) return reducer(state, { type: "CHOICE", step: "next", values: [facts.next] });
+
+  const p = { ...state.profile };
+  const answered = { ...state.answered };
+  let understood = false;
+
+  const name = facts.name?.trim();
+  if (name && !p.name) { p.name = name; answered.name = true; understood = true; }
+  if (facts.role && !p.role && (step === "name" || step === "role")) { p.role = facts.role; answered.role = true; understood = true; }
+
+  const origin = facts.country ? (facts.country === "DZ" ? "algerian" : "foreign") : facts.origin;
+  if (origin && !p.origin) {
+    p.origin = origin; answered.origin = true; understood = true;
+    if (origin !== "foreign") {
+      answered.country = true; answered.arrival = true;
+      if (origin === "algerian") p.country = "DZ";
+    }
+  }
+  if (facts.country && !p.country && p.origin === (facts.country === "DZ" ? "algerian" : "foreign")) {
+    p.country = facts.country; answered.country = true; understood = true;
+  }
+  if (facts.arrival && !p.arrival && p.origin === "foreign") { p.arrival = facts.arrival; answered.arrival = true; understood = true; }
+  if (facts.city && !p.city) { p.city = facts.city; answered.place = true; understood = true; }
+  if (facts.university && !p.university) { p.university = facts.university.trim(); understood = true; }
+  if (facts.field && !p.field) { p.field = facts.field; understood = true; }
+  if ((step === "seeking" || step === "offering") && facts[step].length) {
+    p[step] = facts[step]; answered[step] = true; understood = true;
+  }
+  // If the name question got other facts but no name, don't ask it twice.
+  if (step === "name" && understood && !p.name) answered.name = true;
+
+  const base = pushUser({ ...state, past: snapshot(state) }, { from: "user", kind: "text", text });
+  const answer: Draft[] = reply.trim() ? [{ from: "assistant", key: "a.ai", vars: { text: reply.trim() } }] : [];
+  if (!understood && !answer.length) return { ...base, messages: push(base, [A("a.miss")]), misses: state.misses + 1 };
+  const withReply = { ...base, messages: push(base, answer) };
+  return advance(state, { ...withReply, profile: p, answered }, step);
+}
+
 /* ────────────────────────── Reducer ────────────────────────── */
 
 export type Action =
   | { type: "LOAD"; state: FlowState }
   | { type: "SET_LANG"; lang: Lang }
-  | { type: "START"; prefill?: { name?: string; university?: string; field?: string } }
+  | { type: "START"; prefill?: Prefill }
   | { type: "CHOICE"; step: StepId; values: string[] }
   | { type: "FORM_NAME"; name: string }
   | { type: "FORM_COUNTRY"; country: string }
   | { type: "FORM_PLACE"; city?: string; university?: string; field?: string }
-  | { type: "TEXT"; text: string }
+  | { type: "TEXT"; text: string; ai?: AiResult }
   | { type: "SKIP" }
   | { type: "BACK" }
   | { type: "EDIT"; step: StepId }
@@ -187,16 +262,23 @@ export function reducer(state: FlowState, a: Action): FlowState {
     case "SET_LANG": return { ...state, profile: { ...state.profile, language: a.lang } };
 
     case "START": {
-      if (state.started) return state;
-      // Details read from the student's card (or account) are not asked again.
+      // Details read from the student's card (or account) are not asked again, even in a chat already open.
+      // Only empty fields are filled: what the student answered stays.
       const pf = a.prefill;
       const profile = { ...state.profile };
       const answered = { ...state.answered };
-      if (pf?.name) { profile.name = pf.name; answered.name = true; }
-      if (pf?.university) profile.university = pf.university;
-      if (pf?.field) profile.field = extractField(pf.field) ?? `custom:${pf.field}`;
+      let filled = false;
+      if (pf?.name && !profile.name) { profile.name = pf.name; answered.name = true; filled = true; }
+      if (pf?.university && !profile.university) { profile.university = pf.university; filled = true; }
+      if (pf?.field && !profile.field) { profile.field = extractField(pf.field) ?? `custom:${pf.field}`; filled = true; }
+      if (pf?.city && !profile.city) { profile.city = pf.city; answered.place = true; filled = true; }
+      if (state.started && (!filled || state.answered.next)) return state;
       const s = { ...state, started: true, profile, answered };
-      const drafts = [...(pf?.name ? [A("a.ackName", { name: pf.name })] : []), ...questionFor(nextStep(s), s.profile)];
+      const drafts = [
+        ...(!state.started && pf?.name ? [A("a.ackName", { name: pf.name })] : []),
+        ...(pf?.card && filled ? [A("a.fromCard")] : []),
+        ...questionFor(nextStep(s), s.profile),
+      ];
       return { ...s, messages: push(s, drafts) };
     }
 
@@ -223,6 +305,8 @@ export function reducer(state: FlowState, a: Action): FlowState {
           break;
         }
         case "arrival": p.arrival = v[0] as Profile["arrival"]; break;
+        case "studyLang": p.studyLang = v[0]; break;
+        case "living": p.living = v[0]; break;
         case "seeking": p.seeking = v; break;
         case "offering": p.offering = v; break;
         case "access": p.access = v; if (!v.some((x) => REAL_NEEDS.includes(x))) { p.accessPrefs = []; answered.accessHelp = true; } else answered.accessHelp = false; break;
@@ -267,6 +351,7 @@ export function reducer(state: FlowState, a: Action): FlowState {
     case "TEXT": {
       const text = a.text.trim();
       if (!text) return state;
+      if (a.ai) return applyAi(state, text, a.ai);
       const step = nextStep(state);
       const p = { ...state.profile };
       const answered = { ...state.answered };
@@ -300,8 +385,13 @@ export function reducer(state: FlowState, a: Action): FlowState {
           break;
         }
         case "seeking": case "offering": {
-          const ids = extractOptions(text, step === "seeking" ? SEEKING : OFFERING);
+          const ids = extractOptions(text, optionsFor(step === "seeking" ? SEEKING : OFFERING, p.origin));
           if (ids.length) { p[step] = ids; answered[step] = true; understood = true; }
+          break;
+        }
+        case "studyLang": case "living": {
+          const [id] = extractOptions(text, step === "living" ? LIVING : STUDY_LANG);
+          if (id) { p[step] = id; answered[step] = true; understood = true; }
           break;
         }
         case "access": {
@@ -352,7 +442,13 @@ export function reducer(state: FlowState, a: Action): FlowState {
       switch (a.step) {
         case "name": p.name = undefined; break;
         case "role": p.role = undefined; break;
-        case "origin": p.origin = undefined; p.country = undefined; p.arrival = undefined; answered.country = false; answered.arrival = false; break;
+        case "origin":
+          // The next questions and choices depend on it, so they are asked again.
+          p.origin = undefined; p.country = undefined; p.arrival = undefined; p.studyLang = undefined; p.living = undefined; p.seeking = []; p.offering = [];
+          answered.country = answered.arrival = answered.studyLang = answered.living = answered.seeking = answered.offering = false;
+          break;
+        case "studyLang": p.studyLang = undefined; break;
+        case "living": p.living = undefined; break;
         case "country": p.country = undefined; break;
         case "arrival": p.arrival = undefined; break;
         case "place": p.city = undefined; p.university = undefined; p.field = undefined; break;
@@ -399,6 +495,8 @@ export function summarize(p: Profile): Row[] {
     if (p.origin === "foreign" && p.arrival) rows.push({ id: "arrival", label: "pr.arrival", value: t(lang, `o.arrival.${p.arrival}` as CopyKey), editStep: "arrival" });
     const place = [cityName(p.city, lang), p.university].filter(Boolean).join(" · ");
     rows.push({ id: "place", label: "pr.place", value: place || undefined, editStep: "place" });
+    if (p.origin === "foreign" && p.studyLang) rows.push({ id: "studyLang", label: "pr.studyLang", value: choiceLabel("studyLang", p.studyLang, lang), editStep: "studyLang" });
+    if (p.origin === "algerian" && p.living) rows.push({ id: "living", label: "pr.living", value: choiceLabel("living", p.living, lang), editStep: "living" });
     if (p.field) rows.push({ id: "field", label: "pr.field", value: fieldName(p.field, lang), editStep: "place" });
     rows.push({ id: "seeking", label: "pr.seeking", value: p.seeking.length ? joinList(p.seeking, "seeking", lang) : undefined, editStep: "seeking" });
     rows.push({ id: "offering", label: "pr.offering", value: p.offering.length ? joinList(p.offering, "offering", lang) : undefined, editStep: "offering" });

@@ -5,15 +5,16 @@ import { t, type CopyKey } from "@/i18n/copy";
 import type { Lang } from "@/lib/types";
 import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
+import { ConfidentialReport } from "@/features/support/components/ConfidentialReport";
 
 type Opt = "talk" | "orient" | "report" | "keep";
 const OPTS: Opt[] = ["talk", "orient", "report", "keep"];
 
 /**
  * Confidential space. Deliberately calm: no amber, no animation, no emoji, no analytics.
- * IMPORTANT (this version): nothing typed here leaves the page — there is no backend call,
- * no storage, and the text disappears on close or quick exit. Orientation and reporting are
- * announced as "not available yet" instead of pretending to work.
+ * Nothing is stored on the device, and the text disappears on close or quick exit. It leaves the
+ * page only through the report form, after an explicit confirmation. Orientation is announced as
+ * "not available yet" instead of pretending to work.
  */
 export function SafeSpace({ open, lang, onClose }: { open: boolean; lang: Lang; onClose: () => void }) {
   const [text, setText] = useState("");
@@ -108,6 +109,8 @@ export function SafeSpace({ open, lang, onClose }: { open: boolean; lang: Lang; 
             <p>{t(lang, `s.opt.${opt}.res` as CopyKey)}</p>
           </div>
         )}
+
+        {opt === "report" && <ConfidentialReport lang={lang} text={text} onSent={() => setText("")} />}
 
         {opt === "orient" && <Urgent lang={lang} />}
         {opt !== "orient" && (

@@ -17,7 +17,7 @@ export function Switch({ checked, onChange, label, note, disabled }: { checked: 
         aria-labelledby={`${id}-l`}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`relative h-8 w-14 shrink-0 rounded-full border-2 transition-colors disabled:opacity-50 ${checked ? "border-brand-500 bg-brand-500" : "border-ink-300 bg-ink-100"}`}
+        className={`relative after:absolute after:-inset-2 h-8 w-14 shrink-0 rounded-full border-2 transition-colors disabled:opacity-50 ${checked ? "border-brand-500 bg-brand-500" : "border-ink-300 bg-ink-100"}`}
       >
         <span className={`absolute top-0.5 size-6 rounded-full bg-white shadow-e1 transition-[inset-inline-start] ${checked ? "start-[calc(100%-1.625rem)]" : "start-0.5"}`} />
       </button>

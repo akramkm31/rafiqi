@@ -10,7 +10,7 @@ import type { Lang } from "@/lib/types";
 
 /**
  * "Card to show": the residence address in Arabic + a person to call, full screen, for a driver or a police officer.
- * Works offline and without an account. The information is typed by the student and stays on the device.
+ * Works without an account. The information is typed by the student and stays on the device.
  */
 export function ShowCard({ lang }: { lang: Lang }) {
   const [demo, update] = useDemo();

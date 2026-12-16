@@ -1,339 +1,352 @@
 "use client";
 
-import "leaflet/dist/leaflet.css";
-import type * as Leaflet from "leaflet";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Icon, type IconId } from "@/components/ui/Icon";
-import { btnGhost, btnPrimary, btnSecondary } from "@/components/ui";
 import { th, type HKey } from "@/i18n/copyHub";
 import type { Lang } from "@/lib/types";
-import { card, PageTitle } from "@/components/shared";
+import { PageTitle } from "@/components/shared";
+import { L, type L3 } from "@/features/hub/kit";
+import { WILAYAS } from "@/features/assistant/data";
+import { CITY_CENTERS } from "../cities";
+import { fmtDist, km, snapBox, type Cat, type Place, type PlacesResponse } from "../places";
 
-type Cat = "campus" | "housing" | "food" | "library" | "health";
+/** Optional Maps Embed API key. Without it the keyless Google Maps embed is used. */
+const KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY;
+
 const CATS: { id: Cat; icon: IconId; color: string; label: HKey }[] = [
   { id: "campus", icon: "cap", color: "#007A78", label: "c.campus" },
-  { id: "housing", icon: "home", color: "#FFB64A", label: "c.housing" },
+  { id: "housing", icon: "home", color: "#E09A2B", label: "c.housing" },
   { id: "food", icon: "heart", color: "#B3261E", label: "c.food" },
   { id: "library", icon: "doc", color: "#2E4549", label: "c.library" },
   { id: "health", icon: "plus", color: "#1B7F4B", label: "c.health" },
 ];
+const catOf = (id: Cat) => CATS.find((c) => c.id === id)!;
 
-interface Poi { id: string; cat: Cat; name?: string; lat: number; lon: number }
-
-/** Approximate centres for the biggest university cities. Anything else starts on a view of Algeria. */
-const CITY_CENTERS: Record<string, [number, number]> = {
-  alger: [36.75, 3.06], oran: [35.7, -0.63], constantine: [36.365, 6.615], annaba: [36.9, 7.77], tlemcen: [34.88, -1.32],
-  bejaia: [36.75, 5.08], "tizi-ouzou": [36.71, 4.05], setif: [36.19, 5.41], batna: [35.56, 6.17], blida: [36.47, 2.83],
-  ghardaia: [32.49, 3.67], ouargla: [31.95, 5.32], mostaganem: [35.93, 0.09], biskra: [34.85, 5.73], "sidi-bel-abbes": [35.19, -0.63],
-  jijel: [36.82, 5.77], skikda: [36.88, 6.9], chlef: [36.16, 1.33], djelfa: [34.67, 3.26], laghouat: [33.8, 2.88],
+const KINDS: Record<string, HKey> = {
+  restaurant: "k.restaurant", fast_food: "k.fast_food", cafe: "k.cafe", food_court: "k.restaurant",
+  university: "k.university", college: "k.college", library: "k.library", pharmacy: "k.pharmacy",
+  hospital: "k.hospital", clinic: "k.clinic", dormitory: "k.dormitory",
 };
 
-const overpassQuery = (b: Leaflet.LatLngBounds) => {
-  const bb = `${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()}`;
-  return `[out:json][timeout:25];(
-nwr["amenity"~"^(university|college)$"](${bb});
-nwr["amenity"="library"](${bb});
-nwr["amenity"~"^(restaurant|fast_food)$"](${bb});
-nwr["building"="dormitory"](${bb});
-nwr["amenity"~"^(pharmacy|hospital|clinic)$"](${bb});
-);out center 250;`;
+type Mode = "driving" | "walking" | "transit";
+const MODES: { id: Mode; flag: string; emoji: string; label: L3 }[] = [
+  { id: "driving", flag: "", emoji: "🚗", label: L("Voiture", "Car", "سيارة") },
+  { id: "walking", flag: "w", emoji: "🚶", label: L("À pied", "Walk", "مشياً") },
+  { id: "transit", flag: "r", emoji: "🚌", label: L("Transports", "Transit", "نقل عام") },
+];
+
+/** Somewhere the map can show or route to. `q` is what Google Maps is given. */
+interface Target { label: string; q: string; place?: Place }
+
+/** Places a student arriving in Oran needs first. */
+const ESSENTIALS: { emoji: string; label: L3; q: string }[] = [
+  { emoji: "✈️", label: L("Aéroport", "Airport", "المطار"), q: "Aéroport d'Oran Ahmed Ben Bella" },
+  { emoji: "🎓", label: L("USTO-MB", "USTO-MB", "جامعة USTO"), q: "Université des Sciences et de la Technologie d'Oran Mohamed Boudiaf" },
+  { emoji: "🚆", label: L("Gare", "Train station", "محطة القطار"), q: "Gare ferroviaire d'Oran" },
+  { emoji: "🏥", label: L("CHU", "University hospital", "المستشفى الجامعي"), q: "CHU d'Oran" },
+  { emoji: "🌊", label: L("Front de mer", "Seafront", "واجهة البحر"), q: "Front de mer, Oran" },
+];
+
+const T = {
+  search: L("Rechercher dans Google Maps", "Search Google Maps", "ابحث في خرائط Google"),
+  clearSearch: L("Effacer", "Clear", "مسح"),
+  essentials: L("Essentiels à Oran", "Oran essentials", "أهم الأماكن في وهران"),
+  all: L("Tout", "All", "الكل"),
+  near: L("Autour de toi", "Around you", "من حولك"),
+  nearCenter: L("Autour du centre-ville", "Around the city centre", "حول وسط المدينة"),
+  none: L("Aucun lieu dans la liste. Valide ta recherche pour chercher dans Google Maps.", "No place in the list. Press search to look on Google Maps.", "لا يوجد مكان في القائمة. اضغط بحث للبحث في خرائط Google."),
+  failed: L("La liste des lieux ne charge pas. La carte Google fonctionne quand même.", "The list of places did not load. The Google map still works.", "تعذّر تحميل قائمة الأماكن. خريطة Google تعمل رغم ذلك."),
+  more: L("Voir plus", "Show more", "عرض المزيد"),
+  back: L("Retour à la liste", "Back to the list", "العودة إلى القائمة"),
+  route: L("Itinéraire", "Directions", "المسار"),
+  start: L("Démarrer", "Start", "ابدأ"),
+  street: L("Street View", "Street View", "التجوّل الافتراضي"),
+  share: L("Partager", "Share", "مشاركة"),
+  copied: L("Lien copié", "Link copied", "تم نسخ الرابط"),
+  noCopy: L("Impossible de partager depuis ce navigateur.", "Sharing is not available in this browser.", "المشاركة غير متاحة في هذا المتصفح."),
+  open: L("Ouvrir dans Google Maps", "Open in Google Maps", "فتح في خرائط Google"),
+  plan: L("Plan", "Map", "خريطة"),
+  satellite: L("Satellite", "Satellite", "قمر صناعي"),
+  layer: L("Type de carte", "Map type", "نوع الخريطة"),
+  how: L("Mode de trajet", "Travel mode", "وسيلة التنقل"),
+  fromYou: L("Départ : ta position", "From: your location", "الانطلاق: موقعك"),
+  fromCenter: L("Départ : centre-ville. Touche « Me localiser » pour partir de chez toi.", "From: city centre. Tap “Locate me” to start from where you are.", "الانطلاق: وسط المدينة. اضغط «حدّد موقعي» لتنطلق من مكانك."),
 };
 
-interface OverpassResponse {
-  elements: { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> }[];
-}
+const PAGE = 20;
+type Loaded = { key: string; places: Place[] | null };
 
-/** Public Overpass servers are often at capacity: try two independent public instances, 20 s each, then fail loudly. */
-const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+const chip = "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm font-semibold transition";
+const action = "flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl px-2 text-xs font-semibold transition";
+const soft = `${action} bg-brand-50 text-brand-700 hover:bg-brand-100`;
 
-async function fetchOverpass(query: string): Promise<OverpassResponse> {
-  let last: unknown = new Error("no endpoint");
-  for (const url of OVERPASS) {
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 20_000);
-    try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: `data=${encodeURIComponent(query)}`,
-        signal: ctl.signal,
-      });
-      if (!res.ok) throw new Error(`Overpass ${url} answered ${res.status}`);
-      return (await res.json()) as OverpassResponse;
-    } catch (e) {
-      last = e;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-  throw last;
-}
-
-const catOf = (t: Record<string, string>): Cat | undefined => {
-  if (t.amenity === "university" || t.amenity === "college") return "campus";
-  if (t.amenity === "library") return "library";
-  if (t.amenity === "restaurant" || t.amenity === "fast_food") return "food";
-  if (t.building === "dormitory") return "housing";
-  if (["pharmacy", "hospital", "clinic"].includes(t.amenity)) return "health";
-  return undefined;
-};
-
-const km = (a: [number, number], b: [number, number]) => {
-  const R = 6371, rad = Math.PI / 180;
-  const dLat = (b[0] - a[0]) * rad, dLon = (b[1] - a[1]) * rad;
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-};
-const fmtDist = (d: number) => (d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`);
-
-type Status = "idle" | "locating" | "searching" | "error";
-
-export function MapView({ lang, city }: { lang: Lang; city?: string }) {
-  const [enabled, setEnabled] = useState(false);
-  const [status, setStatus] = useState<Status>("idle");
-  const [note, setNote] = useState<HKey | null>(null);
-  const [pois, setPois] = useState<Poi[]>([]);
-  const [filters, setFilters] = useState<Cat[]>(CATS.map((c) => c.id));
+export function MapView({ lang }: { lang: Lang; city?: string }) {
+  const [cityId, setCityId] = useState("oran");
   const [user, setUser] = useState<[number, number] | null>(null);
-  const [center, setCenter] = useState<[number, number] | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [cat, setCat] = useState<Cat | null>(null);
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(PAGE);
+  const [target, setTarget] = useState<Target | null>(null);
+  const [routing, setRouting] = useState(false);
+  const [mode, setMode] = useState<Mode>("driving");
+  const [satellite, setSatellite] = useState(false);
+  /** True right after "Locate me": the map shows the person's own position. */
+  const [showMe, setShowMe] = useState(false);
 
-  const box = useRef<HTMLDivElement>(null);
-  const map = useRef<Leaflet.Map | null>(null);
-  const L = useRef<typeof Leaflet | null>(null);
-  const layer = useRef<Leaflet.LayerGroup | null>(null);
-  const userMarker = useRef<Leaflet.Marker | null>(null);
+  const w = WILAYAS.find((x) => x.id === cityId);
+  const cityName = w ? (lang === "ar" ? w.ar : w.fr) : cityId;
+  const origin = user ?? CITY_CENTERS[cityId];
+  const originQ = `${origin[0].toFixed(5)},${origin[1].toFixed(5)}`;
 
-  /* ── create the map once the user agrees to load it ── */
+  /* The list comes from the app's own places data; the server only receives a snapped area. */
+  const b = snapBox({ s: origin[0] - 0.03, w: origin[1] - 0.03, n: origin[0] + 0.03, e: origin[1] + 0.03 });
+  const areaKey = `s=${b.s}&w=${b.w}&n=${b.n}&e=${b.e}`;
   useEffect(() => {
-    if (!enabled || !box.current || map.current) return;
-    let cancelled = false;
-    (async () => {
-      const lf = (await import("leaflet")).default as typeof Leaflet;
-      if (cancelled || !box.current) return;
-      L.current = lf;
-      const start = (city && CITY_CENTERS[city]) || ([28.0, 2.6] as [number, number]);
-      const m = lf.map(box.current, { center: start, zoom: city && CITY_CENTERS[city] ? 13 : 5, zoomControl: true });
-      lf.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19, attribution: "&copy; OpenStreetMap contributors",
-      }).addTo(m);
-      layer.current = lf.layerGroup().addTo(m);
-      m.on("moveend", () => { const c = m.getCenter(); setCenter([c.lat, c.lng]); });
-      const c = m.getCenter();
-      setCenter([c.lat, c.lng]);
-      map.current = m;
-    })();
-    return () => {
-      cancelled = true;
-      map.current?.remove();
-      map.current = null;
-      layer.current = null;
-      userMarker.current = null;
-    };
-  }, [enabled, city]);
+    const ctl = new AbortController();
+    fetch(`/api/places?${areaKey}`, { signal: ctl.signal })
+      .then((r) => (r.ok ? (r.json() as Promise<PlacesResponse>) : Promise.reject(new Error(`places ${r.status}`))))
+      .then((d) => setLoaded({ key: areaKey, places: d.places }))
+      .catch(() => { if (!ctl.signal.aborted) setLoaded({ key: areaKey, places: null }); });
+    return () => ctl.abort();
+  }, [areaKey]);
+  const loading = loaded?.key !== areaKey;
+  const failed = !loading && loaded?.places === null;
 
-  /* ── search the visible area with OpenStreetMap's Overpass API ── */
-  const search = useCallback(async () => {
-    const m = map.current;
-    if (!m) return;
-    if (m.getZoom() < 13) { setNote("map.zoomIn"); return; }
-    setNote(null);
-    setStatus("searching");
-    try {
-      const json = await fetchOverpass(overpassQuery(m.getBounds()));
-      const out: Poi[] = [];
-      for (const e of json.elements) {
-        const tags = e.tags ?? {};
-        const cat = catOf(tags);
-        const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon;
-        if (!cat || lat === undefined || lon === undefined) continue;
-        out.push({ id: `${e.type}${e.id}`, cat, lat, lon, name: tags[`name:${lang}`] ?? tags.name ?? tags["name:fr"] ?? tags["name:ar"] });
-      }
-      setPois(out);
-      setSelected(null);
-      setStatus("idle");
-    } catch {
-      setStatus("error");
-    }
-  }, [lang]);
+  const nameOf = (p: Place) => p.names[lang] ?? p.name ?? th(lang, KINDS[p.kind]);
+  const all = useMemo(() => (loaded?.key === areaKey ? loaded.places ?? [] : []), [loaded, areaKey]);
+  const matches = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase();
+    return all
+      .filter((p) => (p.name || p.names[lang]) && (!q || [p.name, p.names.fr, p.names.ar, p.names.en, p.cuisine, p.address, th(lang, KINDS[p.kind])].some((v) => v?.toLocaleLowerCase().includes(q))))
+      .map((p) => ({ p, d: km(origin, [p.lat, p.lon]) }))
+      .sort((x, y) => x.d - y.d);
+  }, [all, query, lang, origin]);
+  const list = cat ? matches.filter((x) => x.p.cat === cat) : matches;
 
-  /* ── geolocation: only on explicit click, kept in memory only ── */
+  const inCity = (q: string) => (/,\s*(oran|alg)/i.test(q) ? q : `${q}, ${cityName}, Algérie`);
+  const show = (t: Target, route = false) => { setTarget(t); setRouting(route); setShowMe(false); setNote(null); };
+  const reset = () => { setTarget(null); setRouting(false); };
+
+  const hl = lang;
+  const flag = MODES.find((x) => x.id === mode)!.flag;
+  const layer = satellite ? "&t=k" : "";
+  const viewQ = showMe && user ? originQ : target ? target.q : inCity(cityName);
+  const zoom = showMe || target?.place ? 16 : target ? 14 : 12;
+  const src = target && routing
+    ? KEY
+      ? `https://www.google.com/maps/embed/v1/directions?key=${KEY}&origin=${originQ}&destination=${encodeURIComponent(target.q)}&mode=${mode}&language=${hl}${satellite ? "&maptype=satellite" : ""}`
+      : `https://maps.google.com/maps?saddr=${originQ}&daddr=${encodeURIComponent(target.q)}${flag ? `&dirflg=${flag}` : ""}&hl=${hl}${layer}&output=embed`
+    : KEY
+      ? `https://www.google.com/maps/embed/v1/place?key=${KEY}&q=${encodeURIComponent(viewQ)}&zoom=${zoom}&language=${hl}${satellite ? "&maptype=satellite" : ""}`
+      : `https://maps.google.com/maps?q=${encodeURIComponent(viewQ)}&z=${zoom}&hl=${hl}${layer}&output=embed`;
+
+  const dirUrl = (t: Target) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(t.q)}&travelmode=${mode}`;
+  const placeUrl = (t: Target) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.q)}`;
+
   const locate = () => {
-    if (!navigator.geolocation) { setNote("map.unavailable"); return; }
+    if (!navigator.geolocation) { setNote(th(lang, "map.unavailable")); return; }
     setNote(null);
-    setStatus("locating");
+    setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const p: [number, number] = [pos.coords.latitude, pos.coords.longitude];
-        setUser(p);
-        const m = map.current, lf = L.current;
-        if (m && lf) {
-          m.setView(p, 15);
-          userMarker.current?.remove();
-          userMarker.current = lf.marker(p, {
-            icon: lf.divIcon({ className: "", html: `<span style="display:block;width:18px;height:18px;border-radius:50%;background:#007A78;border:3px solid #fff;box-shadow:0 0 0 3px rgba(0,122,120,.35)"></span>`, iconSize: [18, 18], iconAnchor: [9, 9] }),
-            title: th(lang, "map.you"),
-          }).addTo(m);
-        }
-        setStatus("idle");
-        // Let the map settle, then search around the person.
-        setTimeout(() => void search(), 400);
+        setLocating(false);
+        const at: [number, number] = [pos.coords.latitude, pos.coords.longitude];
+        setUser(at);
+        setCityId(Object.keys(CITY_CENTERS).reduce((best, id) => (km(at, CITY_CENTERS[id]) < km(at, CITY_CENTERS[best]) ? id : best)));
+        setShowMe(!routing);
       },
-      (err) => {
-        setNote(err.code === err.PERMISSION_DENIED ? "map.denied" : "map.unavailable");
-        setStatus("idle");
-      },
-      { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 },
+      (err) => { setLocating(false); setNote(th(lang, err.code === err.PERMISSION_DENIED ? "map.denied" : "map.unavailable")); },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
     );
   };
 
-  /* ── draw markers for the active categories ── */
-  const origin = user ?? center;
-  const visible = useMemo(() => pois.filter((p) => filters.includes(p.cat)), [pois, filters]);
-  useEffect(() => {
-    const lf = L.current, g = layer.current;
-    if (!lf || !g) return;
-    g.clearLayers();
-    for (const p of visible) {
-      const c = CATS.find((x) => x.id === p.cat)!;
-      const mk = lf.marker([p.lat, p.lon], {
-        icon: lf.divIcon({ className: "", html: `<span style="display:block;width:16px;height:16px;border-radius:50%;background:${c.color};border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)"></span>`, iconSize: [16, 16], iconAnchor: [8, 8] }),
-        title: p.name ?? th(lang, c.label),
-        keyboard: true,
-      });
-      mk.bindPopup(`<strong>${escapeHtml(p.name ?? th(lang, "map.unnamed"))}</strong><br>${escapeHtml(th(lang, c.label))}`);
-      mk.on("click", () => setSelected(p.id));
-      mk.addTo(g);
+  const share = async (t: Target) => {
+    const url = placeUrl(t);
+    try {
+      if (navigator.share) { await navigator.share({ title: t.label, url }); return; }
+      await navigator.clipboard.writeText(url);
+      setNote(T.copied[lang]);
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") setNote(T.noCopy[lang]);
     }
-  }, [visible, lang]);
-
-  const sorted = useMemo(
-    () => (origin ? [...visible].sort((a, b) => km(origin, [a.lat, a.lon]) - km(origin, [b.lat, b.lon])) : visible),
-    [visible, origin],
-  );
-  const nearest = (cat: Cat) => (origin ? sorted.find((p) => p.cat === cat) : undefined);
-
-  const focusPoi = (p: Poi) => {
-    setSelected(p.id);
-    map.current?.setView([p.lat, p.lon], Math.max(map.current.getZoom(), 16));
   };
 
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = query.trim();
+    if (q) show({ label: q, q: inCity(q) });
+  };
+
+  const p = target?.place;
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageTitle title={th(lang, "map.title")} sub={th(lang, "map.sub")} />
 
-      {!enabled ? (
-        <section className={card}>
-          <span className="grid size-12 place-items-center rounded-full bg-brand-100 text-brand-700"><Icon name="map" size={26} /></span>
-          <p className="mt-3 max-w-2xl text-ink-700">{th(lang, "map.privacy")}</p>
-          <button type="button" className={`${btnPrimary} mt-4`} onClick={() => setEnabled(true)}>{th(lang, "map.enable")}</button>
-        </section>
-      ) : (
-        <>
-          <section className={`${card} space-y-4`}>
-            <div className="flex flex-wrap items-center gap-3">
-              <button type="button" className={btnPrimary} onClick={locate} disabled={status === "locating"}>
-                <Icon name="pin" size={18} />
-                {status === "locating" ? th(lang, "map.locating") : th(lang, "map.locate")}
+      <section className="grid overflow-clip rounded-[28px] border border-ink-100 bg-white shadow-e2 lg:h-[max(600px,calc(100dvh-240px))] lg:grid-cols-[360px_minmax(0,1fr)]">
+        {/* Map */}
+        <div className="relative h-[52dvh] min-h-[340px] bg-ink-50 lg:order-2 lg:h-auto lg:min-h-0">
+          <iframe key={src} title={th(lang, "map.mapLabel")} src={src} referrerPolicy="no-referrer-when-downgrade" allowFullScreen
+            className="absolute inset-0 size-full border-0" />
+          <div role="group" aria-label={T.layer[lang]} className="absolute end-3 top-3 inline-flex rounded-full bg-white p-1 shadow-e3">
+            {[false, true].map((v) => (
+              <button key={String(v)} type="button" aria-pressed={satellite === v} onClick={() => setSatellite(v)}
+                className={`min-h-9 rounded-full px-3 text-xs font-bold ${satellite === v ? "bg-brand-700 text-white" : "text-ink-700"}`}>
+                {(v ? T.satellite : T.plan)[lang]}
               </button>
-              <button type="button" className={btnSecondary} onClick={() => void search()} disabled={status === "searching"}>
-                <Icon name="eye" size={18} />
-                {status === "searching" ? th(lang, "map.searching") : th(lang, "map.search")}
-              </button>
-            </div>
+            ))}
+          </div>
+          <button type="button" onClick={locate} disabled={locating}
+            className="absolute bottom-7 start-3 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-[#1366d6] shadow-e3 hover:bg-[#e8f0fe] disabled:opacity-70">
+            <Icon name="pin" size={18} />{th(lang, locating ? "map.locating" : "map.locate")}
+          </button>
+        </div>
 
-            <div role="group" aria-label={th(lang, "map.filters")} className="flex flex-wrap gap-2">
-              {CATS.map((c) => {
-                const on = filters.includes(c.id);
-                return (
-                  <button
-                    key={c.id} type="button" aria-pressed={on}
-                    onClick={() => setFilters((f) => (on ? f.filter((x) => x !== c.id) : [...f, c.id]))}
-                    className={`inline-flex min-h-11 items-center gap-2 rounded-full border-2 px-4 text-sm font-semibold ${on ? "border-ink-900 bg-white" : "border-ink-100 bg-ink-50 text-ink-500"}`}
-                  >
-                    <span aria-hidden="true" className="size-3 rounded-full" style={{ background: c.color }} />
-                    {th(lang, c.label)}
+        {/* Panel */}
+        <div className="flex min-h-0 min-w-0 flex-col lg:order-1 lg:border-e lg:border-ink-100">
+          <div className="space-y-3 border-b border-ink-100 p-4">
+            <form onSubmit={submit} role="search" className="flex items-center gap-1 rounded-full border border-ink-100 bg-white p-1 shadow-e2 focus-within:border-brand-500">
+              <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); if (target) reset(); }}
+                aria-label={T.search[lang]} placeholder={T.search[lang]}
+                className="h-11 min-w-0 flex-1 bg-transparent px-3 text-ink-900 outline-none placeholder:text-ink-500" />
+              <button type="submit" aria-label={T.search[lang]} className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-700 text-white hover:brightness-110">
+                <Icon name="send" size={18} />
+              </button>
+            </form>
+            <label className="flex items-center gap-2 text-sm font-semibold text-ink-700">
+              <Icon name="pin" size={18} className="text-brand-700" />
+              <span className="sr-only">{th(lang, "map.city")}</span>
+              <select value={cityId} onChange={(e) => { setCityId(e.target.value); setUser(null); setShowMe(false); reset(); }}
+                className="h-10 min-w-0 flex-1 rounded-xl border border-ink-100 bg-ink-50 px-3 font-semibold">
+                {WILAYAS.map((x) => <option key={x.id} value={x.id}>{lang === "ar" ? x.ar : x.fr}</option>)}
+              </select>
+            </label>
+            {!target && (
+              <div role="group" aria-label={th(lang, "map.filters")} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+                <button type="button" aria-pressed={cat === null} onClick={() => { setCat(null); setLimit(PAGE); }}
+                  className={`${chip} ${cat === null ? "border-transparent bg-ink-900 text-white" : "border-ink-100 bg-white text-ink-700 hover:border-ink-300"}`}>{T.all[lang]}</button>
+                {CATS.map((c) => (
+                  <button key={c.id} type="button" aria-pressed={cat === c.id} onClick={() => { setCat(c.id); setLimit(PAGE); }}
+                    className={`${chip} ${cat === c.id ? "border-transparent text-white" : "border-ink-100 bg-white text-ink-700 hover:border-ink-300"}`}
+                    style={cat === c.id ? { background: c.color } : undefined}>
+                    <Icon name={c.icon} size={16} />{th(lang, c.label)}
                   </button>
-                );
-              })}
-            </div>
-
-            {note && <p role="status" className="rounded-2xl bg-sun-50 px-4 py-3 text-sm">{th(lang, note)}</p>}
-            {status === "error" && (
-              <p role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl bg-danger-100 px-4 py-3 text-sm text-danger-600">
-                {th(lang, "map.error")}
-                <button type="button" className={btnGhost} onClick={() => void search()}>{th(lang, "map.retry")}</button>
-              </p>
+                ))}
+              </div>
             )}
+          </div>
 
-            <div ref={box} role="region" aria-label={th(lang, "map.mapLabel")} className="z-0 h-[360px] w-full overflow-hidden rounded-3xl border border-ink-100 sm:h-[440px]" />
-            <p className="text-xs text-ink-500">© OpenStreetMap contributors</p>
-          </section>
+          {note && <p role="status" className="m-4 mb-0 rounded-2xl bg-sun-50 px-4 py-3 text-sm">{note}</p>}
 
-          {origin && pois.length > 0 && (
-            <section aria-labelledby="local-title" className={card}>
-              <h2 id="local-title" className="font-display text-xl font-semibold">{th(lang, "map.localTitle")}</h2>
-              <p className="text-sm text-ink-500">{user ? th(lang, "map.around") : th(lang, "map.aroundCenter")}</p>
-              <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {CATS.map((c) => {
-                  const p = nearest(c.id);
-                  return (
-                    <li key={c.id} className="rounded-3xl border border-ink-100 p-4">
-                      <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-ink-500">
-                        <span aria-hidden="true" className="size-3 rounded-full" style={{ background: c.color }} />
-                        {th(lang, c.label)} · {th(lang, "map.nearest")}
-                      </p>
-                      {p ? (
-                        <button type="button" onClick={() => focusPoi(p)} className="mt-1 text-start font-semibold hover:underline">
-                          {p.name ?? th(lang, "map.unnamed")}
-                          <span className="block text-sm font-normal text-ink-700">{fmtDist(km(origin, [p.lat, p.lon]))}</span>
+          <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            {target ? (
+              <div className="space-y-4">
+                <button type="button" onClick={reset} className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-700">
+                  <Icon name="back" size={18} />{T.back[lang]}
+                </button>
+                <div>
+                  {p && <p className="text-xs font-bold uppercase tracking-wide" style={{ color: catOf(p.cat).color }}>{[th(lang, KINDS[p.kind]), p.cuisine].filter(Boolean).join(" · ")}</p>}
+                  <h2 className="mt-1 font-display text-2xl font-semibold leading-tight" dir="auto">{target.label}</h2>
+                  {p && <p className="mt-1 text-sm font-semibold text-ink-500" dir="ltr">{fmtDist(km(origin, [p.lat, p.lon]))}</p>}
+                </div>
+                <div className="grid grid-cols-4 gap-2">
+                  <button type="button" onClick={() => { setRouting(true); setShowMe(false); }} aria-pressed={routing}
+                    className={`${action} ${routing ? "bg-brand-700 text-white" : "bg-brand-50 text-brand-700 hover:bg-brand-100"}`}>
+                    <Icon name="path" size={20} />{T.route[lang]}
+                  </button>
+                  <a className={soft} target="_blank" rel="noopener noreferrer" href={`${dirUrl(target)}&dir_action=navigate`}>
+                    <Icon name="send" size={20} />{T.start[lang]}
+                  </a>
+                  <a className={soft} target="_blank" rel="noopener noreferrer"
+                    href={p ? `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.lat},${p.lon}` : placeUrl(target)}>
+                    <Icon name={p ? "eye" : "globe"} size={20} />{p ? T.street[lang] : "Google Maps"}
+                  </a>
+                  <button type="button" className={soft} onClick={() => void share(target)}>
+                    <Icon name="people" size={20} />{T.share[lang]}
+                  </button>
+                </div>
+                {routing && (
+                  <div className="space-y-2">
+                    <div role="group" aria-label={T.how[lang]} className="grid grid-cols-3 gap-1 rounded-2xl bg-ink-50 p-1">
+                      {MODES.map((x) => (
+                        <button key={x.id} type="button" aria-pressed={mode === x.id} onClick={() => setMode(x.id)}
+                          className={`min-h-11 rounded-xl text-sm font-semibold ${mode === x.id ? "bg-white text-brand-700 shadow-e2" : "text-ink-700"}`}>
+                          <span aria-hidden="true">{x.emoji} </span>{x.label[lang]}
                         </button>
-                      ) : (
-                        <p className="mt-1 text-ink-500">{th(lang, "map.noneOf")}</p>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
-
-          <section aria-labelledby="list-title" className={card}>
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 id="list-title" className="font-display text-xl font-semibold">{th(lang, "map.listTitle")}</h2>
-              <p className="text-sm text-ink-500">{th(lang, "map.results", { n: visible.length })}</p>
-            </div>
-            {visible.length === 0 ? (
-              <p className="mt-3 text-ink-500">{th(lang, "map.none")}</p>
+                      ))}
+                    </div>
+                    <p className="text-xs text-ink-500">{(user ? T.fromYou : T.fromCenter)[lang]}</p>
+                  </div>
+                )}
+                {p && (p.address || p.hours || p.phone || p.website) && (
+                  <dl className="divide-y divide-ink-100 rounded-2xl border border-ink-100 text-sm">
+                    {p.address && <div className="flex gap-3 p-3"><dt><Icon name="pin" size={18} className="text-brand-700" /><span className="sr-only">{th(lang, "map.address")}</span></dt><dd className="min-w-0 break-words" dir="auto">{p.address}</dd></div>}
+                    {p.hours && <div className="flex gap-3 p-3"><dt><Icon name="clock" size={18} className="text-brand-700" /><span className="sr-only">{th(lang, "map.hours")}</span></dt><dd className="min-w-0 break-words" dir="ltr">{p.hours}</dd></div>}
+                    {p.phone && <div className="flex gap-3 p-3"><dt><Icon name="chat" size={18} className="text-brand-700" /><span className="sr-only">{th(lang, "map.call")}</span></dt><dd><a className="font-semibold text-brand-700" dir="ltr" href={`tel:${p.phone.split(";")[0].replace(/[^+\d]/g, "")}`}>{p.phone.split(";")[0]}</a></dd></div>}
+                    {p.website && <div className="flex gap-3 p-3"><dt><Icon name="globe" size={18} className="text-brand-700" /></dt><dd><a className="font-semibold text-brand-700" target="_blank" rel="noopener noreferrer" href={p.website}>{th(lang, "map.website")}</a></dd></div>}
+                  </dl>
+                )}
+                <a href={routing ? dirUrl(target) : placeUrl(target)} target="_blank" rel="noopener noreferrer"
+                  className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-ink-900 px-4 text-sm font-semibold text-white hover:bg-ink-700">
+                  <Icon name="map" size={18} />{T.open[lang]}
+                </a>
+              </div>
             ) : (
-              <ul className="mt-3 divide-y divide-ink-100">
-                {sorted.slice(0, 40).map((p) => {
-                  const c = CATS.find((x) => x.id === p.cat)!;
-                  return (
-                    <li key={p.id} className={`flex flex-wrap items-center justify-between gap-2 py-2.5 ${selected === p.id ? "bg-brand-50" : ""}`}>
-                      <button type="button" onClick={() => focusPoi(p)} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-start">
-                        <span className="grid size-9 shrink-0 place-items-center rounded-full text-white" style={{ background: c.color }}><Icon name={c.icon} size={18} /></span>
-                        <span className="min-w-0">
-                          <span className="block truncate font-semibold">{p.name ?? th(lang, "map.unnamed")}</span>
-                          <span className="block text-sm text-ink-500">{th(lang, c.label)}{origin ? ` · ${fmtDist(km(origin, [p.lat, p.lon]))}` : ""}</span>
-                        </span>
-                      </button>
-                      <a
-                        className={btnGhost} target="_blank" rel="noopener noreferrer"
-                        href={`https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=18/${p.lat}/${p.lon}`}
-                      >
-                        {th(lang, "map.open")}
-                      </a>
-                    </li>
-                  );
-                })}
-              </ul>
+              <div className="space-y-5">
+                {cityId === "oran" && !query && (
+                  <div>
+                    <h2 className="text-xs font-bold uppercase tracking-wide text-ink-500">{T.essentials[lang]}</h2>
+                    <ul className="mt-2 flex flex-wrap gap-2">
+                      {ESSENTIALS.map((x) => (
+                        <li key={x.q}>
+                          <button type="button" onClick={() => show({ label: x.label[lang], q: `${x.q}, Algérie` }, true)}
+                            className={`${chip} border-ink-100 bg-white text-ink-700 hover:border-brand-500`}>
+                            <span aria-hidden="true">{x.emoji}</span>{x.label[lang]}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <div>
+                  <h2 className="text-xs font-bold uppercase tracking-wide text-ink-500">{(user ? T.near : T.nearCenter)[lang]}</h2>
+                  {loading ? (
+                    <ul aria-busy="true" className="mt-2 space-y-2">{[0, 1, 2, 3].map((i) => <li key={i} className="h-16 animate-pulse rounded-2xl bg-ink-50" />)}</ul>
+                  ) : failed || list.length === 0 ? (
+                    <p role="status" className="mt-2 rounded-2xl bg-ink-50 p-4 text-sm text-ink-700">{(failed ? T.failed : T.none)[lang]}</p>
+                  ) : (
+                    <ul className="mt-1 divide-y divide-ink-100">
+                      {list.slice(0, limit).map(({ p: x, d }) => {
+                        const c = catOf(x.cat);
+                        return (
+                          <li key={x.id}>
+                            <button type="button" onClick={() => show({ label: nameOf(x), q: `${x.lat},${x.lon}`, place: x })}
+                              className="flex w-full items-center gap-3 rounded-2xl px-1 py-2.5 text-start transition hover:bg-ink-50">
+                              <span className="grid size-11 shrink-0 place-items-center rounded-2xl text-white" style={{ background: c.color }}><Icon name={c.icon} size={20} /></span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate font-semibold" dir="auto">{nameOf(x)}</span>
+                                <span className="block truncate text-xs text-ink-500">{[th(lang, KINDS[x.kind]), x.cuisine, x.address].filter(Boolean).join(" · ")}</span>
+                              </span>
+                              <span className="shrink-0 text-xs font-bold text-brand-700" dir="ltr">{fmtDist(d)}</span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                  {list.length > limit && (
+                    <button type="button" onClick={() => setLimit((n) => n + PAGE)}
+                      className="mt-2 min-h-11 w-full rounded-2xl border border-ink-100 text-sm font-semibold text-brand-700 hover:bg-ink-50">{T.more[lang]}</button>
+                  )}
+                </div>
+              </div>
             )}
-          </section>
-        </>
-      )}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
-
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);

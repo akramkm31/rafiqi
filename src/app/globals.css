@@ -24,7 +24,7 @@
   --color-ink-300: #a9b8ba;
   --color-ink-500: #5a7074;
   --color-ink-700: #2e4549;
-  --color-ink-900: #14272a;
+  --color-ink-900: #0b2630;
 
   /* Semantic */
   --color-danger-600: #b3261e;
@@ -43,7 +43,7 @@
   --radius-xl: 32px;
 
   --shadow-e1: 0 1px 2px rgb(20 39 42 / 0.06);
-  --shadow-e2: 0 4px 16px rgb(20 39 42 / 0.08);
+  --shadow-e2: 0 3px 16px rgb(20 39 42 / 0.09);
   --shadow-e3: 0 12px 32px rgb(20 39 42 / 0.12);
 
   --font-display: var(--font-fredoka), var(--font-cairo), system-ui, sans-serif;
@@ -210,4 +210,57 @@ dialog[open] {
 .thin-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--color-ink-300) transparent;
+}
+
+/* ───────── Home page look, applied to every app screen ───────── */
+body {
+  background: radial-gradient(60rem 30rem at 0% 0%, #e3f3f5, transparent 60%), linear-gradient(180deg, #eef8fa, #fefefe 36rem) #fefefe;
+}
+/* page wrappers must let the body gradient through */
+.min-h-dvh:is(.bg-ink-50, .bg-white) {
+  background: transparent;
+}
+/* top bars: floating white pill, as on the home page */
+header.h-16 {
+  margin: 10px 12px 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.96);
+  box-shadow: 0 4px 18px rgb(20 39 42 / 0.08);
+}
+header.h-16.sticky {
+  top: 10px;
+}
+/* side menus: soft shadow instead of a hard line */
+aside.border-ink-100 {
+  border-color: transparent;
+  box-shadow: 0 3px 16px rgb(20 39 42 / 0.09);
+}
+:is(button, a).rounded-full.bg-brand-500 {
+  box-shadow: 0 6px 14px rgb(0 122 120 / 0.28);
+}
+/* Yellow (from the logo) marks the main action */
+:is(button, a).rounded-full.bg-sun-500:not(:disabled) {
+  box-shadow: 0 6px 14px rgb(224 154 43 / 0.32);
+}
+html.hc :is(button, a).bg-sun-500 {
+  border: 2px solid #14272a;
+}
+html.hc [role="progressbar"] > div {
+  background: #14272a;
+}
+h1 {
+  letter-spacing: -0.01em;
+}
+html.hc body {
+  background: #fff;
+}
+/* --color-ink-100 is dark in this mode: fine for borders, but a filled control would hide its own icon. */
+html.hc .bg-ink-100,
+html.hc [class*="disabled:bg-ink-100"]:disabled {
+  background-color: #fff;
+  border: 2px dashed #14272a;
+}
+html.hc :is(header.h-16, aside.border-ink-100) {
+  border: 2px solid #14272a;
 }

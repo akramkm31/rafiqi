@@ -3,7 +3,7 @@
 import { th } from "@/i18n/copyHub";
 import type { Lang } from "@/lib/types";
 
-export const card = "rounded-[28px] bg-white p-5 shadow-e2 sm:p-6";
+export const card = "rounded-2xl bg-white p-5 shadow-e2 sm:p-6";
 
 export function DemoBadge({ lang }: { lang: Lang }) {
   return (

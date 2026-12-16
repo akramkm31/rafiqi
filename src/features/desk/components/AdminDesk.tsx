@@ -1,0 +1,281 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Wordmark } from "@/components/ui/Brand";
+import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
+import type { TicketStatus } from "@/features/support/schema";
+import type { AdminTicket, Announcement } from "@/server/desk/store";
+import type { PublicRequest } from "@/server/friends/store";
+
+type Data = { tickets: AdminTicket[]; announcements: Announcement[]; requests: (PublicRequest & { reports: number })[] };
+type Tab = "tickets" | "announcements" | "rafiq";
+type Act = (body: Record<string, unknown>) => Promise<boolean>;
+
+const CAT: Record<string, string> = {
+  procedure: "Démarche", housing: "Logement", health: "Santé", safety: "Sécurité", account: "Compte", other: "Autre",
+  complaint: "Réclamation", studies: "Études", transport: "Transport",
+  lift: "Ascenseur", works: "Travaux", door: "Porte / accès",
+  student_search: "Partenaire", offer_restaurant: "Offre restaurant", offer_transport: "Offre transport", offer_housing: "Offre logement", offer: "Offre",
+};
+const KIND = { help: "Demande", obstacle: "Obstacle", harassment: "Signalement confidentiel" };
+const STATUS: Record<TicketStatus, { label: string; tone: string }> = {
+  sent: { label: "Nouveau", tone: "bg-sun-100 text-ink-900" },
+  read: { label: "En cours", tone: "bg-brand-100 text-brand-700" },
+  answered: { label: "Répondu", tone: "bg-success-100 text-success-600" },
+  closed: { label: "Résolu", tone: "bg-ink-100 text-ink-500" },
+};
+const STATUSES = Object.keys(STATUS) as TicketStatus[];
+const when = (iso: string) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+
+async function call(body: Record<string, unknown>): Promise<number> {
+  try {
+    return (await fetch("/api/desk/admin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).status;
+  } catch {
+    return 0;
+  }
+}
+
+export function AdminDesk() {
+  /** null: not loaded yet. "locked": no valid session. */
+  const [data, setData] = useState<Data | "locked" | "offline" | null>(null);
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch("/api/desk/admin", { cache: "no-store" });
+      if (r.status === 401) return setData("locked");
+      if (!r.ok) throw new Error(`admin ${r.status}`);
+      setData((await r.json()) as Data);
+    } catch (e) {
+      console.error(e);
+      setData((cur) => (cur && typeof cur === "object" ? cur : "offline"));
+    }
+  }, []);
+  useEffect(() => {
+    const first = setTimeout(() => void load(), 0);
+    const every = setInterval(() => { if (!document.hidden) void load(); }, 30_000);
+    return () => { clearTimeout(first); clearInterval(every); };
+  }, [load]);
+
+  if (data === null) return <div aria-busy="true" className="min-h-dvh bg-ink-50" />;
+  if (data === "offline") return <div className="grid min-h-dvh place-items-center bg-ink-50 p-6 text-center"><div><p className="font-semibold">Le serveur ne répond pas.</p><button type="button" className={`${btnSecondary} mt-4`} onClick={() => void load()}>Réessayer</button></div></div>;
+  if (data === "locked") return <Lock onOpen={load} />;
+  return <Dashboard data={data} reload={load} />;
+}
+
+function Lock({ onOpen }: { onOpen: () => Promise<void> }) {
+  const [key, setKey] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    const s = await call({ op: "login", key });
+    setBusy(false);
+    if (s === 200) return void onOpen();
+    setError(s === 401 ? "Clé incorrecte." : s === 429 ? "Trop d'essais. Réessaie dans 15 minutes." : "Le serveur ne répond pas. Réessaie.");
+  };
+  return (
+    <main className="grid min-h-dvh place-items-center bg-linear-to-b from-[#eef8fa] to-[#fefefe] p-4">
+      <form onSubmit={submit} className="w-full max-w-sm rounded-[28px] bg-white p-6 shadow-e3 sm:p-8">
+        <Wordmark width={112} />
+        <h1 className="mt-6 font-display text-2xl font-semibold">Administration</h1>
+        <p className="mt-1 text-sm text-ink-700">Réservé à l&apos;équipe Rafiqi.</p>
+        <label htmlFor="adm-key" className="mb-1 mt-6 block font-semibold">Clé d&apos;accès</label>
+        <input id="adm-key" type="password" autoComplete="current-password" value={key} onChange={(e) => setKey(e.target.value)} className={inputBase} dir="ltr" />
+        {error && <p role="alert" className="mt-3 text-sm font-semibold text-danger-600">{error}</p>}
+        <button type="submit" className={`${btnPrimary} mt-5 w-full !rounded-xl`} disabled={busy || !key.trim()}>{busy ? "Vérification…" : "Entrer"}</button>
+      </form>
+    </main>
+  );
+}
+
+function Dashboard({ data, reload }: { data: Data; reload: () => Promise<void> }) {
+  const [tab, setTab] = useState<Tab>("tickets");
+  const [error, setError] = useState("");
+  const act = useCallback<Act>(async (body) => {
+    setError("");
+    const s = await call(body);
+    if (s !== 200) setError(s === 401 ? "Session expirée. Recharge la page et reconnecte-toi." : "L'action n'a pas abouti. Réessaie.");
+    await reload();
+    return s === 200;
+  }, [reload]);
+  const fresh = data.tickets.filter((t) => t.status === "sent").length;
+  const tabs: { id: Tab; label: string; n: number }[] = [
+    { id: "tickets", label: "Réclamations et demandes", n: fresh },
+    { id: "announcements", label: "Annonces", n: data.announcements.length },
+    { id: "rafiq", label: "Mon Rafiqi", n: data.requests.length },
+  ];
+  return (
+    <div className="min-h-dvh bg-ink-50">
+      <header className="sticky top-0 z-20 border-b border-ink-100 bg-white">
+        <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex items-center gap-3"><Wordmark width={96} /><span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-700">Administration</span></div>
+          <button type="button" className={btnGhost} onClick={async () => { await call({ op: "logout" }); await reload(); }}>Se déconnecter</button>
+        </div>
+        <nav className="mx-auto flex max-w-[1280px] gap-1 overflow-x-auto px-4 pb-2 sm:px-6">
+          {tabs.map((t) => (
+            <button key={t.id} type="button" aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}
+              className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold ${tab === t.id ? "bg-ink-900 text-white" : "text-ink-700 hover:bg-ink-50"}`}>
+              {t.label}<span className={`rounded-full px-2 text-xs ${tab === t.id ? "bg-white/20" : "bg-ink-100"}`}>{t.n}</span>
+            </button>
+          ))}
+        </nav>
+      </header>
+      <main className="mx-auto max-w-[1280px] p-4 sm:p-6">
+        {error && <p role="alert" className="mb-4 rounded-2xl bg-danger-100 px-4 py-3 text-sm font-semibold text-danger-600">{error}</p>}
+        {tab === "tickets" ? <Tickets tickets={data.tickets} act={act} /> : tab === "announcements" ? <News items={data.announcements} act={act} /> : <Rafiq items={data.requests} act={act} />}
+      </main>
+    </div>
+  );
+}
+
+function Tickets({ tickets, act }: { tickets: AdminTicket[]; act: Act }) {
+  const [status, setStatus] = useState<TicketStatus | "open">("open");
+  const [cat, setCat] = useState("");
+  const [query, setQuery] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const q = query.trim().toLocaleLowerCase();
+  const list = tickets
+    .filter((t) => (status === "open" ? t.status !== "closed" : t.status === status) && (!cat || t.category === cat || t.kind === cat)
+      && (!q || [t.name, t.contact, ...t.thread.map((m) => m.body)].some((v) => v?.toLocaleLowerCase().includes(q))))
+    .sort((a, b) => Number(b.urgent && b.status !== "closed") - Number(a.urgent && a.status !== "closed") || b.updatedAt.localeCompare(a.updatedAt));
+  const open = tickets.find((t) => t.id === openId);
+  const cats = [...new Set(tickets.map((t) => (t.kind === "harassment" ? t.kind : t.category)))];
+  return (
+    <div className="space-y-4">
+      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {STATUSES.map((s) => (
+          <li key={s}>
+            <button type="button" aria-pressed={status === s} onClick={() => setStatus(status === s ? "open" : s)}
+              className={`w-full rounded-3xl border-2 bg-white p-4 text-start shadow-e1 ${status === s ? "border-brand-500" : "border-transparent"}`}>
+              <span className="block font-display text-3xl font-semibold">{tickets.filter((t) => t.status === s).length}</span>
+              <span className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS[s].tone}`}>{STATUS[s].label}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+        <section className={`space-y-3 rounded-[28px] bg-white p-4 shadow-e2 ${open ? "hidden lg:block" : ""}`}>
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Chercher un nom, un mot…" aria-label="Chercher" className={inputBase} />
+          <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Catégorie" className="h-11 w-full rounded-xl border border-ink-100 bg-ink-50 px-3 text-sm font-semibold">
+            <option value="">Toutes les catégories</option>
+            {cats.map((c) => <option key={c} value={c}>{c === "harassment" ? KIND.harassment : CAT[c] ?? c}</option>)}
+          </select>
+          {list.length === 0 ? <p className="p-4 text-center text-sm text-ink-500">Rien ici pour le moment.</p> : (
+            <ul className="space-y-2">
+              {list.map((t) => (
+                <li key={t.id}>
+                  <button type="button" onClick={() => setOpenId(t.id)} className={`w-full rounded-2xl border-2 p-3 text-start transition ${openId === t.id ? "border-brand-500 bg-brand-50" : t.urgent && t.status !== "closed" ? "border-danger-600/40 bg-danger-100" : "border-ink-100 hover:border-ink-300"}`}>
+                    <span className="flex items-center justify-between gap-2 text-xs font-bold">
+                      <span className={t.urgent ? "text-danger-600" : "text-ink-500"}>{t.urgent ? "URGENT · " : ""}{t.kind === "harassment" ? KIND.harassment : CAT[t.category] ?? t.category}</span>
+                      <span className={`rounded-full px-2 py-0.5 ${STATUS[t.status].tone}`}>{STATUS[t.status].label}</span>
+                    </span>
+                    <span className="mt-1 block truncate font-semibold" dir="auto">{t.thread[0]?.body}</span>
+                    <span className="mt-0.5 block text-xs text-ink-500">{t.name || "Anonyme"} · {when(t.updatedAt)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        {open ? <Detail key={open.id} t={open} act={act} close={() => setOpenId(null)} /> : <p className="hidden rounded-[28px] border border-dashed border-ink-300 p-10 text-center text-ink-500 lg:block">Choisis une demande pour la lire et répondre.</p>}
+      </div>
+    </div>
+  );
+}
+
+function Detail({ t, act, close }: { t: AdminTicket; act: Act; close: () => void }) {
+  const [reply, setReply] = useState("");
+  const [busy, setBusy] = useState(false);
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    if (await act({ op: "reply", id: t.id, message: reply })) setReply("");
+    setBusy(false);
+  };
+  const phone = t.contact?.match(/^\+?[\d\s().-]{9,}$/) ? t.contact.replace(/[^\d]/g, "").replace(/^0/, "213") : null;
+  return (
+    <section className="rounded-[28px] bg-white p-5 shadow-e2">
+      <button type="button" className={`${btnGhost} -ms-3 lg:hidden`} onClick={close}>← Retour</button>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wide text-ink-500">{KIND[t.kind]} · {CAT[t.category] ?? t.category} · {when(t.createdAt)}</p>
+          <h2 className="mt-1 font-display text-2xl font-semibold" dir="auto">{t.name || "Étudiant anonyme"}</h2>
+          {t.contact && <p className="mt-1 text-sm">Contact : <span className="font-semibold" dir="ltr">{t.contact}</span>{phone && <> · <a className="font-semibold text-brand-700 underline" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${phone}`}>WhatsApp</a></>}</p>}
+        </div>
+        <label className="text-xs font-bold text-ink-500">Statut
+          <select value={t.status} onChange={(e) => void act({ op: "status", id: t.id, status: e.target.value })} className="mt-1 block h-11 rounded-xl border border-ink-300 bg-white px-3 text-sm font-semibold text-ink-900">
+            {STATUSES.map((s) => <option key={s} value={s}>{STATUS[s].label}</option>)}
+          </select>
+        </label>
+      </div>
+      <ul className="mt-5 space-y-3">
+        {t.thread.map((m, i) => (
+          <li key={i} className={`max-w-[88%] rounded-3xl px-4 py-3 ${m.fromTeam ? "ms-auto bg-brand-100" : "bg-ink-50"}`}>
+            <p className="text-xs font-bold text-ink-500">{m.fromTeam ? "Administration" : "Étudiant"} · {when(m.at)}</p>
+            <p className="mt-0.5 whitespace-pre-wrap break-words" dir="auto">{m.body}</p>
+          </li>
+        ))}
+      </ul>
+      <form onSubmit={send} className="mt-5 space-y-3">
+        <label htmlFor="adm-reply" className="block font-semibold">Ta réponse</label>
+        <textarea id="adm-reply" rows={4} dir="auto" maxLength={4000} value={reply} onChange={(e) => setReply(e.target.value)} className={`${inputBase} h-auto py-3`} placeholder="L'étudiant la verra dans « J'ai besoin d'aide »." />
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="submit" className={btnPrimary} disabled={busy || !reply.trim()}>Envoyer la réponse</button>
+          {t.status !== "closed" && <button type="button" className={btnSecondary} onClick={() => void act({ op: "status", id: t.id, status: "closed" })}>Marquer résolu</button>}
+          <button type="button" className={`${btnGhost} ms-auto !text-danger-600`} onClick={() => { if (window.confirm("Supprimer définitivement cette demande et ses messages ?")) void act({ op: "delete", id: t.id }).then((ok) => { if (ok) close(); }); }}>Supprimer</button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+function News({ items, act }: { items: Announcement[]; act: Act }) {
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const publish = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (await act({ op: "announce", title, body })) { setTitle(""); setBody(""); }
+  };
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      <form onSubmit={publish} className="space-y-4 rounded-[28px] bg-white p-5 shadow-e2">
+        <h2 className="font-display text-xl font-semibold">Nouvelle annonce</h2>
+        <p className="text-sm text-ink-700">Elle s&apos;affiche en haut de l&apos;accueil des étudiants. Les 3 plus récentes sont visibles.</p>
+        <label className="block font-semibold">Titre<input value={title} maxLength={140} onChange={(e) => setTitle(e.target.value)} className={`${inputBase} mt-1`} dir="auto" /></label>
+        <label className="block font-semibold">Message<textarea value={body} rows={5} maxLength={2000} onChange={(e) => setBody(e.target.value)} className={`${inputBase} mt-1 h-auto py-3`} dir="auto" /></label>
+        <button type="submit" className={btnPrimary} disabled={!title.trim() || !body.trim()}>Publier</button>
+      </form>
+      <section className="space-y-3 rounded-[28px] bg-white p-5 shadow-e2">
+        <h2 className="font-display text-xl font-semibold">Publiées</h2>
+        {items.length === 0 && <p className="text-sm text-ink-500">Aucune annonce.</p>}
+        {items.map((a) => (
+          <article key={a.id} className="rounded-2xl border border-ink-100 p-4">
+            <p className="text-xs font-bold text-ink-500">{when(a.at)}</p>
+            <h3 className="mt-1 font-semibold" dir="auto">{a.title}</h3>
+            <p className="mt-1 whitespace-pre-wrap break-words text-sm text-ink-700" dir="auto">{a.body}</p>
+            <button type="button" className={`${btnGhost} -ms-3 mt-1 !text-danger-600`} onClick={() => { if (window.confirm("Retirer cette annonce ?")) void act({ op: "unannounce", id: a.id }); }}>Retirer</button>
+          </article>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function Rafiq({ items, act }: { items: Data["requests"]; act: Act }) {
+  if (items.length === 0) return <p className="rounded-[28px] bg-white p-10 text-center text-ink-500 shadow-e2">Aucune demande publiée dans Mon Rafiqi.</p>;
+  return (
+    <ul className="grid gap-4 md:grid-cols-2">
+      {items.map((r) => (
+        <li key={r.id} className={`rounded-[28px] bg-white p-5 shadow-e2 ${r.reports ? "ring-2 ring-danger-600" : ""}`}>
+          <p className="text-xs font-bold uppercase tracking-wide text-ink-500">{r.kind === "rapide" ? `Accueil à l'aéroport · ${r.date}` : "Amitié"} · {when(r.createdAt)}</p>
+          <h3 className="mt-1 font-display text-xl font-semibold" dir="auto">{r.name}</h3>
+          <p className="text-sm text-ink-700" dir="auto">{[r.country, r.university].filter(Boolean).join(" · ")}</p>
+          {r.about && <p className="mt-2 whitespace-pre-wrap break-words text-sm" dir="auto">{r.about}</p>}
+          <p className="mt-2 text-sm font-semibold">{r.accepted} réponse(s){r.reports ? ` · ${r.reports} signalement(s)` : ""}</p>
+          <button type="button" className={`${btnGhost} -ms-3 mt-1 !text-danger-600`} onClick={() => { if (window.confirm("Supprimer définitivement cette publication ?")) void act({ op: "removeRequest", id: r.id }); }}>Supprimer</button>
+        </li>
+      ))}
+    </ul>
+  );
+}

@@ -23,20 +23,23 @@ export function RoleCards({ lang, onPick }: { lang: Lang; onPick: (r: "newcomer"
     { id: "explorer", icon: "eye", tile: "bg-ink-100 text-ink-700" },
   ];
   return (
-    <div data-widget className="grid gap-3 sm:grid-cols-3" role="group" aria-label={t(lang, "a.askRole")}>
+    <div data-widget className="grid max-w-xl gap-2.5" role="group" aria-label={t(lang, "a.askRole")}>
       {items.map((it) => (
         <button
           key={it.id}
           type="button"
           data-card
           onClick={() => onPick(it.id)}
-          className="group flex min-h-28 flex-col items-start gap-2 rounded-3xl border border-ink-100 bg-white p-4 text-start shadow-e1 transition hover:border-brand-500 hover:shadow-e2 active:scale-[.99]"
+          className="group flex min-h-16 items-center gap-4 rounded-2xl border border-ink-100 bg-white px-4 py-3 text-start shadow-e1 transition hover:border-brand-500 hover:shadow-e2 active:scale-[.99]"
         >
-          <span className={`grid size-11 place-items-center rounded-full ${it.tile}`}>
+          <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${it.tile}`}>
             <Icon name={it.icon} size={22} />
           </span>
-          <span className="font-display text-lg font-semibold leading-tight">{t(lang, `o.role.${it.id}` as CopyKey)}</span>
-          <span className="text-sm text-ink-500">{t(lang, `o.role.${it.id}.sub` as CopyKey)}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-lg font-semibold leading-tight">{t(lang, `o.role.${it.id}` as CopyKey)}</span>
+            <span className="mt-0.5 block text-sm text-ink-500">{t(lang, `o.role.${it.id}.sub` as CopyKey)}</span>
+          </span>
+          <Icon name="send" size={18} className="shrink-0 text-brand-500" />
         </button>
       ))}
     </div>
@@ -110,7 +113,7 @@ export function MultiChips({
         })}
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="button" className={btnPrimary} disabled={!sel.length} onClick={() => onSubmit(sel)}>
+        <button type="button" className={`${btnPrimary} !rounded-xl`} disabled={!sel.length} onClick={() => onSubmit(sel)}>
           {sel.length ? t(lang, "m.validateN", { n: sel.length }) : t(lang, "m.validate")}
         </button>
         <p className="text-sm text-ink-500">{hint ?? t(lang, "m.hint")}</p>
@@ -141,7 +144,7 @@ export function CountryForm({ lang, onSubmit }: { lang: Lang; onSubmit: (text: s
         noMatch={t(lang, "pl.noMatch")}
         autoFocus
       />
-      <button type="submit" className={btnPrimary} disabled={!v.trim()}>{t(lang, "pl.ok")}</button>
+      <button type="submit" className={`${btnPrimary} !rounded-xl`} disabled={!v.trim()}>{t(lang, "pl.ok")}</button>
     </form>
   );
 }
@@ -186,7 +189,7 @@ export function PlaceForm({ lang, onSubmit, initialUniversity = "" }: { lang: La
         </select>
       </div>
       <div className="sm:col-span-2">
-        <button type="submit" className={btnPrimary} disabled={!city.trim()}>{t(lang, "pl.ok")}</button>
+        <button type="submit" className={`${btnPrimary} !rounded-xl`} disabled={!city.trim()}>{t(lang, "pl.ok")}</button>
       </div>
     </form>
   );
@@ -201,7 +204,7 @@ export function Recap({
   const uid = useId();
   const rows = summarize(profile).filter((r) => r.id !== "language");
   return (
-    <div data-widget data-card className="rounded-3xl border border-ink-100 bg-white p-5 shadow-e2">
+    <div data-widget data-card className="rounded-2xl border border-ink-100 bg-white p-5 shadow-e2">
       <h3 className="font-display text-xl font-semibold">{t(lang, "rc.title")}</h3>
       <dl className="mt-3 divide-y divide-ink-100">
         {rows.map((r) => (
@@ -237,8 +240,8 @@ export function Recap({
         </label>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="button" className={btnPrimary} disabled={!consent} onClick={() => onConfirm(true)}>{t(lang, "rc.ok")}</button>
-        <button type="button" className={btnSecondary} onClick={() => onConfirm(false)}>{t(lang, "rc.noSave")}</button>
+        <button type="button" className={`${btnPrimary} !rounded-xl`} disabled={!consent} onClick={() => onConfirm(true)}>{t(lang, "rc.ok")}</button>
+        <button type="button" className={`${btnSecondary} !rounded-xl`} onClick={() => onConfirm(false)}>{t(lang, "rc.noSave")}</button>
       </div>
       {!consent && <p className="mt-2 text-sm text-ink-500">{t(lang, "rc.needConsent")}</p>}
     </div>
@@ -257,7 +260,7 @@ export function NextCards({ lang, onPick }: { lang: Lang; onPick: (c: "match" | 
             type="button"
             data-card
             onClick={() => onPick(c.id)}
-            className={`flex min-h-28 items-start gap-3 rounded-3xl border p-4 text-start shadow-e1 transition hover:shadow-e2 active:scale-[.99] ${
+            className={`flex min-h-28 items-start gap-3 rounded-2xl border p-4 text-start shadow-e1 transition hover:shadow-e2 active:scale-[.99] ${
               calm ? "border-calm-line bg-calm-bg hover:border-calm-accent" : "border-ink-100 bg-white hover:border-brand-500"
             }`}
           >
@@ -278,10 +281,10 @@ export function NextCards({ lang, onPick }: { lang: Lang; onPick: (c: "match" | 
 /* ───────── End of onboarding ───────── */
 export function FinalCard({ lang, href, onRestart }: { lang: Lang; href: string; onRestart: () => void }) {
   return (
-    <div data-widget data-card className="rounded-3xl border border-ink-100 bg-white p-5 text-center shadow-e2 sm:text-start">
+    <div data-widget data-card className="rounded-2xl border border-ink-100 bg-white p-5 text-center shadow-e2 sm:text-start">
       <h3 className="font-display text-xl font-semibold">{t(lang, "f.title")}</h3>
       <div className="mt-4 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
-        <a href={href} className={btnPrimary}>
+        <a href={href} className={`${btnPrimary} !rounded-xl`}>
           {t(lang, "f.enter")}
           <Icon name="send" size={18} />
         </a>

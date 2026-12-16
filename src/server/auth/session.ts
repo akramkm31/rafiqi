@@ -11,10 +11,10 @@ const COOKIE = "rq_session";
 const LIFETIME_MS = 30 * 24 * 60 * 60_000;
 
 /** Call only from a Server Action or Route Handler (it sets a cookie). */
-export async function createSession(userId: string, deviceLabel?: string) {
+export async function createSession(userId: string, deviceLabel?: string, { secondFactor = false, lifetimeMs = LIFETIME_MS } = {}) {
   const token = newSessionToken();
-  const expiresAt = new Date(Date.now() + LIFETIME_MS);
-  await db().insert(sessions).values({ userId, tokenHash: sha256(token), expiresAt, deviceLabel: deviceLabel?.slice(0, 120) });
+  const expiresAt = new Date(Date.now() + lifetimeMs);
+  await db().insert(sessions).values({ userId, tokenHash: sha256(token), expiresAt, deviceLabel: deviceLabel?.slice(0, 120), secondFactorAt: secondFactor ? new Date() : null });
   (await cookies()).set(COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", expires: expiresAt });
 }
 

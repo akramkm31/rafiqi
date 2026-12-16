@@ -1,12 +1,13 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { t } from "@/i18n/copy";
-import { ACCESS, ACCESS_HELP, ACCESS_NONE, OFFERING, SEEKING } from "@/features/assistant/data";
+import { ACCESS, ACCESS_HELP, ACCESS_NONE, LIVING, OFFERING, SEEKING, STUDY_LANG, optionsFor } from "@/features/assistant/data";
+import { aiHistory, askAssistant, staysOnDevice } from "@/features/assistant/ai";
 import { extractNext, extractOptions } from "@/features/assistant/extract";
-import { dashboardRoute, filledCount, initialState, nextStep, progress, reducer } from "@/features/assistant/flow";
+import { dashboardRoute, filledCount, initialState, nextStep, prefillFromAccount, progress, reducer } from "@/features/assistant/flow";
 import { loadAccount } from "@/lib/account";
-import { SosButton } from "@/features/sos/components/Sos";
 import { clearFlow, detectLang, loadFlow, saveFlow } from "@/lib/storage";
 import type { Lang, StepId } from "@/lib/types";
 import { usePrefs } from "@/hooks/usePrefs";
@@ -19,10 +20,11 @@ import { ProfileCard } from "@/features/assistant/components/ProfileCard";
 import { Progress } from "@/features/assistant/components/Progress";
 import { SafeSpace } from "@/features/assistant/components/SafeSpace";
 import { Thread } from "@/features/assistant/components/Thread";
-import { Welcome } from "@/features/assistant/components/Welcome";
+import { SKIP_AI, Welcome } from "@/features/assistant/components/Welcome";
 import { CountryForm, FinalCard, MultiChips, NextCards, PlaceForm, Recap, RoleCards, SingleChips } from "@/features/assistant/components/Widgets";
 
 export function App() {
+  const router = useRouter();
   const hydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
   const { prefs, setPrefs, reset: resetPrefs, reduceMotion } = usePrefs();
   const [state, dispatch] = useReducer(reducer, undefined, () => loadFlow() ?? initialState(detectLang()));
@@ -30,6 +32,8 @@ export function App() {
   const [a11yOpen, setA11yOpen] = useState(false);
   const [safeOpen, setSafeOpen] = useState(false);
   const composerRef = useRef<HTMLInputElement>(null);
+  const [pendingText, setPendingText] = useState<string>();
+  const pending = useRef<AbortController | null>(null);
 
   const lang = state.profile.language;
   const step = nextStep(state);
@@ -50,13 +54,29 @@ export function App() {
   const setLang = (l: Lang) => dispatch({ type: "SET_LANG", lang: l });
 
   /** Start the chat; if the student already scanned their card, their details are reused, not asked again. */
-  const startChat = () => {
-    const acc = loadAccount();
-    const prefill = acc && acc.status !== "visitor"
-      ? { name: acc.firstName ?? acc.lastName, university: acc.university, field: acc.field }
-      : undefined;
-    dispatch({ type: "START", prefill });
+  const startChat = () => dispatch({ type: "START", prefill: prefillFromAccount(loadAccount(), lang) });
+
+  /** For people who don't want the assistant: open their space with whatever is already known. */
+  const skipAssistant = () => {
+    pending.current?.abort();
+    saveFlow(reducer(state, { type: "START", prefill: prefillFromAccount(loadAccount(), lang) }));
+    router.push("/accueil");
   };
+
+  // With a student card, or from the home page's start buttons (?chat=1), go straight to the conversation.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!hydrated || autoStarted.current) return;
+    autoStarted.current = true;
+    if (new URLSearchParams(window.location.search).has("skip")) { skipAssistant(); return; }
+    // Someone new signs up first; /inscription brings them back to the conversation afterwards.
+    if (!loadAccount() && !state.started && new URLSearchParams(window.location.search).has("chat")) {
+      window.location.replace("/inscription?next=chat");
+      return;
+    }
+    const fromCard = !!prefillFromAccount(loadAccount(), lang)?.card;
+    if (fromCard || (!state.started && new URLSearchParams(window.location.search).has("chat"))) startChat();
+  });
 
   /** Concrete accessibility help chosen in the chat is applied to the UI immediately. */
   const applyHelp = (ids: string[]) => {
@@ -75,23 +95,41 @@ export function App() {
     dispatch({ type: "CHOICE", step: s, values });
   };
 
-  const sendText = (text: string) => {
+  /** Drop a message still being read, so a late answer can't land on another question. */
+  const cancelPending = () => {
+    pending.current?.abort();
+    setPendingText(undefined);
+  };
+
+  const sendText = async (text: string) => {
     if (step === "accessHelp") applyHelp(extractOptions(text, ACCESS_HELP));
     if (step === "next" && extractNext(text) === "safe") setSafeOpen(true);
-    dispatch({ type: "TEXT", text });
+    if (staysOnDevice(step, text)) return dispatch({ type: "TEXT", text });
+
+    const request = new AbortController();
+    pending.current = request;
+    setPendingText(text);
+    const ai = await askAssistant({ text, step, lang, history: aiHistory(state.messages) }, request.signal);
+    if (request.signal.aborted) return;
+    setPendingText(undefined);
+    if (step === "next" && ai?.facts.next === "safe") setSafeOpen(true);
+    dispatch({ type: "TEXT", text, ai });
   };
 
   const edit = (s: StepId) => {
     setProfileOpen(false);
+    cancelPending();
     dispatch({ type: "EDIT", step: s });
   };
 
   const restart = () => {
     clearFlow();
+    cancelPending();
     dispatch({ type: "RESET", lang });
   };
 
   const widget = (() => {
+    if (pendingText) return null;
     if (finished) return <FinalCard lang={lang} href={dashboardRoute(state.profile)} onRestart={restart} />;
     switch (step) {
       case "role":
@@ -123,10 +161,19 @@ export function App() {
         );
       case "place":
         return <PlaceForm lang={lang} initialUniversity={state.profile.university} onSubmit={(d) => dispatch({ type: "FORM_PLACE", ...d })} />;
+      case "studyLang":
+      case "living":
+        return (
+          <SingleChips
+            label={t(lang, step === "living" ? "a.askLiving" : "a.askStudyLang")}
+            onPick={(id) => choose(step, [id])}
+            items={(step === "living" ? LIVING : STUDY_LANG).map((o) => ({ id: o.id, icon: o.icon, label: o.label[lang] }))}
+          />
+        );
       case "seeking":
-        return <MultiChips lang={lang} options={SEEKING} label={t(lang, "a.askSeeking.newcomer")} onSubmit={(ids) => choose("seeking", ids)} />;
+        return <MultiChips key={state.profile.origin} lang={lang} options={optionsFor(SEEKING, state.profile.origin)} label={t(lang, "a.askSeeking.newcomer")} onSubmit={(ids) => choose("seeking", ids)} />;
       case "offering":
-        return <MultiChips lang={lang} options={OFFERING} accent="sun" label={t(lang, "a.askOffering.rafiq")} onSubmit={(ids) => choose("offering", ids)} />;
+        return <MultiChips lang={lang} options={optionsFor(OFFERING, state.profile.origin)} accent="sun" label={t(lang, "a.askOffering.rafiq")} onSubmit={(ids) => choose("offering", ids)} />;
       case "access":
         return (
           <MultiChips
@@ -165,7 +212,7 @@ export function App() {
   }
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div className={`flex h-dvh flex-col ${state.started ? "bg-linear-to-b from-[#eef8fa] to-[#fefefe]" : "bg-white"}`}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-50 focus:rounded-xl focus:bg-white focus:px-4 focus:py-3 focus:font-semibold focus:shadow-e3">
         {t(lang, "app.skip")}
       </a>
@@ -180,12 +227,20 @@ export function App() {
       <main id="main" className="relative flex min-h-0 flex-1">
         {!state.started ? (
           <div className="flex min-w-0 flex-1 overflow-y-auto">
-            <Welcome lang={lang} onLang={setLang} onStart={startChat} />
+            <Welcome lang={lang} onLang={setLang} onStart={startChat} onSkip={skipAssistant} />
           </div>
         ) : (
           <>
             <div className="flex min-w-0 flex-1 flex-col">
               <Progress lang={lang} n={prog.n} total={prog.total} ratio={prog.ratio} done={finished} />
+              {!finished && (
+                <div className="flex justify-end px-4 pt-2 sm:px-6">
+                  <button type="button" onClick={skipAssistant} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-ink-300 bg-white px-4 text-sm font-semibold text-ink-700 hover:border-brand-500 hover:text-brand-700">
+                    {SKIP_AI[lang]}
+                    <Icon name="send" size={16} className="rtl:rotate-180" />
+                  </button>
+                </div>
+              )}
               <div className="thin-scroll min-h-0 flex-1 overflow-y-auto">
                 <Thread
                   messages={state.messages}
@@ -196,6 +251,7 @@ export function App() {
                   widget={widget}
                   focusFallback={() => composerRef.current?.focus({ preventScroll: true })}
                   paused={profileOpen || a11yOpen || safeOpen}
+                  pendingText={pendingText}
                 />
               </div>
               {!finished && (
@@ -203,16 +259,19 @@ export function App() {
                   lang={lang}
                   placeholder={step === "name" ? t(lang, "n.ph") : t(lang, "c.placeholder")}
                   onSubmit={sendText}
-                  canBack={state.past.length > 0}
+                  busy={!!pendingText}
+                  canBack={!pendingText && state.past.length > 0}
                   onBack={() => dispatch({ type: "BACK" })}
-                  canSkip={step !== "recap" && step !== "next"}
+                  canSkip={!pendingText && step !== "recap" && step !== "next"}
                   onSkip={() => dispatch({ type: "SKIP" })}
                   inputRef={composerRef}
-                  extra={<span className="ms-1">{safeButton}</span>}
+                  extra={
+                    <span className="ms-1 inline-flex items-center gap-2">{safeButton}</span>
+                  }
                 />
               )}
             </div>
-            <aside className="thin-scroll hidden w-[340px] shrink-0 overflow-y-auto p-4 ps-0 lg:block xl:w-[360px]">
+            <aside className="thin-scroll hidden w-[340px] shrink-0 overflow-y-auto border-s border-ink-100 bg-white/60 p-5 lg:block xl:w-[360px]">
               <ProfileCard profile={state.profile} onEdit={edit} />
             </aside>
           </>
@@ -225,7 +284,6 @@ export function App() {
       <Modal open={a11yOpen} onClose={() => setA11yOpen(false)} label={t(lang, "x.title")} variant="drawer">
         <A11yPanel lang={lang} prefs={prefs} setPrefs={setPrefs} reset={resetPrefs} onClose={() => setA11yOpen(false)} />
       </Modal>
-      {state.started && <SosButton lang={lang} className="bottom-36 end-4 sm:bottom-28" />}
       <SafeSpace open={safeOpen} lang={lang} onClose={() => setSafeOpen(false)} />
     </div>
   );

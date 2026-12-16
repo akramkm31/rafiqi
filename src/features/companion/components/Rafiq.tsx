@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Dots } from "@/components/ui/Brand";
+import { Friendship } from "./Friendship";
+import { RafiqOptions } from "./RafiqRequests";
 import { Icon } from "@/components/ui/Icon";
 import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
 import type { Account } from "@/lib/account";
@@ -24,7 +26,11 @@ export function RafiqFlow({ lang, profile, account, sub, today }: { lang: Lang; 
   const [demo, update] = useDemo();
   const r = demo.rafiq;
   const companion = DEMO_COMPANIONS.find((c) => c.id === r.companionId);
-  const verified = account?.status === "verified";
+  // A validated card is enough to ask while matching is a demonstration. Real matching happens on the server,
+  // which still requires the university's confirmation (requireAccess("verified")).
+  const verified = account?.status === "verified" || account?.status === "pending";
+
+  if (sub === "rapide" || sub === "amitie") return <Friendship key={sub} lang={lang} profile={profile} kind={sub} />;
 
   /* ───────── chat ───────── */
   if (sub === "chat" && r.stage === "matched" && companion) return <Chat lang={lang} name={companion.name} />;
@@ -38,6 +44,7 @@ export function RafiqFlow({ lang, profile, account, sub, today }: { lang: Lang; 
   return (
     <div className="space-y-5">
       <header className="px-1"><h1 className="font-display text-3xl font-semibold">{tc(lang, "rf.title")}</h1></header>
+      <RafiqOptions lang={lang} />
 
       {r.stage === "none" && (
         <section className={`${card} text-center sm:text-start`}>
