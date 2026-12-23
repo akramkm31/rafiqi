@@ -103,3 +103,6 @@ const IDS: Record<string, string> = {
 export const hasPhoto = (id: string) => id in IDS;
 
 export const photoUrl = (id: string, width: number) => `https://images.unsplash.com/photo-${IDS[id]}?auto=format&fit=crop&w=${width}&q=70`;
+
+/** Made-up listings that show what the page will look like. Those added on this device by a business account are not. */
+export const isSample = (it: Item) => ITEMS.some((x) => x.id === it.id);

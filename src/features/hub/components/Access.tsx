@@ -68,7 +68,7 @@ const R = {
   stepFree: L("Sans escaliers", "Step-free", "دون أدراج"), short: L("Le plus court", "Shortest", "الأقصر"), calm: L("Calme", "Calm", "هادئ"),
   go: L("Chercher le chemin", "Find the way", "ابحث عن الطريق"),
   noData: L("Le plan accessible du campus n'est pas encore relevé", "The accessible campus map isn't surveyed yet", "لم يُنجز بعد المسح الميداني للحرم"),
-  noDataText: L("Rafiqi ne te donnera pas un chemin qu'il n'a pas vérifié. Ouvre la carte, ou demande de l'aide : l'équipe te répond.", "Rafiqi won't give you a route it hasn't checked. Open the map or ask for help: the team answers.", "لن يعطيك رفيقي طريقاً لم يتحقق منه. افتح الخريطة أو اطلب المساعدة."),
+  noDataText: L("My Rafiqi ne te donnera pas un chemin qu'il n'a pas vérifié. Ouvre la carte, ou demande de l'aide : l'équipe te répond.", "My Rafiqi won't give you a route it hasn't checked. Open the map or ask for help: the team answers.", "لن يعطيك رفيقي طريقاً لم يتحقق منه. افتح الخريطة أو اطلب المساعدة."),
   map: L("Ouvrir la carte", "Open the map", "افتح الخريطة"),
 };
 
@@ -104,7 +104,7 @@ export function RouteView({ lang }: { lang: Lang }) {
 const O = {
   title: L("Signaler un obstacle", "Report an obstacle", "الإبلاغ عن عائق"),
   sub: L("Ascenseur en panne, travaux, porte bloquée.", "Broken lift, works, blocked door.", "مصعد معطل أو أشغال أو باب مغلق."),
-  info: L("Le signalement est envoyé à l'équipe Rafiqi. Rafiqi n'est pas le service technique de l'université.", "The report is sent to the Rafiqi team. Rafiqi is not the university's maintenance service.", "يُرسل البلاغ إلى فريق رفيقي، ورفيقي ليس مصلحة الصيانة بالجامعة."),
+  info: L("Le signalement est envoyé à l'équipe My Rafiqi. My Rafiqi n'est pas le service technique de l'université.", "The report is sent to the My Rafiqi team. My Rafiqi is not the university's maintenance service.", "يُرسل البلاغ إلى فريق رفيقي، ورفيقي ليس مصلحة الصيانة بالجامعة."),
   where: L("Où ?", "Where?", "أين؟"),
   wherePh: L("Bâtiment, étage, porte", "Building, floor, door", "المبنى والطابق والباب"),
   what: L("Quoi ?", "What?", "ماذا؟"),

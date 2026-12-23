@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Wordmark } from "@/components/ui/Brand";
 import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
-import type { TicketStatus } from "@/features/support/schema";
+import { OFFER_DAYS } from "@/features/offers/schema";
+import { isPartnerRequest, OFFER_CATEGORIES, type TicketStatus } from "@/features/support/schema";
+import type { StoredOffer } from "@/server/desk/offers";
 import type { AdminTicket, Announcement } from "@/server/desk/store";
 import type { PublicRequest } from "@/server/friends/store";
 import type { Member } from "@/server/desk/members";
 
-type Data = { members: Member[]; tickets: AdminTicket[]; announcements: Announcement[]; requests: (PublicRequest & { reports: number })[] };
+type Data = { offers: StoredOffer[]; members: Member[]; tickets: AdminTicket[]; announcements: Announcement[]; requests: (PublicRequest & { reports: number })[] };
 type Tab = "tickets" | "members" | "announcements" | "rafiq";
 type Act = (body: Record<string, unknown>) => Promise<boolean>;
 
@@ -80,7 +82,7 @@ function Lock({ onOpen }: { onOpen: () => Promise<void> }) {
       <form onSubmit={submit} className="w-full max-w-sm rounded-[28px] bg-white p-6 shadow-e3 sm:p-8">
         <Wordmark width={112} />
         <h1 className="mt-6 font-display text-2xl font-semibold">Administration</h1>
-        <p className="mt-1 text-sm text-ink-700">Réservé à l&apos;équipe Rafiqi.</p>
+        <p className="mt-1 text-sm text-ink-700">Réservé à l&apos;équipe My Rafiqi.</p>
         <label htmlFor="adm-key" className="mb-1 mt-6 block font-semibold">Clé d&apos;accès</label>
         <input id="adm-key" type="password" autoComplete="current-password" value={key} onChange={(e) => setKey(e.target.value)} className={inputBase} dir="ltr" />
         {error && <p role="alert" className="mt-3 text-sm font-semibold text-danger-600">{error}</p>}
@@ -125,13 +127,13 @@ function Dashboard({ data, reload }: { data: Data; reload: () => Promise<void> }
       </header>
       <main className="mx-auto max-w-[1280px] p-4 sm:p-6">
         {error && <p role="alert" className="mb-4 rounded-2xl bg-danger-100 px-4 py-3 text-sm font-semibold text-danger-600">{error}</p>}
-        {tab === "tickets" ? <Tickets tickets={data.tickets} act={act} /> : tab === "members" ? <Members items={data.members} act={act} /> : tab === "announcements" ? <News items={data.announcements} act={act} /> : <Rafiq items={data.requests} act={act} />}
+        {tab === "tickets" ? <Tickets tickets={data.tickets} offers={data.offers} act={act} /> : tab === "members" ? <Members items={data.members} act={act} /> : tab === "announcements" ? <News items={data.announcements} act={act} /> : <Rafiq items={data.requests} act={act} />}
       </main>
     </div>
   );
 }
 
-function Tickets({ tickets, act }: { tickets: AdminTicket[]; act: Act }) {
+function Tickets({ tickets, offers, act }: { tickets: AdminTicket[]; offers: StoredOffer[]; act: Act }) {
   const [status, setStatus] = useState<TicketStatus | "open">("open");
   const [cat, setCat] = useState("");
   const [query, setQuery] = useState("");
@@ -180,13 +182,13 @@ function Tickets({ tickets, act }: { tickets: AdminTicket[]; act: Act }) {
             </ul>
           )}
         </section>
-        {open ? <Detail key={open.id} t={open} act={act} close={() => setOpenId(null)} /> : <p className="hidden rounded-[28px] border border-dashed border-ink-300 p-10 text-center text-ink-500 lg:block">Choisis une demande pour la lire et répondre.</p>}
+        {open ? <Detail key={open.id} t={open} offer={offers.find((o) => o.ticketId === open.id)} act={act} close={() => setOpenId(null)} /> : <p className="hidden rounded-[28px] border border-dashed border-ink-300 p-10 text-center text-ink-500 lg:block">Choisis une demande pour la lire et répondre.</p>}
       </div>
     </div>
   );
 }
 
-function Detail({ t, act, close }: { t: AdminTicket; act: Act; close: () => void }) {
+function Detail({ t, offer, act, close }: { t: AdminTicket; offer?: StoredOffer; act: Act; close: () => void }) {
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
   const send = async (e: React.FormEvent) => {
@@ -219,6 +221,8 @@ function Detail({ t, act, close }: { t: AdminTicket; act: Act; close: () => void
           </li>
         ))}
       </ul>
+      {(OFFER_CATEGORIES as readonly string[]).includes(t.category) && <PublishOffer t={t} offer={offer} act={act} />}
+      {isPartnerRequest(t.category) && <p role="note" className="mt-5 rounded-2xl bg-sun-100 p-4 text-sm font-semibold">Cette personne ne voit pas les réponses dans l&apos;app : contacte-la directement{t.contact ? ` (${t.contact})` : ""}.</p>}
       <form onSubmit={send} className="mt-5 space-y-3">
         <label htmlFor="adm-reply" className="block font-semibold">Ta réponse</label>
         <textarea id="adm-reply" rows={4} dir="auto" maxLength={4000} value={reply} onChange={(e) => setReply(e.target.value)} className={`${inputBase} h-auto py-3`} placeholder="L'étudiant la verra dans « J'ai besoin d'aide »." />
@@ -229,6 +233,39 @@ function Detail({ t, act, close }: { t: AdminTicket; act: Act; close: () => void
         </div>
       </form>
     </section>
+  );
+}
+
+/** Turns a partner's request into the offer students see in "Offres des partenaires". */
+function PublishOffer({ t, offer, act }: { t: AdminTicket; offer?: StoredOffer; act: Act }) {
+  const [now] = useState(() => Date.now());
+  const [busy, setBusy] = useState(false);
+  const live = !!offer && Date.parse(offer.recheckAt) > now;
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = Object.fromEntries(new FormData(e.currentTarget));
+    setBusy(true);
+    await act({ op: "offerPublish", ticketId: t.id, category: t.category, ...form });
+    setBusy(false);
+  };
+  const field = (name: "title" | "city" | "price" | "contact", label: string, value: string, min: number, max: number) => (
+    <label className="block text-sm font-semibold">{label}<input name={name} defaultValue={value} required={min > 0} minLength={min || undefined} maxLength={max} dir="auto" className={`${inputBase} mt-1 font-normal`} /></label>
+  );
+  return (
+    <form onSubmit={submit} className="mt-5 space-y-3 rounded-2xl border-2 border-brand-200 bg-brand-50 p-4">
+      <h3 className="font-display text-xl font-semibold">Publier cette offre aux étudiants</h3>
+      {offer && <p role="status" className={`rounded-xl px-3 py-2 text-sm font-semibold ${live ? "bg-success-100 text-success-600" : "bg-sun-100"}`}>{live ? `En ligne jusqu'au ${when(offer.recheckAt)}.` : "Expirée : vérifie-la puis republie."}</p>}
+      {field("title", "Titre", offer?.title ?? t.name ?? "", 3, 120)}
+      <label className="block text-sm font-semibold">Description vue par les étudiants<textarea name="description" defaultValue={offer?.description ?? t.thread[0]?.body} required minLength={10} maxLength={1000} rows={4} dir="auto" className={`${inputBase} mt-1 h-auto py-3 font-normal`} /></label>
+      <div className="grid gap-3 sm:grid-cols-2">{field("city", "Ville", offer?.city ?? "Oran", 2, 60)}{field("price", "Prix (facultatif)", offer?.price ?? "", 0, 60)}</div>
+      {field("contact", "Contact public", offer?.contact ?? t.contact ?? "", 4, 120)}
+      <label className="flex items-start gap-2 text-sm font-semibold"><input type="checkbox" name="checked" required className="mt-0.5 size-5 accent-brand-500" />J&apos;ai vérifié cette offre.</label>
+      <label className="flex items-start gap-2 text-sm font-semibold"><input type="checkbox" name="agreed" required className="mt-0.5 size-5 accent-brand-500" />Le prestataire accepte que l&apos;offre et ce contact soient publiés.</label>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className={btnPrimary} disabled={busy}>{offer ? "Mettre à jour" : "Publier"} ({OFFER_DAYS} jours)</button>
+        {offer && <button type="button" className={btnSecondary} onClick={() => { if (window.confirm("Retirer cette offre ?")) void act({ op: "offerUnpublish", ticketId: t.id }); }}>Retirer l&apos;offre</button>}
+      </div>
+    </form>
   );
 }
 

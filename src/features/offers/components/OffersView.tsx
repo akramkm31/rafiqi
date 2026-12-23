@@ -10,7 +10,7 @@ import { contactHref, type OfferCategory, type OfferView } from "../schema";
 
 const T = {
   title: L("Offres des partenaires", "Partner offers", "عروض الشركاء"),
-  sub: L("Vérifiées par l'équipe Rafiqi avant publication. Confirme le prix et les conditions avec le prestataire.", "Checked by the Rafiqi team before publishing. Confirm price and terms with the provider.", "يتحقق منها فريق رفيقي قبل نشرها. تأكد من السعر والشروط مع صاحب العرض."),
+  sub: L("Vérifiées par l'équipe My Rafiqi avant publication. Confirme le prix et les conditions avec le prestataire.", "Checked by the My Rafiqi team before publishing. Confirm price and terms with the provider.", "يتحقق منها فريق رفيقي قبل نشرها. تأكد من السعر والشروط مع صاحب العرض."),
   all: L("Tout", "All", "الكل"),
   cats: { offer_restaurant: L("Restaurant / café", "Restaurant / café", "مطعم / مقهى"), offer_transport: L("Transport", "Transport", "النقل"), offer_housing: L("Logement", "Housing", "السكن"), offer: L("Autre", "Other", "أخرى") },
   empty: L("Aucune offre publiée pour l'instant.", "No offer published yet.", "لا توجد عروض منشورة بعد."),

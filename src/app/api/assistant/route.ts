@@ -2,10 +2,11 @@ import Anthropic from "@anthropic-ai/sdk";
 import { aiRequestSchema, staysOnDevice } from "@/features/assistant/ai";
 import { askClaude } from "@/server/assistant/claude";
 import { allow } from "@/server/assistant/rateLimit";
+import { clientIp, readJson } from "@/server/http";
 
 /** Public: POST /api/assistant with one free-text message from the welcome chat. */
 export async function POST(request: Request) {
-  const body = aiRequestSchema.safeParse(await request.json().catch(() => null));
+  const body = aiRequestSchema.safeParse(await readJson(request, 64_000).catch(() => null));
   if (!body.success || staysOnDevice(body.data.step, body.data.text)) {
     return Response.json({ error: "bad_request" }, { status: 400 });
   }
@@ -13,7 +14,7 @@ export async function POST(request: Request) {
     console.error("assistant: ANTHROPIC_API_KEY is not set, the chat is using the local parser");
     return Response.json({ error: "assistant_not_configured" }, { status: 503 });
   }
-  const who = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+  const who = clientIp(request);
   if (!allow(who)) return Response.json({ error: "rate_limited" }, { status: 429 });
 
   try {

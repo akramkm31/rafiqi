@@ -10,13 +10,13 @@ const fr = {
   "bell.title": "Notifications", "bell.open": "Ouvrir les notifications", "bell.none": "Aucune notification.",
   "bell.markAll": "Tout marquer comme lu", "bell.unread": "{n} non lue(s)", "bell.seeAll": "Voir toutes les alertes",
 
-  "demo.banner": "Données d'exemple : ton université n'est pas encore connectée à Rafiqi. Tes propres échéances, événements et contacts, eux, sont bien réels.",
+  "demo.banner": "Données d'exemple : ton université n'est pas encore connectée à My Rafiqi. Tes propres échéances, événements et contacts, eux, sont bien réels.",
   "demo.badge": "Exemple", "demo.hide": "Masquer les exemples", "demo.show": "Afficher les exemples",
   "demo.toggle": "Afficher les données d'exemple", "demo.toggleNote": "Contenus fictifs pour montrer à quoi ressemblera la plateforme.",
 
   "map.title": "Carte et position",
   "map.sub": "Trouve les universités, résidences, restaurants, bibliothèques et services de santé autour de toi.",
-  "map.privacy": "Pour afficher la carte, ton navigateur contacte OpenStreetMap, et Rafiqi y cherche les lieux de la zone affichée. Si tu actives ta position, elle sert à centrer la carte : seule une zone approximative est envoyée au serveur, et rien n'est enregistré.",
+  "map.privacy": "Pour afficher la carte, ton navigateur contacte OpenStreetMap, et My Rafiqi y cherche les lieux de la zone affichée. Si tu actives ta position, elle sert à centrer la carte : seule une zone approximative est envoyée au serveur, et rien n'est enregistré.",
   "map.enable": "Afficher la carte", "map.locate": "Me localiser", "map.locating": "Localisation en cours…",
   "map.search": "Chercher dans cette zone", "map.searching": "Recherche en cours…",
   "map.zoomIn": "Zoome un peu (niveau quartier ou ville) pour chercher des lieux.",
@@ -102,13 +102,13 @@ const en: Dict = {
   "bell.title": "Notifications", "bell.open": "Open notifications", "bell.none": "No notifications.",
   "bell.markAll": "Mark all as read", "bell.unread": "{n} unread", "bell.seeAll": "See all alerts",
 
-  "demo.banner": "Sample data: your university isn't connected to Rafiqi yet. Your own deadlines, events and contacts are real.",
+  "demo.banner": "Sample data: your university isn't connected to My Rafiqi yet. Your own deadlines, events and contacts are real.",
   "demo.badge": "Sample", "demo.hide": "Hide samples", "demo.show": "Show samples",
   "demo.toggle": "Show sample data", "demo.toggleNote": "Fictional content showing what the platform will look like.",
 
   "map.title": "Map & location",
   "map.sub": "Find universities, residences, restaurants, libraries and health services around you.",
-  "map.privacy": "To show the map, your browser contacts OpenStreetMap, and Rafiqi looks up places for the visible area there. If you enable location, it is used to centre the map: only an approximate area is sent to the server, and nothing is stored.",
+  "map.privacy": "To show the map, your browser contacts OpenStreetMap, and My Rafiqi looks up places for the visible area there. If you enable location, it is used to centre the map: only an approximate area is sent to the server, and nothing is stored.",
   "map.enable": "Show the map", "map.locate": "Locate me", "map.locating": "Locating…",
   "map.search": "Search this area", "map.searching": "Searching…",
   "map.zoomIn": "Zoom in a little (neighbourhood or city level) to search for places.",

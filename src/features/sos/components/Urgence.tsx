@@ -25,7 +25,7 @@ export function Urgence() {
   return (
     <div className="min-h-dvh bg-white">
       <header className="flex h-16 items-center justify-between border-b border-ink-100 px-4 sm:px-8">
-        <Link href="/" aria-label="rafiqi" className="rounded-lg py-2"><Wordmark width={100} /></Link>
+        <Link href="/" aria-label="My Rafiqi" className="rounded-lg py-2"><Wordmark width={100} /></Link>
         <div className="relative">
           <label htmlFor="ug-lang" className="sr-only">Langue</label>
           <select id="ug-lang" value={lang} onChange={(e) => setLang(e.target.value as typeof lang)} className="h-11 appearance-none rounded-xl border border-ink-300 bg-white ps-3 pe-8 text-sm font-semibold">

@@ -48,7 +48,7 @@ export interface DemoNews { id: string; tag: NewsTag; ago: number; title: L3; te
 
 export const DEMO_NEWS: DemoNews[] = [
   { id: "nw-1", tag: "update", ago: 1,
-    title: { fr: "Rafiqi s'ouvre à de nouvelles universités", en: "Rafiqi is opening to new universities", ar: "رفيقي تنفتح على جامعات جديدة" },
+    title: { fr: "My Rafiqi s'ouvre à de nouvelles universités", en: "My Rafiqi is opening to new universities", ar: "رفيقي تنفتح على جامعات جديدة" },
     text: { fr: "Bientôt, les annonces de ton université arriveront ici directement.", en: "Soon, your university's announcements will arrive here directly.", ar: "قريباً ستصلك إعلانات جامعتك هنا مباشرة." } },
   { id: "nw-2", tag: "opportunity", ago: 3,
     title: { fr: "Stages et premières expériences", en: "Internships and first experiences", ar: "التربصات والتجارب الأولى" },

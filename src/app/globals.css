@@ -131,8 +131,8 @@
 
 /* ───────── Accessibility modes (toggled on <html>) ───────── */
 html.dys {
-  --font-display: var(--font-atkinson), system-ui, sans-serif;
-  --font-body: var(--font-atkinson), system-ui, sans-serif;
+  --font-display: var(--font-atkinson), var(--font-plex-ar), system-ui, sans-serif;
+  --font-body: var(--font-atkinson), var(--font-plex-ar), system-ui, sans-serif;
 }
 html.dys body {
   line-height: 1.75;

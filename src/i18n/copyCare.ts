@@ -7,8 +7,8 @@ const fr = {
   "l.urgence": "Urgence", "l.login": "Connexion", "l.menu": "Menu",
   "l.start": "Commencer avec l'assistant", "l.signup": "Créer mon compte sans assistant", "l.look": "Je veux juste regarder",
   "l.badge": "Premier terrain : l'université d'Oran",
-  "l.h1a": "Du jour où tu es admis", "l.h1b": "jusqu'au diplôme,", "l.h1c": "Rafiqi t'accompagne.",
-  "l.sub": "Un compagnon étudiant, tes démarches pas à pas, tout dans ta langue. Rafiqi complète Study in Algeria et PROGRES : il t'aide à les utiliser.",
+  "l.h1a": "Du jour où tu es admis", "l.h1b": "jusqu'au diplôme,", "l.h1c": "My Rafiqi t'accompagne.",
+  "l.sub": "Un compagnon étudiant, tes démarches pas à pas, tout dans ta langue. My Rafiqi complète Study in Algeria et PROGRES : il t'aide à les utiliser.",
   "l.t1": "العربية · Français · English", "l.t2": "L'essentiel au même endroit", "l.t3": "Tes données restent sous ton contrôle",
   "l.how1t": "Tu parles à l'assistant", "l.how1d": "Huit questions au maximum. Aucune étiquette, tu peux passer ce que tu veux.",
   "l.how2t": "Tu prouves que tu es étudiant", "l.how2d": "Scanne ta carte, ou envoie ta lettre d'admission si tu n'as pas encore ta carte.",
@@ -27,9 +27,9 @@ const fr = {
   "l.partnerT": "Tu es un restaurant, un employeur, un club, un transporteur ?",
   "l.partnerD": "L'ouverture des profils partenaires arrive bientôt. Chaque profil est vérifié à la main avant publication.",
   "l.soon": "Bientôt", "l.wa": "WhatsApp",
-  "l.disclaimer": "Rafiqi n'est pas un service officiel de l'université ni de l'ONOU. Il complète les plateformes officielles.",
+  "l.disclaimer": "My Rafiqi n'est pas un service officiel de l'université ni de l'ONOU. Il complète les plateformes officielles.",
   "l.ctaTitle": "Prêt(e) ? Ça prend deux minutes.",
-  "l.q1": "Rafiqi remplace-t-il Study in Algeria ou PROGRES ?", "l.a1": "Non. Rafiqi les complète : il t'explique comment les utiliser, dans ta langue, et t'accompagne après l'admission.",
+  "l.q1": "My Rafiqi remplace-t-il Study in Algeria ou PROGRES ?", "l.a1": "Non. My Rafiqi les complète : il t'explique comment les utiliser, dans ta langue, et t'accompagne après l'admission.",
   "l.q2": "Faut-il une carte d'étudiant ?", "l.a2": "Non. Sans carte, tu peux créer un compte non vérifié. Certaines fonctions, comme le compagnon, demandent un compte vérifié.",
   "l.q3": "Mes informations sont-elles protégées ?", "l.a3": "Les données sensibles (santé, handicap, localisation, pièce d'identité) demandent ton consentement séparé. Tu peux le retirer quand tu veux.",
   "l.q5": "Et si j'ai un problème ?", "l.a5": "Le bouton « J'ai besoin d'aide » écrit à l'équipe. En cas de danger, utilise SOS ou appelle les secours.",
@@ -43,8 +43,8 @@ const fr = {
 
   /* sos */
   "sos.btn": "SOS", "sos.title": "SOS", "sos.sub": "Tu n'es pas seul(e). Choisis ce qui t'aide maintenant.",
-  "sos.demo": "Version de démonstration : l'alerte Rafiqi reste sur cet appareil et n'est pas encore transmise à une équipe. En cas de danger, appelle les secours.",
-  "sos.call": "Appeler les secours", "sos.alert": "Alerter l'équipe Rafiqi", "sos.alertD": "Un message prioritaire est enregistré.",
+  "sos.demo": "Version de démonstration : l'alerte My Rafiqi reste sur cet appareil et n'est pas encore transmise à une équipe. En cas de danger, appelle les secours.",
+  "sos.call": "Appeler les secours", "sos.alert": "Alerter l'équipe My Rafiqi", "sos.alertD": "Un message prioritaire est enregistré.",
   "sos.pos": "Joindre ma position à l'alerte", "sos.posD": "Ta position n'est envoyée que si tu actives ce choix.",
   "sos.contact": "Prévenir {name}", "sos.noContact": "Ajouter une personne de confiance", "sos.show": "Montrer ma carte",
   "sos.sent": "Alerte enregistrée.", "sos.close": "Fermer", "sos.posFail": "Position indisponible : l'alerte part sans position.",
@@ -67,8 +67,8 @@ const fr = {
   "dm.back": "Toutes les démarches", "dm.why": "À quoi ça sert", "dm.where": "Où aller", "dm.whereText": "Le service de la scolarité ou le service concerné de ton université.",
   "dm.docs": "Documents à apporter", "dm.docsPending": "La liste officielle est en cours de vérification pour ton université. Demande-la au service concerné.",
   "dm.delay": "Délai", "dm.delayPending": "À confirmer", "dm.link": "Lien officiel", "dm.linkPending": "Pas encore ajouté",
-  "dm.confirm": "À confirmer auprès de l'administration : Rafiqi ne publie pas de procédure non vérifiée.",
-  "dm.source": "Source : repères généraux rédigés par Rafiqi · non officiel", "dm.report": "Signaler une erreur", "dm.askHelp": "Demander de l'aide",
+  "dm.confirm": "À confirmer auprès de l'administration : My Rafiqi ne publie pas de procédure non vérifiée.",
+  "dm.source": "Source : repères généraux rédigés par My Rafiqi · non officiel", "dm.report": "Signaler une erreur", "dm.askHelp": "Demander de l'aide",
   "dm.mark": "Marquer comme fait", "dm.marked": "Fait",
 
   /* où aller */
@@ -80,13 +80,13 @@ const fr = {
   "ow.t.residence": "Résidence", "ow.t.grant": "Bourse", "ow.t.card": "Carte d'étudiant", "ow.t.cert": "Certificat de scolarité", "ow.t.enroll": "Inscription", "ow.t.health": "Santé",
 
   /* aide */
-  "ai.title": "J'ai besoin d'aide", "ai.sub": "Écris à l'équipe Rafiqi. Réponse visée sous 24 h.",
+  "ai.title": "J'ai besoin d'aide", "ai.sub": "Écris à l'équipe My Rafiqi. Réponse visée sous 24 h.",
   "ai.urgent": "Si tu es en danger, appelle le 17 (police) ou le 14 (protection civile) : ce formulaire n'est pas pour l'urgence.",
   "ai.cat": "De quoi s'agit-il ?", "ai.msg": "Ton message", "ai.send": "Envoyer", "ai.sent": "Message envoyé. Tu peux suivre la réponse ci-dessous.",
   "ai.mine": "Mes demandes", "ai.empty": "Tu n'as pas encore écrit à l'équipe.", "ai.reply": "Répondre", "ai.back": "Retour aux demandes",
 
   "ai.c.complaint": "Réclamation", "ai.c.studies": "Études", "ai.c.transport": "Transport", "ai.c.procedure": "Une démarche", "ai.c.housing": "Logement", "ai.c.health": "Santé", "ai.c.safety": "Sécurité", "ai.c.account": "Mon compte", "ai.c.other": "Autre",
-  "ai.s.sent": "Envoyé", "ai.s.read": "Lu", "ai.s.answered": "Répondu", "ai.s.closed": "Clos", "ai.team": "Équipe Rafiqi", "ai.you": "Toi",
+  "ai.s.sent": "Envoyé", "ai.s.read": "Lu", "ai.s.answered": "Répondu", "ai.s.closed": "Clos", "ai.team": "Équipe My Rafiqi", "ai.you": "Toi",
   "ai.need": "Écris au moins quelques mots.",
 
   /* Mon Rafiqi */
@@ -111,7 +111,7 @@ const fr = {
   "lg.title": "Connexion", "lg.sub": "Comme à l'université : ton matricule et ta date de naissance.", "lg.mat": "Matricule", "lg.birth": "Date de naissance",
   "lg.go": "Se connecter", "lg.fail": "Matricule ou date de naissance incorrects.", "lg.locked": "Trop d'essais. Réessaie dans {m} min.",
   "lg.none": "Aucun compte sur cet appareil.", "lg.create": "Créer mon compte", "lg.help": "Accès perdu ? Écris à l'équipe",
-  "lg.note": "Dans cette version, la connexion vérifie le compte enregistré sur cet appareil. Un second facteur (code à usage unique) est prévu.",
+  "lg.note": "Tu retrouves le compte créé sur cet appareil, ou celui ajouté par l'administration. Ne partage pas ton matricule et ta date de naissance.",
   "lg.ok": "Connecté.", "lg.noBirth": "Ce compte n'a pas de date de naissance enregistrée. Complète-la avec le formulaire.",
 } as const;
 
@@ -123,8 +123,8 @@ const en: Dict = {
   "l.urgence": "Emergency", "l.login": "Log in", "l.menu": "Menu",
   "l.start": "Start with the assistant", "l.signup": "Create my account without the assistant", "l.look": "I just want to look around",
   "l.badge": "First campus: University of Oran",
-  "l.h1a": "From the day you're admitted", "l.h1b": "to your diploma,", "l.h1c": "Rafiqi walks with you.",
-  "l.sub": "A student companion, your paperwork step by step, everything in your language. Rafiqi complements Study in Algeria and PROGRES: it helps you use them.",
+  "l.h1a": "From the day you're admitted", "l.h1b": "to your diploma,", "l.h1c": "My Rafiqi walks with you.",
+  "l.sub": "A student companion, your paperwork step by step, everything in your language. My Rafiqi complements Study in Algeria and PROGRES: it helps you use them.",
   "l.t1": "العربية · Français · English", "l.t2": "The essentials in one place", "l.t3": "Your data stays under your control",
   "l.how1t": "You talk to the assistant", "l.how1d": "Eight questions at most. No labels, skip anything you like.",
   "l.how2t": "You show you're a student", "l.how2d": "Scan your card, or send your admission letter if you don't have it yet.",
@@ -143,9 +143,9 @@ const en: Dict = {
   "l.partnerT": "Are you a restaurant, an employer, a club, a transport provider?",
   "l.partnerD": "Partner profiles open soon. Every profile is checked by hand before publication.",
   "l.soon": "Soon", "l.wa": "WhatsApp",
-  "l.disclaimer": "Rafiqi is not an official service of the university or ONOU. It complements the official platforms.",
+  "l.disclaimer": "My Rafiqi is not an official service of the university or ONOU. It complements the official platforms.",
   "l.ctaTitle": "Ready? It takes two minutes.",
-  "l.q1": "Does Rafiqi replace Study in Algeria or PROGRES?", "l.a1": "No. Rafiqi complements them: it explains how to use them, in your language, and supports you after admission.",
+  "l.q1": "Does My Rafiqi replace Study in Algeria or PROGRES?", "l.a1": "No. My Rafiqi complements them: it explains how to use them, in your language, and supports you after admission.",
   "l.q2": "Do I need a student card?", "l.a2": "No. Without a card you can create an unverified account. Some features, like the companion, need a verified account.",
   "l.q3": "Is my information protected?", "l.a3": "Sensitive data (health, disability, location, ID) needs your separate consent. You can withdraw it any time.",
   "l.q5": "What if I have a problem?", "l.a5": "The “I need help” button writes to the team. In danger, use SOS or call the emergency services.",
@@ -157,8 +157,8 @@ const en: Dict = {
   "u.back": "Back", "u.note": "National numbers. If you've just arrived, keep them in a photo on your phone.",
 
   "sos.btn": "SOS", "sos.title": "SOS", "sos.sub": "You're not alone. Choose what helps you now.",
-  "sos.demo": "Demo version: the Rafiqi alert stays on this device and isn't sent to a team yet. If you're in danger, call the emergency services.",
-  "sos.call": "Call emergency services", "sos.alert": "Alert the Rafiqi team", "sos.alertD": "A priority message is recorded.",
+  "sos.demo": "Demo version: the My Rafiqi alert stays on this device and isn't sent to a team yet. If you're in danger, call the emergency services.",
+  "sos.call": "Call emergency services", "sos.alert": "Alert the My Rafiqi team", "sos.alertD": "A priority message is recorded.",
   "sos.pos": "Attach my location to the alert", "sos.posD": "Your location is only sent if you turn this on.",
   "sos.contact": "Notify {name}", "sos.noContact": "Add a trusted person", "sos.show": "Show my card",
   "sos.sent": "Alert recorded.", "sos.close": "Close", "sos.posFail": "Location unavailable: the alert goes without it.",
@@ -178,8 +178,8 @@ const en: Dict = {
   "dm.back": "All procedures", "dm.why": "What it's for", "dm.where": "Where to go", "dm.whereText": "The registrar or the relevant office at your university.",
   "dm.docs": "Documents to bring", "dm.docsPending": "The official list is being verified for your university. Ask the relevant office.",
   "dm.delay": "Timeframe", "dm.delayPending": "To be confirmed", "dm.link": "Official link", "dm.linkPending": "Not added yet",
-  "dm.confirm": "To be confirmed with the administration: Rafiqi doesn't publish unverified procedures.",
-  "dm.source": "Source: general guidance written by Rafiqi · unofficial", "dm.report": "Report an error", "dm.askHelp": "Ask for help",
+  "dm.confirm": "To be confirmed with the administration: My Rafiqi doesn't publish unverified procedures.",
+  "dm.source": "Source: general guidance written by My Rafiqi · unofficial", "dm.report": "Report an error", "dm.askHelp": "Ask for help",
   "dm.mark": "Mark as done", "dm.marked": "Done",
 
   "ow.title": "Where to go?", "ow.sub": "Say what you need: a place, a procedure, a document.", "ow.ph": "Residence, grant, student card…",
@@ -189,13 +189,13 @@ const en: Dict = {
   "ow.openMap": "See on the map", "ow.verified": "Verified by the team", "ow.empty": "Type a word to search.",
   "ow.t.residence": "Residence", "ow.t.grant": "Grant", "ow.t.card": "Student card", "ow.t.cert": "Enrolment certificate", "ow.t.enroll": "Enrolment", "ow.t.health": "Health",
 
-  "ai.title": "I need help", "ai.sub": "Write to the Rafiqi team. Reply aimed within 24 h.",
+  "ai.title": "I need help", "ai.sub": "Write to the My Rafiqi team. Reply aimed within 24 h.",
   "ai.urgent": "If you're in danger, call 17 (police) or 14 (civil protection): this form is not for emergencies.",
   "ai.cat": "What is it about?", "ai.msg": "Your message", "ai.send": "Send", "ai.sent": "Message sent. You can follow the reply below.",
   "ai.mine": "My requests", "ai.empty": "You haven't written to the team yet.", "ai.reply": "Reply", "ai.back": "Back to requests",
 
   "ai.c.complaint": "Complaint", "ai.c.studies": "Studies", "ai.c.transport": "Transport", "ai.c.procedure": "A procedure", "ai.c.housing": "Housing", "ai.c.health": "Health", "ai.c.safety": "Safety", "ai.c.account": "My account", "ai.c.other": "Other",
-  "ai.s.sent": "Sent", "ai.s.read": "Read", "ai.s.answered": "Answered", "ai.s.closed": "Closed", "ai.team": "Rafiqi team", "ai.you": "You",
+  "ai.s.sent": "Sent", "ai.s.read": "Read", "ai.s.answered": "Answered", "ai.s.closed": "Closed", "ai.team": "My Rafiqi team", "ai.you": "You",
   "ai.need": "Write at least a few words.",
 
   "rf.title": "My Rafiqi", "rf.noneT": "You don't arrive alone", "rf.noneD": "A student from your faculty can welcome you, show you the campus and clubs, and help you discover the language and culture.",
@@ -218,7 +218,7 @@ const en: Dict = {
   "lg.title": "Log in", "lg.sub": "Like at university: your student number and your date of birth.", "lg.mat": "Student number", "lg.birth": "Date of birth",
   "lg.go": "Log in", "lg.fail": "Incorrect student number or date of birth.", "lg.locked": "Too many attempts. Try again in {m} min.",
   "lg.none": "No account on this device.", "lg.create": "Create my account", "lg.help": "Lost access? Write to the team",
-  "lg.note": "In this version, login checks the account saved on this device. A second factor (one-time code) is planned.",
+  "lg.note": "You get back the account created on this device, or the one added by the administration. Don't share your student number and date of birth.",
   "lg.ok": "Logged in.", "lg.noBirth": "This account has no date of birth saved. Complete it with the form.",
 };
 
@@ -322,7 +322,7 @@ const ar: Dict = {
   "lg.title": "تسجيل الدخول", "lg.sub": "كما في الجامعة: رقم تسجيلك وتاريخ ميلادك.", "lg.mat": "رقم التسجيل", "lg.birth": "تاريخ الميلاد",
   "lg.go": "دخول", "lg.fail": "رقم التسجيل أو تاريخ الميلاد غير صحيح.", "lg.locked": "محاولات كثيرة. أعد المحاولة بعد {m} د.",
   "lg.none": "لا يوجد حساب على هذا الجهاز.", "lg.create": "إنشاء حسابي", "lg.help": "فقدت الوصول؟ راسل الفريق",
-  "lg.note": "في هذه النسخة يتحقق الدخول من الحساب المحفوظ على هذا الجهاز. ومن المقرر إضافة عامل ثانٍ (رمز لمرة واحدة).",
+  "lg.note": "تستعيد الحساب المنشأ على هذا الجهاز أو الذي أضافته الإدارة. لا تشارك رقم تسجيلك وتاريخ ميلادك.",
   "lg.ok": "تم الدخول.", "lg.noBirth": "لا يوجد تاريخ ميلاد محفوظ لهذا الحساب. أكمله عبر الاستمارة.",
 };
 

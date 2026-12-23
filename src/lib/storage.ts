@@ -125,14 +125,27 @@ export function saveHub(h: HubState, consent: boolean) {
   });
 }
 
-/** "Delete my data": everything Rafiqi keeps on this device. */
+export const LANG_KEY = "rafiqi.lang";
+export const saveLang = (l: Lang) => { safe(() => localStorage.setItem(LANG_KEY, l)); };
+
+/** Not the current person's: the device's language, and the accounts other people saved on this device. */
+const NOT_MINE = new Set([LANG_KEY, "rafiqi.saved.v1"]);
+/** Every key of the current person. Found by prefix, so a new feature's data can't be forgotten. */
+const myKeys = (s: Storage) => Object.keys(s).filter((k) => k.startsWith("rafiqi.") && !NOT_MINE.has(k));
+
+/** "Delete my data": everything My Rafiqi keeps on this device for the current person. */
 export function clearAll() {
-  safe(() => {
-    for (const k of [FLOW_KEY, PREFS_KEY, DASH_KEY, HUB_KEY, "rafiqi.account.v1", "rafiqi.demo.v1", "rafiqi.tools.v1"]) { localStorage.removeItem(k); sessionStorage.removeItem(k); }
-  });
+  for (const s of [() => localStorage, () => sessionStorage]) safe(() => { for (const k of myKeys(s())) s().removeItem(k); });
 }
 
-export const LANG_KEY = "rafiqi.lang";
+/** "Export my data": the same keys, readable. */
+export function exportAll(): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const s of [() => sessionStorage, () => localStorage]) safe(() => {
+    for (const k of myKeys(s())) { const raw = s().getItem(k)!; out[k] = safe(() => JSON.parse(raw) as unknown) ?? raw; }
+  });
+  return out;
+}
 
 export function detectLang(): Lang {
   if (typeof navigator === "undefined") return "fr";

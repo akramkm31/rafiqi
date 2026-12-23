@@ -47,7 +47,7 @@ export function BudgetView({ lang, consent }: { lang: Lang; consent: boolean }) 
       </Section>
       <Section>
         <form
-          className="grid gap-3 sm:grid-cols-[1fr_10rem_10rem_auto] sm:items-end"
+          className="grid gap-3 lg:grid-cols-[1fr_10rem_10rem_auto] lg:items-end"
           onSubmit={(e) => {
             e.preventDefault();
             if (!valid) return;

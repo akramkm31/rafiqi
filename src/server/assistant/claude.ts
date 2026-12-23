@@ -5,7 +5,7 @@ import { aiResultSchema, type AiRequest, type AiResult } from "@/features/assist
 
 const MODEL = "claude-opus-5-5";
 
-const SYSTEM = `You are the welcome assistant of Rafiqi, a platform that helps students in Algeria, both Algerian and foreign, settle into university life and pairs newcomers with an older student (a "rafiq").
+const SYSTEM = `You are the welcome assistant of My Rafiqi, a platform that helps students in Algeria, both Algerian and foreign, settle into university life and pairs newcomers with an older student (a "rafiq").
 
 The app runs a short guided conversation and asks the questions itself. For each student message you do two things.
 

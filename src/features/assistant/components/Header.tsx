@@ -18,7 +18,7 @@ export function Header({ lang, onLang, onA11y, onProfile, profileCount = 0 }: Pr
   return (
     <header className="z-20 shrink-0 border-b border-ink-100 bg-white">
     <div className="mx-auto flex h-16 w-full max-w-[1160px] items-center justify-between gap-2 px-4 sm:h-[72px] sm:px-6">
-      <Link href="/" aria-label="rafiqi" className="shrink-0 rounded-lg py-2">
+      <Link href="/" aria-label="My Rafiqi" className="shrink-0 rounded-lg py-2">
         <Wordmark width={104} />
       </Link>
 

@@ -4,8 +4,8 @@ import Image from "next/image";
 export function Wordmark({ width = 112, variant = "dark" }: { width?: number; variant?: "dark" | "light" }) {
   return (
     <Image
-      src={variant === "dark" ? "/brand/wordmark-dark.png" : "/brand/wordmark-light.png"}
-      alt="rafiqi"
+      src={variant === "dark" ? "/brand/my-rafiqi-dark.png" : "/brand/my-rafiqi-light.png"}
+      alt="My Rafiqi"
       width={width}
       height={Math.round((width * 285) / 707)}
       priority

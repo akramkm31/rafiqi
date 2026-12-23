@@ -23,7 +23,7 @@ import { td, type DKey } from "@/i18n/copyDash";
 import { th, type HKey } from "@/i18n/copyHub";
 import { ts } from "@/i18n/copySignup";
 import { summarize } from "@/features/assistant/flow";
-import { detectLang, loadDash, loadFlow, loadHub, saveDash, saveFlow, saveHub, type DashState, type HubState } from "@/lib/storage";
+import { detectLang, loadDash, loadFlow, loadHub, saveDash, saveFlow, saveHub, saveLang, type DashState, type HubState } from "@/lib/storage";
 import type { FlowState, Lang } from "@/lib/types";
 import { HomeView, JourneyView, ProfileView, type ViewProps } from "@/features/home/components/views";
 import { JourneyDetail, StepView, WhereView } from "@/features/home/components/CareViews";
@@ -142,10 +142,11 @@ function Dash() {
   useEffect(() => {
     const nav = [...MARKET_NAV, SERVICES, ...TABS].find((n) => n.id === view);
     const title = PAGE[view]?.title[lang] ?? (nav && navLabel(lang, nav));
-    document.title = title ? `${title} — Rafiqi` : "Rafiqi";
+    document.title = title ? `${title} — My Rafiqi` : "My Rafiqi";
   }, [view, lang]);
 
   const setLang = (l: Lang) => {
+    saveLang(l); // the home page, the login and the next visit follow this choice
     if (flow) {
       const next = { ...flow, profile: { ...flow.profile, language: l } };
       setFlow(next);
@@ -271,7 +272,7 @@ function Dash() {
       <div className="min-h-dvh bg-linear-to-b from-[#eef8fa] to-[#fefefe]">
         <header className="border-b border-ink-100 bg-white">
           <div className="mx-auto flex h-16 w-full max-w-[1160px] items-center justify-between gap-3 px-4 sm:h-[72px] sm:px-6">
-            <Link href="/" aria-label="rafiqi" className="rounded-lg py-2"><Wordmark width={104} /></Link>
+            <Link href="/" aria-label="My Rafiqi" className="rounded-lg py-2"><Wordmark width={104} /></Link>
             <Controls lang={lang} setLang={setLang} onA11y={() => setA11yOpen(true)} />
           </div>
         </header>
@@ -299,7 +300,7 @@ function Dash() {
 
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-dvh flex-col overflow-y-auto border-e border-ink-100 bg-white p-5 md:flex">
-        <Link href="/" aria-label="rafiqi" className="rounded-lg py-1"><Wordmark width={112} /></Link>
+        <Link href="/" aria-label="My Rafiqi" className="rounded-lg py-1"><Wordmark width={112} /></Link>
         {(student || visitor) && <NavGroups lang={lang} view={view} onNav={onNav} unread={unread} allowed={allowedViews} />}
         <div className="mt-4 space-y-2">
           <InstallApp lang={lang} />
@@ -310,7 +311,7 @@ function Dash() {
       <div className="min-w-0">
         {/* Top bar: logo on mobile; controls everywhere */}
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-ink-100 bg-white/95 px-4 backdrop-blur md:justify-end md:border-0 md:bg-ink-50/90 md:px-8">
-          <Link href="/" aria-label="rafiqi" className="rounded-lg py-2 md:hidden"><Wordmark width={96} /></Link>
+          <Link href="/" aria-label="My Rafiqi" className="rounded-lg py-2 md:hidden"><Wordmark width={96} /></Link>
           <div className="flex items-center gap-2">
             {student && bell}
             <Controls lang={lang} setLang={setLang} onA11y={() => setA11yOpen(true)} />

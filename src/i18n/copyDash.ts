@@ -47,7 +47,7 @@ const fr = {
 
   "r.title": "Ton rafiq",
   "r.soonTitle": "Le jumelage ouvre bientôt",
-  "r.soonText": "Rafiqi te jumellera avec un étudiant plus ancien pour un échange réciproque. Ce service n'est pas encore ouvert dans ton université. Rien n'est envoyé : voici ce que nous utiliserons.",
+  "r.soonText": "My Rafiqi te jumellera avec un étudiant plus ancien pour un échange réciproque. Ce service n'est pas encore ouvert dans ton université. Rien n'est envoyé : voici ce que nous utiliserons.",
   "r.exchange": "Votre échange",
   "r.youGet": "Tu cherches",
   "r.youGive": "Tu offres",
@@ -79,10 +79,10 @@ const fr = {
   "d.meaning": "Ça veut dire",
 
   "p.title": "Ton profil",
-  "p.sub": "Tout ce que Rafiqi sait de toi. Tu peux le modifier ou le supprimer à tout moment.",
-  "p.consentOn": "Tu as accepté que Rafiqi garde ces informations sur cet appareil.",
+  "p.sub": "Tout ce que My Rafiqi sait de toi. Tu peux le modifier ou le supprimer à tout moment.",
+  "p.consentOn": "Tu as accepté que My Rafiqi garde ces informations sur cet appareil.",
   "p.consentOff": "Tu n'as pas accepté l'enregistrement : tes réponses disparaissent quand tu fermes l'onglet.",
-  "p.where": "Ton profil reste sur cet appareil. Les messages d'aide et les signalements que tu envoies sont gardés sur le serveur de Rafiqi.",
+  "p.where": "Ton profil reste sur cet appareil. Les messages d'aide et les signalements que tu envoies sont gardés sur le serveur de My Rafiqi.",
   "p.edit": "Modifier avec l'assistant",
   "p.export": "Exporter mes données",
   "p.delete": "Supprimer mes données",
@@ -126,7 +126,7 @@ const en: Dict = {
 
   "r.title": "Your rafiq",
   "r.soonTitle": "Matching opens soon",
-  "r.soonText": "Rafiqi will match you with a more experienced student for a two-way exchange. This service isn't open at your university yet. Nothing is sent: here is what we will use.",
+  "r.soonText": "My Rafiqi will match you with a more experienced student for a two-way exchange. This service isn't open at your university yet. Nothing is sent: here is what we will use.",
   "r.exchange": "Your exchange", "r.youGet": "You're looking for", "r.youGive": "You offer", "r.noneYet": "Not specified yet",
   "r.edit": "Edit with the assistant", "r.how": "How it works",
   "r.s1t": "We suggest a rafiq", "r.s1d": "A more experienced student whose skills match what you're looking for.",
@@ -142,10 +142,10 @@ const en: Dict = {
 
   "d.title": "A word of darija", "d.sub": "A new word every day.", "d.next": "Another word", "d.meaning": "It means",
 
-  "p.title": "Your profile", "p.sub": "Everything Rafiqi knows about you. You can edit or delete it at any time.",
-  "p.consentOn": "You agreed that Rafiqi keeps this information on this device.",
+  "p.title": "Your profile", "p.sub": "Everything My Rafiqi knows about you. You can edit or delete it at any time.",
+  "p.consentOn": "You agreed that My Rafiqi keeps this information on this device.",
   "p.consentOff": "You didn't agree to saving: your answers disappear when you close the tab.",
-  "p.where": "Your profile stays on this device. Help messages and reports you send are kept on Rafiqi's server.",
+  "p.where": "Your profile stays on this device. Help messages and reports you send are kept on My Rafiqi's server.",
   "p.edit": "Edit with the assistant", "p.export": "Export my data", "p.delete": "Delete my data",
   "p.deleteConfirm": "Delete my data permanently?",
   "p.deleteText": "Your profile, journey and settings will be erased from this device, along with access to the requests you sent. To erase those from the server, write to the team first. This can't be undone.",

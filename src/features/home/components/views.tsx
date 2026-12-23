@@ -13,7 +13,7 @@ import { ts } from "@/i18n/copySignup";
 import { btnGhost, btnPrimary, btnSecondary } from "@/components/ui";
 import { JOURNEY, PHRASES, td, type JourneyStep } from "@/i18n/copyDash";
 import { choiceLabel, summarize } from "@/features/assistant/flow";
-import { clearAll, type DashState, type HubState } from "@/lib/storage";
+import { clearAll, exportAll, type DashState, type HubState } from "@/lib/storage";
 import type { FlowState, Lang, Profile } from "@/lib/types";
 import { LANGS, t } from "@/i18n/copy";
 import { th } from "@/i18n/copyHub";
@@ -351,13 +351,13 @@ export function RafiqView({ lang, flow, dash, setDash }: ViewProps) {
 
 /* ───────────────────────── PROFILE ───────────────────────── */
 
-export function ProfileView({ lang, flow, dash, hub, setHub, setLang, account }: ViewProps) {
+export function ProfileView({ lang, flow, hub, setHub, setLang, account }: ViewProps) {
   const p = flow.profile;
   const [confirm, setConfirm] = useState(false);
   const uid = useId();
 
   const exportData = () => {
-    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), profile: p, journey: dash, tools: JSON.parse(localStorage.getItem("rafiqi.tools.v1") ?? sessionStorage.getItem("rafiqi.tools.v1") ?? "{}") }, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), data: exportAll() }, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "rafiqi-mes-donnees.json";

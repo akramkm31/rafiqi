@@ -15,7 +15,7 @@ const STUDY_IN_ALGERIA = "https://studyinalgeria.dz";
 const TEXT = {
   fr: {
     how: "Comment ça marche", all: "Tout au même endroit", faq: "Questions fréquentes", login: "Connexion",
-    collab: "En collaboration avec Study in Algeria", who: "Qui es-tu ? Choisis :", talk: "Commencer à parler avec l'assistant IA", r1: "Je suis étudiant", r1d: "Mes démarches et mon aide, dans ma langue", r2: "Recruter ou proposer une offre", r2d: "Restaurant, transport, logement, stage, job…", h1a: "Du jour où tu es admis", h1b: "jusqu'au diplôme,", h1c: "Rafiqi t'accompagne.", official: "Le site officiel des étudiants internationaux",
+    collab: "En collaboration avec Study in Algeria", who: "Qui es-tu ? Choisis :", talk: "Commencer à parler avec l'assistant IA", r1: "Je suis étudiant", r1d: "Mes démarches et mon aide, dans ma langue", r2: "Recruter ou proposer une offre", r2d: "Restaurant, transport, logement, stage, job…", h1a: "Du jour où tu es admis", h1b: "jusqu'au diplôme,", h1c: "My Rafiqi t'accompagne.", official: "Le site officiel des étudiants internationaux",
     lead: "Un compagnon étudiant, tes démarches pas à pas, tout dans ta langue.",
     start: "Commencer avec l'assistant", create: "Créer mon compte", look: "Je veux juste regarder",
    
@@ -29,20 +29,20 @@ const TEXT = {
     alone: "Tu n'arrives pas seul(e)", aloneSub: "Un étudiant de ta faculté t'accueille et te montre le campus.",
     c1: "Compagnon vérifié et formé", c2: "Première rencontre dans un lieu public", c3: "Tu décides",
     faqSub: "Trouve rapidement des réponses.",
-    q1: "Rafiqi remplace-t-il PROGRES ?", a1: "Non, il t'aide à l'utiliser.", q2: "Faut-il une carte d'étudiant ?", a2: "Non. Sans carte, tu crées un compte non vérifié.",
+    q1: "My Rafiqi remplace-t-il PROGRES ?", a1: "Non, il t'aide à l'utiliser.", q2: "Faut-il une carte d'étudiant ?", a2: "Non. Sans carte, tu crées un compte non vérifié.",
     m1: "Salam ! 👋 Comment puis-je t'aider aujourd'hui ?", m2: "Je viens d'être admis à l'université. Par quoi commencer ?",
     m3: "Félicitations ! 🎓 On va avancer ensemble.", m3b: "Commençons par identifier les démarches à effectuer.",
     k1: "Comprendre mes démarches", k2: "Préparer mon arrivée", k3: "Découvrir mon campus", write: "Écris ton message…", preview: "Exemple de conversation avec l'assistant",
     ready: "Prêt(e) ? Ça prend deux minutes.", readySub: "Et c'est toi qui décides de la suite.",
-    tagline: "Rafiqi, ton compagnon étudiant de l'admission au diplôme.",
+    tagline: "My Rafiqi, ton compagnon étudiant de l'admission au diplôme.",
     g1: "Découvrir", g1b: "Nos services",
     g2: "Accompagnement", g2a: "Assistant étudiant", g2b: "Démarches", g2c: "Vie universitaire", g2d: "Opportunités",
     g3: "Informations", g3b: "Confidentialité", g3c: "Conditions d'utilisation", g3d: "Nous contacter",
-    g4: "Langues", rights: "© 2026 Rafiqi. Tous droits réservés.", disclaimer: "Service indépendant, non officiel de l'université ou de l'ONOU.",
+    g4: "Langues", rights: "© 2026 My Rafiqi. Tous droits réservés.", disclaimer: "Service indépendant, non officiel de l'université ou de l'ONOU.",
   },
   en: {
     how: "How it works", all: "All in one place", faq: "Questions", login: "Log in",
-    collab: "In collaboration with Study in Algeria", who: "Who are you? Choose:", talk: "Start talking with the AI assistant", r1: "I'm a student", r1d: "My paperwork and help, in my language", r2: "Hire or make an offer", r2d: "Restaurant, transport, housing, internship, job…", h1a: "From the day you're admitted", h1b: "to your diploma,", h1c: "Rafiqi walks with you.", official: "The official site for international students",
+    collab: "In collaboration with Study in Algeria", who: "Who are you? Choose:", talk: "Start talking with the AI assistant", r1: "I'm a student", r1d: "My paperwork and help, in my language", r2: "Hire or make an offer", r2d: "Restaurant, transport, housing, internship, job…", h1a: "From the day you're admitted", h1b: "to your diploma,", h1c: "My Rafiqi walks with you.", official: "The official site for international students",
     lead: "A student companion, your paperwork step by step, all in your language.",
     start: "Start with the assistant", create: "Create my account", look: "I just want to look",
    
@@ -56,16 +56,16 @@ const TEXT = {
     alone: "You don't arrive alone", aloneSub: "A student from your faculty welcomes you and shows you the campus.",
     c1: "Verified, trained companion", c2: "First meeting in a public place", c3: "You decide",
     faqSub: "Find answers quickly.",
-    q1: "Does Rafiqi replace PROGRES?", a1: "No, it helps you use it.", q2: "Do I need a student card?", a2: "No. Without one you get an unverified account.",
+    q1: "Does My Rafiqi replace PROGRES?", a1: "No, it helps you use it.", q2: "Do I need a student card?", a2: "No. Without one you get an unverified account.",
     m1: "Salam! 👋 How can I help you today?", m2: "I've just been admitted. Where do I start?",
     m3: "Congratulations! 🎓 We'll move forward together.", m3b: "Let's start by listing what you need to do.",
     k1: "Understand my paperwork", k2: "Prepare my arrival", k3: "Discover my campus", write: "Write your message…", preview: "Example conversation with the assistant",
     ready: "Ready? It takes two minutes.", readySub: "And you decide what happens next.",
-    tagline: "Rafiqi, your student companion from admission to diploma.",
+    tagline: "My Rafiqi, your student companion from admission to diploma.",
     g1: "Discover", g1b: "Our services",
     g2: "Support", g2a: "Student assistant", g2b: "Paperwork", g2c: "Campus life", g2d: "Opportunities",
     g3: "Information", g3b: "Privacy", g3c: "Terms of use", g3d: "Contact us",
-    g4: "Languages", rights: "© 2026 Rafiqi. All rights reserved.", disclaimer: "Independent service, not an official one of the university or ONOU.",
+    g4: "Languages", rights: "© 2026 My Rafiqi. All rights reserved.", disclaimer: "Independent service, not an official one of the university or ONOU.",
   },
   ar: {
     how: "كيف يعمل", all: "كل شيء في مكان واحد", faq: "أسئلة شائعة", login: "تسجيل الدخول",
@@ -175,7 +175,7 @@ export function Landing() {
     <div className={s.page}>
       <header className={s.header}>
         <div className={`${s.wrap} ${s.bar}`}>
-          <Link href="/" aria-label="rafiqi" className={s.logo}><Image src="/brand/wordmark-dark.png" alt="rafiqi" width={172} height={69} priority /></Link>
+          <Link href="/" aria-label="My Rafiqi" className={s.logo}><Image src="/brand/my-rafiqi-dark.png" alt="My Rafiqi" width={172} height={69} priority /></Link>
           <nav className={s.nav} aria-label="Principal">
             <a href="#how">{x.how}</a><a href="#features">{x.all}</a><a href="#faq">{x.faq}</a>
             <a {...external}>Study in Algeria ↗</a>
@@ -280,7 +280,7 @@ export function Landing() {
             </div>
 
             <div className={s.chat} role="group" aria-label={x.preview}>
-              <div className={s.chatHead}><SmallDots size={32} /><strong>Rafiqi</strong></div>
+              <div className={s.chatHead}><SmallDots size={32} /><strong>My Rafiqi</strong></div>
               <div className={s.msg}><span className={s.avatar}><Ic n="bot" size={20} /></span><p>{x.m1}</p></div>
               <div className={`${s.msg} ${s.me}`}><p>{x.m2}</p></div>
               <div className={s.msg}><span className={s.avatar}><Ic n="bot" size={20} /></span><p>{x.m3}<br />{x.m3b}</p></div>
@@ -306,7 +306,7 @@ export function Landing() {
       <footer className={s.footer}>
         <div className={`${s.wrap} ${s.cols}`}>
           <div>
-            <Image className={s.brand} src="/brand/wordmark-light.png" alt="rafiqi" width={236} height={95} />
+            <Image className={s.brand} src="/brand/my-rafiqi-light.png" alt="My Rafiqi" width={236} height={95} />
             <p>{x.tagline}</p>
             {WHATSAPP && <a className={s.wa} href={WHATSAPP} target="_blank" rel="noopener noreferrer"><Ic n="phone" size={20} />WhatsApp</a>}
           </div>

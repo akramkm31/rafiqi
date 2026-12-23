@@ -16,7 +16,7 @@ const fr = {
 
   /* welcome */
   "w.title": "Bienvenue. On commence ensemble ?",
-  "w.sub": "Je suis l'assistant de Rafiqi. Deux minutes pour mieux te connaître, et c'est toi qui décides de la suite.",
+  "w.sub": "Je suis l'assistant de My Rafiqi. Deux minutes pour mieux te connaître, et c'est toi qui décides de la suite.",
   "w.start": "Commencer",
   "w.scan": "Scanner ma carte d'étudiant",
   "w.scanSub": "Tes informations sont lues : rien à saisir.",
@@ -49,7 +49,7 @@ const fr = {
   "m.otherHint": "Écris-le dans la zone ci-dessous, je comprends aussi le français mélangé à la darija.",
 
   /* assistant messages */
-  "a.hello": "Salut ! Bienvenue sur Rafiqi. Comment souhaites-tu que je t'appelle ?",
+  "a.hello": "Salut ! Bienvenue sur My Rafiqi. Comment souhaites-tu que je t'appelle ?",
   "a.ackName": "Ravi de te rencontrer, {name} !",
   "a.fromCard": "J'ai rempli ton profil avec ta carte. Je te pose seulement les questions qui restent.",
   "a.ackCity": "Bienvenue à {city}.",
@@ -107,7 +107,7 @@ const fr = {
   "o.next.match.sub": "Un étudiant plus ancien, pour un échange réciproque.",
   "o.next.guide.sub": "Inscription, bourse, logement, santé : une étape à la fois.",
   "o.next.safe.sub": "Un espace confidentiel. Rien n'est envoyé sans ton accord.",
-  "o.next.browse.sub": "Découvre Rafiqi sans compte.",
+  "o.next.browse.sub": "Découvre My Rafiqi sans compte.",
   "o.skipped": "(passé)",
 
   /* place */
@@ -157,7 +157,7 @@ const fr = {
 
   /* recap */
   "rc.title": "Voilà ce que j'ai compris",
-  "rc.consent": "J'accepte que Rafiqi utilise ces informations pour me proposer un rafiq et personnaliser mon espace.",
+  "rc.consent": "J'accepte que My Rafiqi utilise ces informations pour me proposer un rafiq et personnaliser mon espace.",
   "rc.consentNote": "Tu pourras tout modifier ou supprimer à tout moment.",
   "rc.ok": "C'est bon",
   "rc.edit": "Modifier",
@@ -186,7 +186,7 @@ const fr = {
   "s.opt.talk.res": "Tu peux continuer à écrire dans la zone ci-dessus. Personne ne la lira, et elle disparaît quand tu quittes cette page.",
   "s.opt.keep.res": "Pour l'instant, ton texte reste uniquement dans cette page. Il disparaît si tu la quittes. Aucune sauvegarde n'est faite.",
   "s.opt.orient.res": "L'orientation vers les services de ton université n'est pas encore branchée. Rien n'a été envoyé. En attendant, voici des contacts d'urgence si tu es en danger.",
-  "s.opt.report.res": "Tu peux l'envoyer à l'équipe Rafiqi. Lis d'abord qui le verra, juste en dessous.",
+  "s.opt.report.res": "Tu peux l'envoyer à l'équipe My Rafiqi. Lis d'abord qui le verra, juste en dessous.",
   "s.guar.title": "Ce que cet espace garantit",
   "s.guar.1": "Rien ne quitte cette page sans ta confirmation.",
   "s.guar.2": "Aucun suivi statistique dans cet espace.",
@@ -215,12 +215,12 @@ const fr = {
   "ft.privacy": "Confidentialité",
   "ft.help": "Aide",
   "ft.human": "Parler à une personne",
-  "ft.assistant": "Assistant Rafiqi",
+  "ft.assistant": "Assistant My Rafiqi",
   "toast.undo": "Annuler",
   "err.title": "Oups, il y a eu un problème.",
   "err.retry": "Réessayer",
   "dash.title": "Ton espace",
-  "dash.soon": "La page 02 (ton tableau de bord personnalisé) arrive bientôt. Voici ce que Rafiqi a compris.",
+  "dash.soon": "La page 02 (ton tableau de bord personnalisé) arrive bientôt. Voici ce que My Rafiqi a compris.",
   "dash.back": "Retour à l'assistant",
   "dash.none": "Aucun profil enregistré sur cet appareil.",
 } as const;
@@ -237,7 +237,7 @@ const en: Dict = {
   "hdr.profile": "Your profile",
 
   "w.title": "Welcome. Shall we start together?",
-  "w.sub": "I'm Rafiqi's assistant. Two minutes to get to know you, and you decide what happens next.",
+  "w.sub": "I'm My Rafiqi's assistant. Two minutes to get to know you, and you decide what happens next.",
   "w.start": "Start",
   "w.scan": "Scan my student card",
   "w.scanSub": "Your details are read: nothing to type.",
@@ -266,7 +266,7 @@ const en: Dict = {
   "m.other": "I'd rather answer differently",
   "m.otherHint": "Write it in the box below. I also understand French mixed with darija.",
 
-  "a.hello": "Hi! Welcome to Rafiqi. What would you like me to call you?",
+  "a.hello": "Hi! Welcome to My Rafiqi. What would you like me to call you?",
   "a.ackName": "Nice to meet you, {name}!",
   "a.fromCard": "I filled your profile from your card. I'll only ask what is still missing.",
   "a.ackCity": "Welcome to {city}.",
@@ -323,7 +323,7 @@ const en: Dict = {
   "o.next.match.sub": "A more experienced student, for a two-way exchange.",
   "o.next.guide.sub": "Enrolment, scholarship, housing, health: one step at a time.",
   "o.next.safe.sub": "A confidential space. Nothing is sent without your consent.",
-  "o.next.browse.sub": "Explore Rafiqi without an account.",
+  "o.next.browse.sub": "Explore My Rafiqi without an account.",
   "o.skipped": "(skipped)",
 
   "pl.city": "City",
@@ -368,7 +368,7 @@ const en: Dict = {
   "pr.count": "{n} items",
 
   "rc.title": "Here's what I understood",
-  "rc.consent": "I agree that Rafiqi uses this information to suggest a rafiq and personalise my space.",
+  "rc.consent": "I agree that My Rafiqi uses this information to suggest a rafiq and personalise my space.",
   "rc.consentNote": "You can edit or delete everything at any time.",
   "rc.ok": "That's right",
   "rc.edit": "Edit",
@@ -395,7 +395,7 @@ const en: Dict = {
   "s.opt.talk.res": "You can keep writing in the box above. Nobody reads it, and it disappears when you leave this page.",
   "s.opt.keep.res": "For now, your text stays on this page only. It disappears if you leave. Nothing is saved.",
   "s.opt.orient.res": "Referral to your university's services isn't connected yet. Nothing has been sent. Meanwhile, here are emergency contacts if you are in danger.",
-  "s.opt.report.res": "You can send it to the Rafiqi team. First read who will see it, just below.",
+  "s.opt.report.res": "You can send it to the My Rafiqi team. First read who will see it, just below.",
   "s.guar.title": "What this space guarantees",
   "s.guar.1": "Nothing leaves this page unless you confirm.",
   "s.guar.2": "No analytics tracking in this space.",
@@ -422,12 +422,12 @@ const en: Dict = {
   "ft.privacy": "Privacy",
   "ft.help": "Help",
   "ft.human": "Talk to a person",
-  "ft.assistant": "Rafiqi assistant",
+  "ft.assistant": "My Rafiqi assistant",
   "toast.undo": "Undo",
   "err.title": "Oops, something went wrong.",
   "err.retry": "Try again",
   "dash.title": "Your space",
-  "dash.soon": "Page 02 (your personalised dashboard) is coming soon. Here's what Rafiqi understood.",
+  "dash.soon": "Page 02 (your personalised dashboard) is coming soon. Here's what My Rafiqi understood.",
   "dash.back": "Back to the assistant",
   "dash.none": "No profile saved on this device.",
 };

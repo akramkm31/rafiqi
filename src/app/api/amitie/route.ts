@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { clientIp, readJson, TooLarge } from "@/server/http";
 import { acceptancesFor, acceptRequest, createRequest, deleteRequest, FriendsError, listRequests, reportRequest } from "@/server/friends/store";
 
 const headers = { "Cache-Control": "no-store" };
@@ -13,6 +14,7 @@ function limit(key: string) {
 }
 
 function failure(e: unknown) {
+  if (e instanceof TooLarge) return Response.json({ error: "invalid" }, { status: 413, headers });
   if (e instanceof FriendsError) return Response.json({ error: e.code }, { status: e.status, headers });
   console.error("amitie:", e);
   return Response.json({ error: "server" }, { status: 500, headers });
@@ -31,12 +33,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
+  const ip = clientIp(request);
   try {
-    const raw = await request.text();
-    if (raw.length > 10_000) throw new FriendsError("invalid", 413);
-    let b: unknown;
-    try { b = JSON.parse(raw); } catch { throw new FriendsError("invalid", 400); }
+    const b = await readJson(request, 20_000);
     if (typeof b !== "object" || b === null) throw new FriendsError("invalid", 400);
     const body = b as Record<string, unknown>;
     if (body.op !== "responses") limit(ip);

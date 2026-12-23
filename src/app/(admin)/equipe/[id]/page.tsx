@@ -14,7 +14,7 @@ import { offerForTicket } from "@/server/offers/store";
 import { INBOX_ROLES, setStatus, ticketForTeam } from "@/server/support/store";
 import { CATEGORY, KIND, STATUS, when } from "../labels";
 
-export const metadata = { title: "Demande — Rafiqi", robots: { index: false, follow: false } };
+export const metadata = { title: "Demande — My Rafiqi", robots: { index: false, follow: false } };
 
 export default function TicketPage({ params }: PageProps<"/equipe/[id]">) {
   return (

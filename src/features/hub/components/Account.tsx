@@ -255,7 +255,7 @@ export function MarketView({ lang, consent }: { lang: Lang; consent: boolean }) 
 /* ───────────────────────── FAQ ───────────────────────── */
 
 const FAQ: [L3, L3][] = [
-  [L("Rafiqi remplace-t-il Study in Algeria ou PROGRES ?", "Does Rafiqi replace Study in Algeria or PROGRES?", "هل يعوض رفيقي Study in Algeria أو PROGRES؟"), L("Non. Il les complète et t'explique comment les utiliser.", "No. It complements them and explains how to use them.", "لا. بل يكمّلهما ويشرح كيفية استعمالهما.")],
+  [L("My Rafiqi remplace-t-il Study in Algeria ou PROGRES ?", "Does My Rafiqi replace Study in Algeria or PROGRES?", "هل يعوض رفيقي Study in Algeria أو PROGRES؟"), L("Non. Il les complète et t'explique comment les utiliser.", "No. It complements them and explains how to use them.", "لا. بل يكمّلهما ويشرح كيفية استعمالهما.")],
   [L("Faut-il une carte d'étudiant ?", "Do I need a student card?", "هل أحتاج بطاقة طالب؟"), L("Non. Sans carte, tu as un compte non vérifié : le guide et l'urgence restent ouverts.", "No. Without one you have an unverified account: the guide and emergency stay open.", "لا. دونها يكون حسابك غير موثق ويبقى الدليل والطوارئ متاحين.")],
   [L("Mes informations sont-elles protégées ?", "Is my information protected?", "هل معلوماتي محمية؟"), L("Les données sensibles demandent un accord séparé, que tu peux retirer.", "Sensitive data needs a separate consent that you can withdraw.", "البيانات الحساسة تتطلب موافقة منفصلة يمكنك سحبها.")],
   [L("Et en cas de danger ?", "What if I'm in danger?", "وفي حالة الخطر؟"), L("Appuie sur SOS ou appelle directement les secours.", "Press SOS or call emergency services directly.", "اضغط زر الاستغاثة أو اتصل بالطوارئ مباشرة.")],

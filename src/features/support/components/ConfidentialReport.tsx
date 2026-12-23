@@ -7,7 +7,7 @@ import { SEND_ERRORS, trySend, type SendError } from "../client";
 import { MESSAGE_MAX } from "../schema";
 
 const T = {
-  who: L("Qui le lira : seulement l'administration de Rafiqi. Ce n'est ni l'université ni la police.", "Who reads it: only the Rafiqi administration. This is not the university or the police.", "من يقرؤه: إدارة رفيقي فقط. لسنا الجامعة ولا الشرطة."),
+  who: L("Qui le lira : seulement l'administration de My Rafiqi. Ce n'est ni l'université ni la police.", "Who reads it: only the My Rafiqi administration. This is not the university or the police.", "من يقرؤه: إدارة رفيقي فقط. لسنا الجامعة ولا الشرطة."),
   trace: L("Rien n'est gardé sur cet appareil. Pour une réponse, laisse un moyen de te joindre ; sinon le signalement est anonyme.", "Nothing is kept on this device. For a reply, leave a way to reach you; otherwise the report is anonymous.", "لا يُحفظ شيء على هذا الجهاز. للحصول على رد اترك وسيلة للتواصل، وإلا يبقى البلاغ مجهولاً."),
   contact: L("Téléphone ou e-mail (facultatif)", "Phone or e-mail (optional)", "الهاتف أو البريد (اختياري)"),
   confirm: L("Je veux envoyer ce que j'ai écrit ci-dessus", "I want to send what I wrote above", "أريد إرسال ما كتبته أعلاه"),

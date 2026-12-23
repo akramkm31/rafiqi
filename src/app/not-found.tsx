@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { btnPrimary, btnSecondary } from "@/components/ui";
 
-export const metadata = { title: "Page introuvable — Rafiqi" };
+export const metadata = { title: "Page introuvable — My Rafiqi" };
 
 export default function NotFound() {
   return (

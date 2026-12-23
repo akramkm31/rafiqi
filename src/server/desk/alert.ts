@@ -15,7 +15,7 @@ export function alertTeam(event: "new" | "reply"): Promise<void> {
   return fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: chat, text: `Rafiqi : ${what} dans la boîte de l'équipe.\nhttps://rafiqi.gosto.online/administration` }),
+    body: JSON.stringify({ chat_id: chat, text: `My Rafiqi : ${what} dans la boîte de l'équipe.\nhttps://rafiqi.gosto.online/administration` }),
     signal: AbortSignal.timeout(5000),
   }).then(
     (res) => { if (!res.ok) console.error("desk alert: Telegram answered", res.status); },

@@ -102,7 +102,7 @@ function Gate({ lang }: { lang: Lang }) {
   return (
     <div className="space-y-5">
       <Link href="#rafiq" className={`${btnGhost} -ms-3`}><Icon name="back" size={16} />{tc(lang, "ch.back")}</Link>
-      <section className={card}><p className="font-semibold">{tc(lang, "rf.gate")}</p><Link href="/inscription#scan" className={`${btnPrimary} mt-3`}>{tc(lang, "rf.gateBtn")}</Link></section>
+      <section className={card}><h1 className="font-display text-2xl font-semibold">{tc(lang, "rf.wTitle")}</h1><p className="mt-2">{tc(lang, "rf.gate")}</p><Link href="/inscription#scan" className={`${btnPrimary} mt-3`}>{tc(lang, "rf.gateBtn")}</Link></section>
     </div>
   );
 }

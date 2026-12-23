@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { PartnerForm } from "@/features/partners/components/PartnerForm";
 
-export const metadata = { title: "Étudiants et offres — Rafiqi" };
+export const metadata = { title: "Étudiants et offres — My Rafiqi" };
 
 export default function PartnersPage({ searchParams }: PageProps<"/partenaires">) {
   return (

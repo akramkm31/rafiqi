@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { btnPrimary, btnSecondary } from "@/components/ui";
 
-export default function ErrorPage({ error, unstable_retry }: { error: Error & { digest?: string }; unstable_retry: () => void }) {
+export default function ErrorPage({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -15,7 +15,7 @@ export default function ErrorPage({ error, unstable_retry }: { error: Error & { 
         <span lang="en">Something went wrong.</span> <span lang="ar" dir="rtl">حدث خطأ ما.</span>
       </p>
       <div className="flex flex-wrap justify-center gap-3">
-        <button type="button" onClick={() => unstable_retry()} className={btnPrimary}>Réessayer</button>
+        <button type="button" onClick={() => retry()} className={btnPrimary}>Réessayer</button>
         <Link href="/urgence" className={btnSecondary}>Urgence</Link>
       </div>
     </main>

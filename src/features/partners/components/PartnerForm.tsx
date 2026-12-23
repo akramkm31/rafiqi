@@ -17,15 +17,15 @@ type OfferType = (typeof OFFER_CATEGORIES)[number];
 const T = {
   tab: { student_search: L("Recruter un étudiant", "Hire a student", "توظيف طالب"), offer: L("Proposer une offre", "Make an offer", "تقديم عرض") },
   intro: {
-    student_search: L("Stage, job, mission ou projet : dis-nous quel profil tu cherches. L'équipe Rafiqi te recontacte.", "Internship, job, task or project: tell us who you're looking for. The Rafiqi team will get back to you.", "تربص أو عمل أو مهمة أو مشروع: أخبرنا عمّن تبحث، وسيتواصل معك فريق رفيقي."),
-    offer: L("Restaurant, transport, logement, cours, remise… décris ton offre. L'équipe Rafiqi la vérifie avant d'en parler aux étudiants.", "Restaurant, transport, housing, lessons, a discount… describe your offer. The Rafiqi team checks it before students hear of it.", "مطعم أو نقل أو سكن أو دروس أو تخفيض… صف عرضك، وسيتحقق منه فريق رفيقي قبل إعلام الطلبة."),
+    student_search: L("Stage, job, mission ou projet : dis-nous quel profil tu cherches. L'équipe My Rafiqi te recontacte.", "Internship, job, task or project: tell us who you're looking for. The My Rafiqi team will get back to you.", "تربص أو عمل أو مهمة أو مشروع: أخبرنا عمّن تبحث، وسيتواصل معك فريق رفيقي."),
+    offer: L("Restaurant, transport, logement, cours, remise… décris ton offre. L'équipe My Rafiqi la vérifie avant d'en parler aux étudiants.", "Restaurant, transport, housing, lessons, a discount… describe your offer. The My Rafiqi team checks it before students hear of it.", "مطعم أو نقل أو سكن أو دروس أو تخفيض… صف عرضك، وسيتحقق منه فريق رفيقي قبل إعلام الطلبة."),
   },
   type: L("Quel service proposes-tu ?", "What service do you offer?", "ما الخدمة التي تقدمها؟"),
   types: { offer_restaurant: L("🍽️ Restaurant / café", "🍽️ Restaurant / café", "🍽️ مطعم / مقهى"), offer_transport: L("🚌 Transport", "🚌 Transport", "🚌 نقل"), offer_housing: L("🏠 Logement", "🏠 Housing", "🏠 سكن"), offer: L("✨ Autre", "✨ Other", "✨ أخرى") },
   msg: { student_search: L("Qui cherches-tu, et pour quoi ?", "Who are you looking for, and what for?", "عمّن تبحث ولأي غرض؟"), offer: L("Décris ton offre (ville, prix, dates)", "Describe your offer (city, price, dates)", "صف عرضك (المدينة والسعر والتواريخ)") },
   name: L("Ton nom ou ton organisme", "Your name or organisation", "اسمك أو اسم مؤسستك"),
   contact: L("Téléphone ou e-mail", "Phone or e-mail", "الهاتف أو البريد الإلكتروني"),
-  privacy: L("Tes coordonnées servent à te répondre. Une offre et son contact ne sont publiés qu'avec ton accord. Rafiqi ne transmet jamais les coordonnées d'un étudiant sans son accord.", "Your details are used to reply to you. An offer and its contact are published only with your agreement. Rafiqi never passes on a student's details without their consent.", "تُستعمل بياناتك للرد عليك، ولا يُنشر العرض وجهة الاتصال إلا بموافقتك، ولا يشارك رفيقي بيانات أي طالب دون موافقته."),
+  privacy: L("Tes coordonnées servent à te répondre. Une offre et son contact ne sont publiés qu'avec ton accord. My Rafiqi ne transmet jamais les coordonnées d'un étudiant sans son accord.", "Your details are used to reply to you. An offer and its contact are published only with your agreement. My Rafiqi never passes on a student's details without their consent.", "تُستعمل بياناتك للرد عليك، ولا يُنشر العرض وجهة الاتصال إلا بموافقتك، ولا يشارك رفيقي بيانات أي طالب دون موافقته."),
   missing: L("Remplis les trois champs (message : 5 caractères au moins).", "Fill in all three fields (message: at least 5 characters).", "املأ الحقول الثلاثة (الرسالة 5 أحرف على الأقل)."),
   pickType: L("Choisis d'abord le type de service.", "First choose the type of service.", "اختر نوع الخدمة أولاً."),
   other: L("Écris ton service", "Write your service", "اكتب خدمتك"),
@@ -33,10 +33,10 @@ const T = {
   send: L("Envoyer ma demande", "Send my request", "إرسال طلبي"),
   sending: L("Envoi…", "Sending…", "جارٍ الإرسال…"),
   done: L("Demande envoyée ✓", "Request sent ✓", "تم إرسال طلبك ✓"),
-  doneSub: L("L'équipe Rafiqi te répondra à :", "The Rafiqi team will reply to:", "سيرد عليك فريق رفيقي على:"),
+  doneSub: L("L'équipe My Rafiqi te répondra à :", "The My Rafiqi team will reply to:", "سيرد عليك فريق رفيقي على:"),
   steps: [
     L("Tu envoies ta demande", "You send your request", "ترسل طلبك"),
-    L("L'équipe Rafiqi la vérifie", "The Rafiqi team checks it", "يتحقق منه فريق رفيقي"),
+    L("L'équipe My Rafiqi la vérifie", "The My Rafiqi team checks it", "يتحقق منه فريق رفيقي"),
     L("Nous te contactons", "We contact you", "نتواصل معك"),
   ],
   lead: L("Recrute un étudiant ou propose un service : restaurant, transport, logement et plus.", "Hire a student or offer a service: restaurant, transport, housing and more.", "وظّف طالباً أو قدّم خدمة: مطعم أو نقل أو سكن وغيرها."),
@@ -82,7 +82,7 @@ export function PartnerForm({ initial }: { initial: Need }) {
     <div className="min-h-dvh bg-linear-to-b from-[#eef8fa] to-[#fefefe]">
       <header className="border-b border-ink-100 bg-white">
         <div className="mx-auto flex h-16 w-full max-w-[1160px] items-center justify-between gap-3 px-4 sm:h-[72px] sm:px-6">
-          <Link href="/" aria-label="rafiqi" className="rounded-lg py-2"><Wordmark width={104} /></Link>
+          <Link href="/" aria-label="My Rafiqi" className="rounded-lg py-2"><Wordmark width={104} /></Link>
           <div className="flex items-center gap-3">
             <select aria-label="Langue" value={lang} onChange={(e) => setLang(e.target.value as typeof lang)} className="h-11 rounded-xl border border-ink-100 bg-white px-3 text-sm font-semibold">
               {LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}

@@ -1,14 +1,14 @@
 import type { Lang } from "@/lib/types";
 
 const fr = {
-  "su.title": "Rejoindre Rafiqi",
+  "su.title": "Rejoindre My Rafiqi",
   "su.sub": "Choisis comment tu veux entrer. Tu pourras changer plus tard.",
   "su.o1": "Avec ma carte d'étudiant", "su.o1d": "Scanne le QR Code de ta carte : tes informations sont lues, sans rien saisir.", "su.o1b": "Compte vérifié",
   "su.o2": "Sans carte pour l'instant", "su.o2d": "Remplis un court formulaire. Tu scanneras ta carte plus tard, depuis ton profil.", "su.o2b": "Compte non vérifié",
   "su.o3": "Je visite", "su.o3d": "Découvre l'application sans compte, avec un accès limité.", "su.o3b": "Visiteur",
   "su.back": "Retour", "su.cancel": "Annuler",
   "su.local": "Pour l'instant, ton compte reste sur cet appareil : pas de mot de passe, e-mail non vérifié.",
-  "su.promise": "Rafiqi ne déduit jamais ton origine, ta communauté ou ta religion à partir de ta carte.",
+  "su.promise": "My Rafiqi ne déduit jamais ton origine, ta communauté ou ta religion à partir de ta carte.",
 
   "sc.title": "Scanne ta carte d'étudiant",
   "sc.help": "Place toute la carte dans le cadre, à plat, nette et sans reflet.",
@@ -34,10 +34,10 @@ const fr = {
   "rv.printed": "Lu sur le texte imprimé : la lecture peut se tromper. Vérifie chaque lettre et chaque chiffre.",
   "rv.empty": "Je n'ai pas pu lire ton nom ou ton matricule dans ce QR Code.",
   "rv.opaque": "Ce QR Code ne contient pas d'informations lisibles directement. Il pointe sans doute vers le site de ton université.",
-  "rv.link": "Ce QR Code est un lien vers {host}. Rafiqi ne l'ouvre pas.",
+  "rv.link": "Ce QR Code est un lien vers {host}. My Rafiqi ne l'ouvre pas.",
   "rv.confirm": "C'est bien moi, continuer", "rv.retry": "Scanner à nouveau",
   "rv.lastName": "Nom", "rv.firstName": "Prénom", "rv.matricule": "Matricule", "rv.university": "Université", "rv.field": "Filière", "rv.level": "Niveau",
-  "rv.kept": "Rafiqi ne garde que ces champs. Le lieu et la date de naissance ne sont pas conservés.",
+  "rv.kept": "My Rafiqi ne garde que ces champs. Le lieu et la date de naissance ne sont pas conservés.",
   "rv.useForm": "Compléter avec le formulaire",
   "rv.edit": "Vérifie chaque champ et corrige-le si besoin.", "rv.raw": "Voir le contenu du QR Code",
 
@@ -74,13 +74,13 @@ export type SKey = keyof typeof fr;
 type Dict = Record<SKey, string>;
 
 const en: Dict = {
-  "su.title": "Join Rafiqi", "su.sub": "Choose how you want to come in. You can change it later.",
+  "su.title": "Join My Rafiqi", "su.sub": "Choose how you want to come in. You can change it later.",
   "su.o1": "With my student card", "su.o1d": "Scan your card's QR code: your details are read, nothing to type.", "su.o1b": "Verified account",
   "su.o2": "Without a card for now", "su.o2d": "Fill in a short form. You'll scan your card later from your profile.", "su.o2b": "Unverified account",
   "su.o3": "I'm just visiting", "su.o3d": "Explore the app without an account, with limited access.", "su.o3b": "Visitor",
   "su.back": "Back", "su.cancel": "Cancel",
   "su.local": "For now your account stays on this device: no password, e-mail not verified.",
-  "su.promise": "Rafiqi never infers your origin, community or religion from your card.",
+  "su.promise": "My Rafiqi never infers your origin, community or religion from your card.",
 
   "sc.title": "Scan your student card", "sc.help": "Put the whole card in the frame, flat, sharp and without glare.",
   "sc.start": "Turn on the camera", "sc.stop": "Stop the camera",
@@ -104,10 +104,10 @@ const en: Dict = {
   "rv.printed": "Read from the printed text: it can be wrong. Check every letter and digit.",
   "rv.empty": "I couldn't read your name or student number in this QR code.",
   "rv.opaque": "This QR code has no directly readable details. It probably points to your university's website.",
-  "rv.link": "This QR code is a link to {host}. Rafiqi does not open it.",
+  "rv.link": "This QR code is a link to {host}. My Rafiqi does not open it.",
   "rv.confirm": "That's me, continue", "rv.retry": "Scan again",
   "rv.lastName": "Last name", "rv.firstName": "First name", "rv.matricule": "Student number", "rv.university": "University", "rv.field": "Field", "rv.level": "Level",
-  "rv.kept": "Rafiqi only keeps these fields. Place and date of birth are not kept.",
+  "rv.kept": "My Rafiqi only keeps these fields. Place and date of birth are not kept.",
   "rv.useForm": "Complete with the form",
   "rv.edit": "Check each field and correct it if needed.", "rv.raw": "Show the QR code content",
 

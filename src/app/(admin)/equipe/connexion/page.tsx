@@ -1,6 +1,6 @@
 import { SignInForm } from "./SignInForm";
 
-export const metadata = { title: "Équipe — Rafiqi", robots: { index: false, follow: false } };
+export const metadata = { title: "Équipe — My Rafiqi", robots: { index: false, follow: false } };
 
 export default function TeamSignInPage() {
   return (

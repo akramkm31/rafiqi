@@ -9,7 +9,7 @@ import { requireAccess } from "@/server/guard";
 import { inbox, INBOX_ROLES } from "@/server/support/store";
 import { CATEGORY, KIND, STATUS, when } from "./labels";
 
-export const metadata = { title: "Boîte de l'équipe — Rafiqi", robots: { index: false, follow: false } };
+export const metadata = { title: "Boîte de l'équipe — My Rafiqi", robots: { index: false, follow: false } };
 
 export default function InboxPage({ searchParams }: PageProps<"/equipe">) {
   return (

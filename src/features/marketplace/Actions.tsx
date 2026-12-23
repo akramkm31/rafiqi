@@ -62,6 +62,7 @@ const T = {
   phone: L("Téléphone", "Phone", "الهاتف"),
   date: L("Date", "Date", "التاريخ"),
   time: L("Heure", "Time", "الساعة"),
+  notSent: L("Pense-bête personnel : ta demande reste sur ton appareil et n'est envoyée à personne. Contacte le commerce toi-même.", "Personal reminder: your request stays on your device and is not sent to anyone. Contact the business yourself.", "تذكير شخصي: يبقى طلبك على جهازك ولا يُرسل إلى أي جهة. تواصل مع صاحب الإعلان بنفسك."),
   confirm: L("Enregistrer ma demande", "Save my request", "حفظ طلبي"),
   cancelForm: L("Annuler", "Cancel", "إلغاء"),
   done: L("Demande enregistrée", "Request saved", "تم حفظ الطلب"),
@@ -72,7 +73,7 @@ const T = {
   noCv: L("Crée d'abord ton profil pour le joindre.", "Create your profile first to attach it.", "أنشئ ملفك أولاً لإرفاقه."),
   title: L("Mes demandes", "My requests", "طلباتي"),
   sub: L("Réservations, candidatures, inscriptions et offres d'achat, au même endroit.", "Bookings, applications, sign-ups and purchase offers, in one place.", "الحجوزات والترشحات والتسجيلات وعروض الشراء في مكان واحد."),
-  local: L("Tes demandes sont enregistrées sur cet appareil.", "Your requests are saved on this device.", "طلباتك محفوظة على هذا الجهاز."),
+  local: L("Tes demandes sont enregistrées sur cet appareil seulement. Elles ne sont pas envoyées aux commerces.", "Your requests are saved on this device only. They are not sent to the businesses.", "طلباتك محفوظة على هذا الجهاز فقط ولا تُرسل إلى أصحاب الإعلانات."),
   empty: L("Aucune demande pour l'instant. Choisis une annonce et réserve, postule ou participe.", "No requests yet. Pick a listing and book, apply or join.", "لا توجد طلبات بعد."),
   cancel: L("Annuler la demande", "Cancel request", "إلغاء الطلب"),
   cal: L("Ajouter à Google Agenda", "Add to Google Calendar", "أضف إلى تقويم Google"),
@@ -139,6 +140,7 @@ export function ItemAction({ it, lang }: { it: Item; lang: Lang }) {
   return (
     <form onSubmit={submit} className="space-y-3 rounded-3xl border border-ink-100 p-4">
       <h3 className="font-display text-lg font-semibold">{f.cta[lang]}</h3>
+      <p role="note" className="rounded-2xl bg-sun-50 px-3 py-2 text-sm font-semibold">{T.notSent[lang]}</p>
       <label className={lab}>{T.name[lang]}<input name="name" required maxLength={80} autoComplete="name" className={input} /></label>
       <label className={lab}>{T.phone[lang]}<input name="phone" type="tel" required maxLength={30} autoComplete="tel" dir="ltr" className={input} /></label>
       {has("date") && <label className={lab}>{T.date[lang]}<input name="date" type="date" required min={today()} className={input} /></label>}

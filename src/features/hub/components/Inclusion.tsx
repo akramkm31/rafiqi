@@ -169,7 +169,7 @@ const H = {
   askNote: L("Les aménagements dépendent de ton établissement : c'est lui qui décide.", "Accommodations depend on your institution: it makes the decision.", "التكييفات تختلف حسب مؤسستك، وهي صاحبة القرار."),
   prepare: L("Préparer ma demande", "Prepare my request", "حضّر طلبي"),
   phrases: L("Phrases à montrer", "Sentences to show", "عبارات لعرضها"),
-  adapt: L("Adapter Rafiqi maintenant", "Adapt Rafiqi now", "كيّف رفيقي الآن"),
+  adapt: L("Adapter My Rafiqi maintenant", "Adapt My Rafiqi now", "كيّف رفيقي الآن"),
   scale: L("Texte très grand", "Very large text", "نص كبير جداً"),
   contrast: L("Contraste fort", "High contrast", "تباين قوي"),
   dyslexia: L("Lecture facilitée (dyslexie)", "Easier reading (dyslexia)", "قراءة أسهل (عسر القراءة)"),
@@ -297,7 +297,7 @@ const PROBLEMS: { id: Problem; icon: IconId; title: L3; now: L3[]; who: L3[]; me
     now: [
       L("Demande qu'on t'écrive ce qu'il faut faire : un papier se traduit, une phrase rapide non.", "Ask them to write down what you need to do: paper can be translated, a quick sentence can't.", "اطلب أن يكتبوا لك المطلوب: الورقة تُترجم أما الكلام السريع فلا."),
       L("Ne signe rien que tu n'as pas compris. Tu peux demander à le lire plus tard.", "Don't sign anything you haven't understood. You can ask to read it later.", "لا توقع على ما لم تفهمه. يمكنك طلب قراءته لاحقاً."),
-      L("Utilise les phrases de Rafiqi, ou viens avec un étudiant qui parle les deux langues.", "Use Rafiqi's phrases, or bring a student who speaks both languages.", "استعمل عبارات رفيقي أو اصطحب طالباً يتكلم اللغتين."),
+      L("Utilise les phrases de My Rafiqi, ou viens avec un étudiant qui parle les deux langues.", "Use My Rafiqi's phrases, or bring a student who speaks both languages.", "استعمل عبارات رفيقي أو اصطحب طالباً يتكلم اللغتين."),
     ],
     who: [
       L("Le tamazight est langue nationale et officielle avec l'arabe : tu peux demander quelqu'un qui le parle.", "Tamazight is a national and official language alongside Arabic: you can ask for someone who speaks it.", "الأمازيغية لغة وطنية ورسمية إلى جانب العربية، ويمكنك طلب من يتكلمها."),
@@ -314,7 +314,7 @@ const PROBLEMS: { id: Problem; icon: IconId; title: L3; now: L3[]; who: L3[]; me
     ],
     who: [
       L("L'enseignant d'abord, puis le chef de département.", "The teacher first, then the head of department.", "الأستاذ أولاً ثم رئيس القسم."),
-      L("Alimentation : la direction du restaurant universitaire, et la page « Manger » de Rafiqi.", "Food: the university canteen management, and Rafiqi's “Food” page.", "الأكل: إدارة المطعم الجامعي وصفحة «الأكل» في رفيقي."),
+      L("Alimentation : la direction du restaurant universitaire, et la page « Manger » de My Rafiqi.", "Food: the university canteen management, and My Rafiqi's “Food” page.", "الأكل: إدارة المطعم الجامعي وصفحة «الأكل» في رفيقي."),
     ],
     message: L("Bonjour, j'ai une obligation personnelle le … qui coïncide avec … Serait-il possible de rejoindre un autre groupe ou de convenir d'un autre créneau ? Je m'engage à rattraper le travail. Merci.", "Hello, I have a personal obligation on … which clashes with … Would it be possible to join another group or agree on another slot? I will catch up on the work. Thank you.", "السلام عليكم، لدي التزام شخصي يوم … يتزامن مع … هل يمكنني الانضمام إلى فوج آخر أو الاتفاق على توقيت آخر؟ ألتزم بتدارك العمل. شكراً."),
   },
@@ -354,7 +354,7 @@ const C = {
   message: L("Message prêt à adapter", "A message you can adapt", "رسالة جاهزة لتعديلها"),
   writeIn: L("Langue du message", "Message language", "لغة الرسالة"),
   safe: L("Tu ne veux pas signaler tout de suite ?", "Not ready to report it?", "لست مستعداً للتبليغ الآن؟"),
-  safeText: L("C'est ton choix. Tu peux d'abord en parler dans l'espace confidentiel, ou écrire à l'équipe Rafiqi. Si porter plainte te semble risqué dans ta situation, demande conseil avant.", "That is your choice. You can talk in the confidential space first, or write to the Rafiqi team. If filing a complaint feels risky in your situation, get advice before you do.", "هذا قرارك. يمكنك التحدث أولاً في المساحة الآمنة أو مراسلة فريق رفيقي. وإن بدا لك تقديم شكوى محفوفاً بالمخاطر في وضعك فاطلب المشورة قبل ذلك."),
+  safeText: L("C'est ton choix. Tu peux d'abord en parler dans l'espace confidentiel, ou écrire à l'équipe My Rafiqi. Si porter plainte te semble risqué dans ta situation, demande conseil avant.", "That is your choice. You can talk in the confidential space first, or write to the My Rafiqi team. If filing a complaint feels risky in your situation, get advice before you do.", "هذا قرارك. يمكنك التحدث أولاً في المساحة الآمنة أو مراسلة فريق رفيقي. وإن بدا لك تقديم شكوى محفوفاً بالمخاطر في وضعك فاطلب المشورة قبل ذلك."),
   openSafe: L("Ouvrir l'espace confidentiel", "Open the confidential space", "افتح المساحة الآمنة"),
   team: L("Écrire à l'équipe", "Write to the team", "راسل الفريق"),
 };

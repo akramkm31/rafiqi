@@ -19,7 +19,7 @@ const T = {
   remove: L("Supprimer de cet appareil", "Remove from this device", "حذف من هذا الجهاز"),
   removeAsk: L("Supprimer définitivement ce compte et ses données de cet appareil ?", "Permanently remove this account and its data from this device?", "حذف هذا الحساب وبياناته نهائياً من هذا الجهاز؟"),
   install: L("Installer l'application", "Install the app", "تثبيت التطبيق"),
-  how: L("Ajouter Rafiqi à ton téléphone", "Add Rafiqi to your phone", "أضف رفيقي إلى هاتفك"),
+  how: L("Ajouter My Rafiqi à ton téléphone", "Add My Rafiqi to your phone", "أضف رفيقي إلى هاتفك"),
   ios: [
     L("Ouvre ce site dans Safari.", "Open this site in Safari.", "افتح الموقع في Safari."),
     L("Touche le bouton Partager (le carré avec une flèche).", "Tap the Share button (the square with an arrow).", "اضغط زر المشاركة (المربع ذو السهم)."),

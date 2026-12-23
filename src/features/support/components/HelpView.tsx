@@ -12,7 +12,7 @@ import { HELP_CATEGORIES, MESSAGE_MAX, type TicketView } from "../schema";
 const T = {
   name: L("Ton prénom", "Your first name", "اسمك"),
   nameHint: L("facultatif, envoyé avec le message", "optional, sent with the message", "اختياري ويُرسل مع الرسالة"),
-  privacy: L("Ton message est envoyé à l'équipe Rafiqi. La réponse apparaît ici, sur cet appareil.", "Your message is sent to the Rafiqi team. The reply shows here, on this device.", "تُرسل رسالتك إلى فريق رفيقي ويظهر الرد هنا على هذا الجهاز."),
+  privacy: L("Ton message est envoyé à l'équipe My Rafiqi. La réponse apparaît ici, sur cet appareil.", "Your message is sent to the My Rafiqi team. The reply shows here, on this device.", "تُرسل رسالتك إلى فريق رفيقي ويظهر الرد هنا على هذا الجهاز."),
   noConsent: L("Sans ton accord de sauvegarde, la réponse n'est visible que tant que cet onglet reste ouvert.", "Without your consent to save, the reply is only visible while this tab stays open.", "دون موافقتك على الحفظ لا يظهر الرد إلا ما دام هذا التبويب مفتوحاً."),
   sending: L("Envoi…", "Sending…", "جارٍ الإرسال…"),
   loading: L("Chargement de tes demandes…", "Loading your requests…", "جارٍ تحميل طلباتك…"),

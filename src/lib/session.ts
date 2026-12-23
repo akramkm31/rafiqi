@@ -39,7 +39,7 @@ export function logout(): boolean {
     const account = parse(data[ACCOUNT]);
     const profile = parse(data[FLOW])?.profile as Record<string, unknown> | undefined;
     if ((account && account.status !== "visitor") || profile) {
-      const name = [str(account?.firstName), str(account?.lastName)].filter(Boolean).join(" ") || str(profile?.name) || "Rafiqi";
+      const name = [str(account?.firstName), str(account?.lastName)].filter(Boolean).join(" ") || str(profile?.name) || "My Rafiqi";
       const entry: SavedAccount = { id: crypto.randomUUID?.() ?? String(Date.now()), name, matricule: str(account?.matricule), birthDate: str(account?.birthDate), data };
       localStorage.setItem(VAULT_KEY, JSON.stringify([entry, ...savedAccounts()]));
     }

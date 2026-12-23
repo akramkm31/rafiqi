@@ -28,7 +28,7 @@ describe("alertTeam", () => {
     await alertTeam("new");
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
       chat_id: "123",
-      text: "Rafiqi : Nouvelle demande dans la boîte de l'équipe.\nhttps://rafiqi.gosto.online/administration",
+      text: "My Rafiqi : Nouvelle demande dans la boîte de l'équipe.\nhttps://rafiqi.gosto.online/administration",
     });
   });
 

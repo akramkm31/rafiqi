@@ -5,10 +5,11 @@ import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
 import { btnSecondary } from "@/components/ui";
 import { L, type L3 } from "@/features/hub/kit";
+import { DemoBadge } from "@/components/shared";
 import type { Lang } from "@/lib/types";
 import { ItemAction, RequestsView } from "./Actions";
 import { LinkedInView, ProAccountView, loadListings } from "./Accounts";
-import { CITIES, ITEMS, hasPhoto, photoUrl, type City, type Group, type Item, type Kind } from "./data";
+import { CITIES, ITEMS, isSample, hasPhoto, photoUrl, type City, type Group, type Item, type Kind } from "./data";
 
 /** The three doors of the Activités page. */
 const GROUPS: { id: Group; emoji: string; label: L3; sub: L3; bg: string }[] = [
@@ -68,6 +69,10 @@ const T = {
   requests: L("Mes demandes", "My requests", "طلباتي"),
   everything: L("Tout pour ta vie étudiante", "Everything for student life", "كل ما تحتاجه في حياتك الجامعية"),
   linkedin: L("Mon profil LinkedIn", "My LinkedIn profile", "ملفي على لينكدإن"),
+  sampleTitle: L("Annonces d'exemple", "Sample listings", "إعلانات تجريبية"),
+  sampleText: L("Les annonces marquées « Exemple » montrent à quoi ressemblera la page. Ces commerces n'ont rien publié ici et ne reçoivent pas ta demande.", "Listings marked “Sample” show what this page will look like. Those businesses have not posted here and do not receive your request.", "الإعلانات الموسومة «مثال» توضّح شكل الصفحة مستقبلاً. لم تنشر هذه المحلات شيئاً هنا ولا يصلها طلبك."),
+  realOffers: L("Voir les offres vérifiées par l'équipe", "See offers checked by the team", "عرض العروض التي تحقق منها الفريق"),
+  everywhere: L("Chercher dans toutes les villes", "Search all cities", "ابحث في كل المدن"),
   signup: L("Créer un compte pro", "Create a business account", "إنشاء حساب مهني"),
 };
 
@@ -115,7 +120,7 @@ function ItemCard({ it, lang, open, fav, toggle }: { it: Item; lang: Lang; open:
         <Icon name="heart" size={20} />
       </button>
       <div className="flex flex-1 flex-col gap-1 p-4">
-        <p className="text-xs font-semibold text-ink-500">{it.by} · {CITIES.find((c) => c.id === it.city)!.name[lang]}</p>
+        <p className="text-xs font-semibold text-ink-500">{it.by} · {CITIES.find((c) => c.id === it.city)!.name[lang]}{isSample(it) && <span className="ms-2 inline-block"><DemoBadge lang={lang} /></span>}</p>
         <h3 className="font-display text-lg font-semibold leading-snug">
           <button type="button" onClick={open} className="text-start after:absolute after:inset-0">{it.title[lang]}</button>
         </h3>
@@ -137,7 +142,7 @@ function Details({ it, lang, onClose, fav, toggle }: { it: Item | null; lang: La
         <div className="space-y-4 p-5">
           <Photo key={it.id} it={it} width={800} className="h-52 rounded-3xl" />
           <div>
-            <p className="text-sm font-semibold text-ink-500">{it.by} · {CITIES.find((c) => c.id === it.city)!.name[lang]}</p>
+            <p className="text-sm font-semibold text-ink-500">{it.by} · {CITIES.find((c) => c.id === it.city)!.name[lang]}{isSample(it) && <span className="ms-2 inline-block"><DemoBadge lang={lang} /></span>}</p>
             <h2 className="mt-1 font-display text-2xl font-semibold leading-tight">{it.title[lang]}</h2>
           </div>
           <div className="flex flex-wrap items-baseline gap-3">
@@ -207,6 +212,13 @@ function Catalog({ lang, kind, sub }: { lang: Lang; kind: Kind; sub?: string }) 
         </div>
       </header>
 
+      {all.some((it) => it.kind === kind && isSample(it)) && (
+        <div role="note" className="rounded-2xl border border-sun-300 bg-sun-50 px-4 py-3 text-sm">
+          <p><strong>{T.sampleTitle[lang]}.</strong> {T.sampleText[lang]}</p>
+          <a href="#offres" className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline underline-offset-4">{T.realOffers[lang]}</a>
+        </div>
+      )}
+
       {kind === "activity" && (
         <ul className="grid grid-cols-3 gap-2 sm:gap-3">
           {GROUPS.map((g) => (
@@ -226,7 +238,10 @@ function Catalog({ lang, kind, sub }: { lang: Lang; kind: Kind; sub?: string }) 
       </button>
 
       {list.length === 0 ? (
-        <p role="status" className="rounded-3xl bg-white p-6 text-center text-ink-700 shadow-e1">{T.none[lang]}</p>
+        <div role="status" className="space-y-3 rounded-3xl bg-white p-6 text-center text-ink-700 shadow-e1">
+          <p>{T.none[lang]}</p>
+          {city !== "all" && <button type="button" className={btnSecondary} onClick={() => setCity("all")}>{T.everywhere[lang]}</button>}
+        </div>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {list.map((it) => <ItemCard key={it.id} it={it} lang={lang} open={() => setOpenId(it.id)} fav={saved.includes(it.id)} toggle={() => toggle(it.id)} />)}
@@ -277,6 +292,7 @@ export function MarketplaceTeaser({ lang }: { lang: Lang }) {
                     <Photo it={it} width={480} className="h-28" />
                     {it.off && <span className="absolute start-2 top-2 z-10 rounded-full bg-danger-600 px-2 py-0.5 text-xs font-bold text-white" dir="ltr">-{it.off}%</span>}
                     <span className="flex flex-1 flex-col gap-1 p-3">
+                      <span><DemoBadge lang={lang} /></span>
                       <span className="text-sm font-semibold leading-snug">{it.title[lang]}</span>
                       {it.price !== undefined && <span className="mt-auto font-display font-semibold text-brand-700">{money(lang, it.price)}</span>}
                     </span>

@@ -34,7 +34,7 @@ const UI = {
     lastNameAr: L("Nom (en arabe)", "Last name (in Arabic)", "اللقب (بالعربية)"),
     firstNameAr: L("Prénom (en arabe)", "First name (in Arabic)", "الاسم (بالعربية)"),
   },
-  keptAll: L("Rafiqi garde ces champs sur cet appareil. La photo n'est pas conservée.", "Rafiqi keeps these fields on this device. The photo is not kept.", "يحتفظ رفيقي بهذه الحقول على هذا الجهاز ولا يحتفظ بالصورة."),
+  keptAll: L("My Rafiqi garde ces champs sur cet appareil. La photo n'est pas conservée.", "My Rafiqi keeps these fields on this device. The photo is not kept.", "يحتفظ رفيقي بهذه الحقول على هذا الجهاز ولا يحتفظ بالصورة."),
   recommended: L("Recommandé", "Recommended", "موصى به"),
   steps: [L("Choisir", "Choose", "الاختيار"), L("Mes informations", "My details", "معلوماتي"), L("Terminé", "Done", "تم")],
   unread: L("Les cases en orange n'ont pas pu être lues. Remplis-les, ou reprends la photo avec la caméra, plus près. Une photo envoyée par WhatsApp est souvent trop réduite : utilise l'originale.", "The orange boxes could not be read. Fill them in, or take the photo again with the camera, closer. A photo sent over WhatsApp is often too small: use the original.", "تعذّرت قراءة الخانات البرتقالية. املأها أو أعد التقاط الصورة بالكاميرا من مسافة أقرب. الصورة المرسلة عبر واتساب غالباً صغيرة جداً: استعمل الأصلية."),
@@ -119,7 +119,7 @@ function Flow() {
     <div className="min-h-dvh bg-linear-to-b from-[#eef8fa] to-[#fefefe]">
       <header className="border-b border-ink-100 bg-white">
         <div className="mx-auto flex h-16 w-full max-w-[1160px] items-center justify-between gap-3 px-4 sm:h-[72px] sm:px-6">
-        <Link href="/" aria-label="rafiqi" className="rounded-lg py-2"><Wordmark width={104} /></Link>
+        <Link href="/" aria-label="My Rafiqi" className="rounded-lg py-2"><Wordmark width={104} /></Link>
         <div className="relative">
           <label htmlFor="su-lang" className="sr-only">{LANGS.find((l) => l.id === lang)?.label}</label>
           <select id="su-lang" value={lang} onChange={(e) => setLang(e.target.value as Lang)} className="h-11 appearance-none rounded-xl border border-ink-100 bg-white ps-3.5 pe-9 text-sm font-semibold">

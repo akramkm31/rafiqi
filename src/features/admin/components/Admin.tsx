@@ -31,7 +31,7 @@ export function Admin() {
   return (
     <div className="min-h-dvh bg-ink-50 md:grid md:grid-cols-[15rem_1fr]">
       <aside className="border-b border-ink-100 bg-white p-4 md:sticky md:top-0 md:h-dvh md:border-b-0 md:border-e">
-        <Link href="/" aria-label="rafiqi" className="inline-block rounded-lg"><Wordmark width={100} /></Link>
+        <Link href="/" aria-label="My Rafiqi" className="inline-block rounded-lg"><Wordmark width={100} /></Link>
         <p className="mt-1 text-xs font-bold uppercase tracking-wide text-ink-500">Back-office</p>
         <nav aria-label="Back-office" className="mt-4 flex gap-1 overflow-x-auto md:flex-col">
           {TABS.map((t) => (

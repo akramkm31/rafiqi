@@ -12,16 +12,19 @@ import { loadAccount, normalizeMatricule, saveAccount, type Account } from "@/li
 import { LANGS } from "@/i18n/copy";
 import { tc, type CKey } from "@/i18n/copyCare";
 import { useDemo } from "@/lib/store3";
+import { L } from "@/features/hub/kit";
 import { SavedAccounts } from "@/features/session/components/Session";
 import { logout, resume, savedAccounts } from "@/lib/session";
 
+const NO_SERVER = L("Impossible de vérifier : connexion ou serveur indisponible. Réessaie.", "Could not check: no connection or the server is unavailable. Try again.", "تعذّر التحقق: لا اتصال أو الخادم غير متاح. حاول مجدداً.");
+const CHECKING = L("Vérification…", "Checking…", "جارٍ التحقق…");
 const MAX_FAILS = 5;
 const LOCK_MS = 15 * 60_000;
 
 /**
  * Login by student number + date of birth (like at the university).
- * IMPORTANT: a date of birth is not a strong secret. In this version login only checks the account saved on this
- * device; a second factor (one-time code) must be added before real accounts exist.
+ * IMPORTANT: a date of birth is not a strong secret. Login opens an account saved on this device, or one the
+ * administration added (which only gives back the name); a second factor must be added before accounts hold more.
  */
 export function Login() {
   const hydrated = useHydrated();
@@ -34,7 +37,7 @@ export function Login() {
     <div className="min-h-dvh bg-linear-to-b from-[#eef8fa] to-[#fefefe]">
       <header className="border-b border-ink-100 bg-white">
         <div className="mx-auto flex h-16 w-full max-w-[1160px] items-center justify-between gap-3 px-4 sm:h-[72px] sm:px-6">
-          <Link href="/" aria-label="rafiqi" className="rounded-lg py-2"><Wordmark width={104} /></Link>
+          <Link href="/" aria-label="My Rafiqi" className="rounded-lg py-2"><Wordmark width={104} /></Link>
           <div className="relative">
             <label htmlFor="lg-lang" className="sr-only">{LANGS.find((l) => l.id === lang)?.label}</label>
             <select id="lg-lang" value={lang} onChange={(e) => setLang(e.target.value as typeof lang)} className="h-11 appearance-none rounded-xl border border-ink-100 bg-white ps-3.5 pe-9 text-sm font-semibold">
@@ -59,25 +62,30 @@ function Form({ lang }: { lang: ReturnType<typeof useLang>[0] }) {
   const [account] = useState(() => loadAccount());
 
   const [busy, setBusy] = useState(false);
+  const [offline, setOffline] = useState(false);
 
   /** A student added by the administration. Whoever is logged in on this device is put aside first. */
-  const loginAsMember = async () => {
+  const loginAsMember = async (): Promise<"ok" | "no" | "limit" | "network"> => {
     try {
       const res = await fetch("/api/members", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ matricule: mat, birthDate: birth }) });
-      if (!res.ok) return false;
+      if (res.status === 429) return "limit";
+      if (res.status >= 500) return "network";
+      if (!res.ok) return "no";
       const { member } = (await res.json()) as { member: Pick<Account, "matricule" | "birthDate" | "firstName" | "lastName"> };
-      if (!logout()) return false;
+      if (!logout()) return "no";
       saveAccount({ ...member, status: "unverified", createdAt: new Date().toISOString() });
-      return loadAccount()?.matricule === member.matricule;
+      return loadAccount()?.matricule === member.matricule ? "ok" : "no";
     } catch (err) {
       console.error("login: member check failed", err);
-      return false;
+      return "network";
     }
   };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
+    setOffline(false);
+    setMsg(null);
     const lockedMs = demo.login.until ? demo.login.until - Date.now() : 0;
     if (lockedMs > 0) { setMsg({ key: "lg.locked", vars: { m: Math.ceil(lockedMs / 60_000) } }); return; }
     const stored = savedAccounts();
@@ -91,9 +99,11 @@ function Form({ lang }: { lang: ReturnType<typeof useLang>[0] }) {
     }
     setBusy(true);
     const member = await loginAsMember();
-    if (member) { window.location.replace("/accueil"); return; }
+    if (member === "ok") { window.location.replace("/accueil"); return; }
     setBusy(false);
-    if ((!account || account.status === "visitor") && stored.length === 0) { setMsg({ key: "lg.none" }); return; }
+    // The server's refusal to answer is not a wrong password: say so, and don't count it as a try.
+    if (member === "network") { setOffline(true); return; }
+    if (member === "limit") { setMsg({ key: "lg.locked", vars: { m: 15 } }); return; }
     if (account && account.status !== "visitor" && !account.birthDate) { setMsg({ key: "lg.noBirth" }); return; }
     const fails = demo.login.fails + 1;
     const until = fails >= MAX_FAILS ? Date.now() + LOCK_MS : undefined;
@@ -126,8 +136,9 @@ function Form({ lang }: { lang: ReturnType<typeof useLang>[0] }) {
               <label htmlFor={`${uid}-b`} className="mb-1 block font-semibold">{tc(lang, "lg.birth")}</label>
               <input id={`${uid}-b`} type="date" value={birth} onChange={(e) => setBirth(e.target.value)} autoComplete="bday" required className={inputBase} />
             </div>
+            {offline && <p role="alert" className="rounded-2xl bg-danger-100 px-4 py-3 text-sm font-semibold text-danger-600">{NO_SERVER[lang]}</p>}
             {msg && <p role="alert" className="rounded-2xl bg-danger-100 px-4 py-3 text-sm font-semibold text-danger-600">{tc(lang, msg.key, msg.vars)}</p>}
-            <button type="submit" className={`${btnPrimary} w-full !rounded-xl`} disabled={busy || !mat.trim() || !birth}>{tc(lang, "lg.go")}</button>
+            <button type="submit" className={`${btnPrimary} w-full !rounded-xl`} disabled={busy || !mat.trim() || !birth}>{busy ? CHECKING[lang] : tc(lang, "lg.go")}</button>
           </form>
           <div className="mt-5 flex flex-col gap-2 border-t border-ink-100 pt-5">
             <Link href="/inscription" className={`${btnSecondary} w-full !rounded-xl`}>{tc(lang, "lg.create")}</Link>
