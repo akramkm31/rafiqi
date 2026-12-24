@@ -1,8 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isSealed, seal, unseal } from "@/server/crypto/vault";
+import { isSealed, pseudonym, seal, unseal } from "@/server/crypto/vault";
+import { appendEntry } from "@/server/desk/audit-log";
 import { levelOf } from "./disk";
 import { QUOTAS, takeQuota } from "./quota";
 import { createStore } from "./store";
@@ -28,6 +29,38 @@ describe("RAF-15: AES-256-GCM", () => {
   it("a wrong key value stops everything rather than writing in clear, and is not shown", () => {
     vi.stubEnv("RAFIQI_DATA_KEYS", "SECRETVALUE");
     expect(() => seal("RAFIQI_DATA_KEYS", "x", "y")).toThrow(/^RAFIQI_DATA_KEYS is not valid$/);
+  });
+  it("production without a key refuses to store, count or read anything, and leaves the older file as it was", async () => {
+    const at = path.join(dir, "people.json"), clear = JSON.stringify({ people: [{ id: "1", name: "Amina" }] });
+    const store = createStore<{ people: { id: string; name: string }[] }>({ name: "people", lists: ["people"], lock: "people-lock" });
+    vi.stubEnv("NODE_ENV", "production"); vi.stubEnv("RAFIQI_DATA_KEYS", "");
+    await expect(store.change((d) => { d.people.push({ id: "2", name: "Nour" }); })).rejects.toThrow(/required in production/);
+    expect(existsSync(at)).toBe(false);
+    writeFileSync(at, clear);
+    await expect(store.maintain()).rejects.toThrow(/required in production/);
+    await expect(store.read()).rejects.toThrow(/required in production/);
+    expect(readFileSync(at, "utf8")).toBe(clear);
+    expect(() => pseudonym("10.0.0.1")).toThrow(/required in production/);
+    await expect(appendEntry(dir, "k", { at: "", ip: "10.0.0.1", action: "read", outcome: "ok" })).rejects.toThrow(/required in production/);
+    expect(existsSync(path.join(dir, "desk-audit.log"))).toBe(false);
+  });
+  it("production without a key, or with a wrong one: the hourly task says so and does not crash the server", async () => {
+    const { maintain } = await import("./maintain");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubEnv("NODE_ENV", "production");
+    for (const value of ["", "SECRETVALUE"]) { vi.stubEnv("RAFIQI_DATA_KEYS", value); await expect(maintain()).resolves.toBeUndefined(); }
+    expect(log).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(log.mock.calls)).not.toContain("SECRETVALUE");
+    log.mockRestore();
+  });
+  it("production ignores the switch that writes in clear, and still encrypts an older file", async () => {
+    const at = path.join(dir, "people.json");
+    writeFileSync(at, JSON.stringify({ people: [{ id: "1", name: "Amina" }] }));
+    const store = createStore<{ people: { id: string; name: string }[] }>({ name: "people", lists: ["people"], lock: "people-lock" });
+    vi.stubEnv("NODE_ENV", "production"); vi.stubEnv("RAFIQI_DATA_PLAINTEXT", "rollback");
+    await store.maintain();
+    expect(readFileSync(at, "utf8")).not.toContain("Amina");
+    expect((await store.read()).people[0].name).toBe("Amina");
   });
   it("encrypts older files, rotates the key, and can go back in clear on purpose", async () => {
     const at = path.join(dir, "people.json"), text = () => readFileSync(at, "utf8");

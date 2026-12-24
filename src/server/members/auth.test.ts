@@ -72,6 +72,7 @@ describe("RAF-06 student authentication", { timeout: 30_000 }, () => {
 
   it("the cookie is Secure in production", async () => {
     vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("RAFIQI_DATA_KEYS", `a:${Buffer.alloc(32, 1).toString("base64")}`);
     const s = await server();
     expect((await s.post(s.activation(await s.members.issueActivationCode("s1")))).set).toContain("; Secure");
   });

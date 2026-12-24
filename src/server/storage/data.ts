@@ -26,11 +26,10 @@ export async function writeWhole(file: string, text: string) {
 }
 
 /**
- * Whether records are written encrypted. In clear only when no key is configured (development, or production before
- * the key is set: the administration shows a warning), or on purpose with RAFIQI_DATA_PLAINTEXT=rollback, which
- * rewrites everything in clear so an older version of the app can read it again.
+ * Whether records are written encrypted. Always in production: without a key `ring` throws and nothing is stored.
+ * In clear only in development, without a key or with RAFIQI_DATA_PLAINTEXT=rollback (rewrites everything in clear).
  */
-export const encrypting = () => process.env.RAFIQI_DATA_PLAINTEXT !== "rollback" && !!ring("RAFIQI_DATA_KEYS");
+export const encrypting = () => !!ring("RAFIQI_DATA_KEYS") && (process.env.NODE_ENV === "production" || process.env.RAFIQI_DATA_PLAINTEXT !== "rollback");
 
 /**
  * One stored line for a record. Only its random id stays readable. The two constants say nothing: they stop a

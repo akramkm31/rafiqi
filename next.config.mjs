@@ -8,8 +8,9 @@ const nextConfig = {
     return [{
       source: "/:path*",
       headers: [
-        // Not includeSubDomains: other sites live under gosto.online and nobody has checked them all for HTTPS.
-        { key: "Strict-Transport-Security", value: "max-age=31536000" },
+        // Covers names under rafiqi.gosto.online only, never gosto.online or its other sites. Checked 2026-12-25:
+        // www answers in HTTPS with a valid certificate; ftp has no web page. A new name here needs HTTPS from day one.
+        { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         // The app itself needs these three: card scanner, voice input, map.

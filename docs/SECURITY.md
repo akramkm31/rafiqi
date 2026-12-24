@@ -10,11 +10,11 @@ Rules live in the code and its tests; this page is what an operator needs. Repor
 | `RAFIQI_AUDIT_KEY` | recommended | the key that signs the administration log is kept next to it |
 | `RAFIQI_DATA_DIR` | no | data goes to `~/.rafiqi-data` |
 | `RAFIQI_ARRIVAL_TTL_HOURS` | no | arrival requests end 24 h after the arrival day |
-| `RAFIQI_DATA_KEYS` | **yes** | students' data is stored in clear; Administration > État and the server log say so |
+| `RAFIQI_DATA_KEYS` | **yes** | in production nothing is stored in clear: requests, sign-in (students and `/administration`) answer an error and the server log says `storage: closed`. Public pages still open |
 | `RAFIQI_TOTP_KEYS` | for `/equipe` | nobody can sign in to `/equipe` |
 | `RAFIQI_STORE` | no | data in files; `mysql` moves it to `DATABASE_URL` |
 | `RAFIQI_DATA_MAX_MB` | no | 500 MB for the data folder |
-| `RAFIQI_DATA_PLAINTEXT` | never in normal use | `rollback` rewrites the data in clear, to go back to an older version |
+| `RAFIQI_DATA_PLAINTEXT` | never | ignored in production; in development `rollback` rewrites the data in clear |
 | `RAFIQI_SOS` | no | no SOS alert is offered (`docs/sos.md`) |
 | `RAFIQI_CSP` | no | `report` makes the script policy report without blocking |
 | `DATABASE_URL` | for the external AI and `/equipe` | the AI is never called, the app answers locally |
@@ -69,13 +69,13 @@ If it fails, correct `TRUSTED_PROXY_HOPS` in `src/server/http.ts` before anythin
 
 **Rotate the data key.** New key first, old one after a comma: `new:…,old:…`. Restart: everything is rewritten within the hour. Then remove the old key. Backups made before need the old key: keep it in the password manager as long as they exist.
 
-**Go back to a version from before encryption.** Set `RAFIQI_DATA_PLAINTEXT=rollback`, restart, check that the app works, deploy the older version. Remove the variable when you come forward again.
+**Go back to an older version.** Only to one that reads encrypted data (commit a43814d or later): deploy it, change nothing else. This version refuses to write the data in clear in production, so an earlier one cannot be used on the same data.
 
 **Move to MySQL.** `npm run db:migrate`, set `RAFIQI_STORE=mysql`, restart. The files are imported once, in a transaction. Then never remove the variable: the app refuses to start again from empty files.
 
 **Authenticator secrets of `/equipe`.** Those stored before encryption may have been read in a copy of the database: `npm run totp:renew` gives every account a new one, printed once. Those of `/administration` are in `RAFIQI_ADMINS`, not in the database: they are as safe as the hosting account.
 
-**Script policy (CSP).** To test a change of host or a new outside service: `RAFIQI_CSP=report`, use the app with the browser console open, add what is really needed to `src/lib/csp.ts`, then remove the variable. HSTS covers this name only: before adding `includeSubDomains`, check that every subdomain answers in HTTPS.
+**Script policy (CSP).** To test a change of host or a new outside service: `RAFIQI_CSP=report`, use the app with the browser console open, add what is really needed to `src/lib/csp.ts`, then remove the variable. HSTS covers `rafiqi.gosto.online` and every name under it, not `gosto.online` or its other sites. Browsers remember it for a year: give any new name under it a certificate before using it.
 
 ## Consents
 

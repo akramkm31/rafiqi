@@ -431,7 +431,7 @@ function Sos({ items, act }: { items: AdminAlert[]; act: Act }) {
 function State({ health: h }: { health?: Health }) {
   if (!h) return null;
   const rows: [string, boolean, string][] = [
-    ["Chiffrement des données", h.encrypted, h.encrypted ? `Actif, ${h.keyCount} clé(s)` : "Inactif : RAFIQI_DATA_KEYS n'est pas réglée, les données sont en clair"],
+    ["Chiffrement des données", h.encrypted, h.encrypted ? `Actif, ${h.keyCount} clé(s)` : "Inactif : données en clair (développement seulement)"],
     ["Espace disque", h.disk.level === "ok", `${h.disk.level === "ok" ? "Suffisant" : h.disk.level === "low" ? "Bientôt plein" : "Presque plein, seuls les signalements urgents passent"} · données : ${h.disk.usedMb} Mo sur ${h.disk.maxMb} Mo`],
     ["Alertes Telegram", h.alerts, h.alerts ? "Actives" : "Non réglées : personne n'est prévenu d'une nouvelle demande"],
     ["Service SOS", h.sos, h.sos ? "Actif" : "Désactivé : l'application affiche seulement les numéros d'urgence"],

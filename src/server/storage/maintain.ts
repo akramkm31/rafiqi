@@ -16,8 +16,14 @@ export async function maintain() {
   const step = async (name: string, work: () => Promise<unknown>) => {
     try { await work(); } catch (e) { console.error(`maintenance: ${name} failed`, e); }
   };
-  // Production without a key keeps working, but never silently.
-  if (process.env.NODE_ENV === "production" && !encrypting()) console.warn("storage: RAFIQI_DATA_KEYS is not in use, students' data is stored in clear");
+  try {
+    encrypting();
+  } catch (e) {
+    // Missing or wrong key: every read and write of students' data is refused until it is corrected.
+    console.error("storage: closed,", (e as Error).message);
+    return;
+  }
+  if (process.env.NODE_ENV === "production" && process.env.RAFIQI_DATA_PLAINTEXT) console.warn("storage: RAFIQI_DATA_PLAINTEXT is ignored in production, remove it");
   await step("tickets", expireTickets);
   await step("offers", expireOffers);
   await step("sos", expireAlerts);

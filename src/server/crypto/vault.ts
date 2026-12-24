@@ -12,10 +12,16 @@ interface Ring { current: string; keys: Map<string, Buffer> }
 
 const rings = new Map<RingName, { raw: string; ring: Ring }>();
 
-/** Undefined when the variable is empty. A wrong value throws: it must never end in data written in clear. */
+/**
+ * Undefined when the variable is empty, but in production the data key is required: without it this throws, so
+ * nothing about a student is stored in clear, not even an address in a counter. A wrong value always throws.
+ */
 export function ring(name: RingName): Ring | undefined {
   const raw = process.env[name]?.trim() ?? "";
-  if (!raw) return undefined;
+  if (!raw) {
+    if (name === "RAFIQI_DATA_KEYS" && process.env.NODE_ENV === "production") throw new Error("RAFIQI_DATA_KEYS is not set: it is required in production");
+    return undefined;
+  }
   const known = rings.get(name);
   if (known?.raw === raw) return known.ring;
   const keys = new Map<string, Buffer>();
