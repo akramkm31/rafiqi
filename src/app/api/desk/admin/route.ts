@@ -6,11 +6,10 @@ import { checkLogin, clearCookie, endSession, isAdmin, isConfigured, logAdmin, s
 import { adminData, announce, DeskError, deleteTicket, setStatus, teamReply, unannounce } from "@/server/desk/store";
 import { addMember, listMembers, removeMember } from "@/server/desk/members";
 import { adminHideRequest, adminKeepRequest, adminListRequests, adminRemoveRequest } from "@/server/friends/store";
-import { createLimiter } from "@/server/limit";
+import { releaseAdminTry, takeAdminTry } from "@/server/members/limits";
 
 const headers = { "Cache-Control": "no-store" };
 
-const tries = createLimiter(10, 15 * 60_000);
 
 function failure(e: unknown) {
   if (e instanceof TooLarge) return Response.json({ error: "validation" }, { status: 413, headers });
@@ -43,13 +42,14 @@ export async function POST(request: Request) {
     if (b.op === "login") {
       const ip = clientIp(request);
       if (!isConfigured()) return Response.json({ error: "unconfigured" }, { status: 503, headers });
-      if (!tries.take(ip)) throw new DeskError("limit", 429);
+      const account = typeof b.id === "string" ? b.id.trim().toLowerCase().slice(0, 40) : "";
+      if (!(await takeAdminTry(ip, account))) throw new DeskError("limit", 429);
       const who = await checkLogin(b.id, b.password, b.otp);
       if (!who) {
         await logAdmin(request, ip, "login.failed");
         throw new DeskError("unauthorized", 401);
       }
-      tries.release(ip);
+      await releaseAdminTry(ip, account);
       await logAdmin(request, ip, "login", undefined, who);
       return Response.json({ ok: true }, { headers: { ...headers, "Set-Cookie": await sessionCookie(who) } });
     }

@@ -10,6 +10,7 @@ import { audit } from "@/server/audit";
 import { createSession, destroySession } from "@/server/auth/session";
 import { checkTeamCredentials } from "@/server/auth/team";
 import { requireAccess } from "@/server/guard";
+import { addressFrom } from "@/server/http";
 import { OFFER_ROLES, publishOffer, unpublishOffer } from "@/server/offers/store";
 import { addTeamReply, INBOX_ROLES, setStatus, ticketForTeam } from "@/server/support/store";
 
@@ -27,7 +28,7 @@ export async function teamSignIn(_previous: string | null, form: FormData): Prom
   if (!parsed.success) return "Remplis les trois champs.";
 
   const h = await headers();
-  const ip = h.get("x-forwarded-for")?.split(",").at(-1)?.trim() ?? "unknown";
+  const ip = addressFrom(h);
   const result = await checkTeamCredentials(parsed.data, ip);
   if (!result.ok) return result.code === "locked" ? "Trop d'essais. Réessaie dans 15 minutes." : "Identifiant ou code incorrect.";
 

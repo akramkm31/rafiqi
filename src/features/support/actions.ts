@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { sha256 } from "@/server/auth/codes";
 import { loginStore } from "@/server/auth/store";
+import { addressFrom } from "@/server/http";
 import { addStudentReply, createTicket, ticketsFor } from "@/server/support/store";
 import { newTicketSchema, receiptsSchema, replySchema, type Receipt, type TicketView } from "./schema";
 
@@ -11,8 +12,7 @@ const SENDS_PER_ADDRESS = 30;
 
 async function allowSend() {
   const h = await headers();
-  // The last entry is the one added by our own proxy; earlier ones can be forged by the client.
-  const ip = h.get("x-forwarded-for")?.split(",").at(-1)?.trim() ?? "unknown";
+  const ip = addressFrom(h);
   return loginStore.hit(sha256(`ticket:${ip}`), SENDS_PER_ADDRESS, new Date());
 }
 

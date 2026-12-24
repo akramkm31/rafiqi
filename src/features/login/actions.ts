@@ -5,6 +5,7 @@ import { audit } from "@/server/audit";
 import { checkCredentials } from "@/server/auth/login";
 import { createSession, destroySession } from "@/server/auth/session";
 import { loginStore } from "@/server/auth/store";
+import { addressFrom } from "@/server/http";
 import { credentialsSchema } from "./schema";
 
 export async function login(input: unknown): Promise<{ ok: true } | { ok: false; code: "validation" | "invalid" | "locked" }> {
@@ -12,8 +13,7 @@ export async function login(input: unknown): Promise<{ ok: true } | { ok: false;
   if (!parsed.success) return { ok: false, code: "validation" };
 
   const h = await headers();
-  // The last entry is the one added by our own proxy; earlier ones can be forged by the client.
-  const ip = h.get("x-forwarded-for")?.split(",").at(-1)?.trim() ?? "unknown";
+  const ip = addressFrom(h);
 
   const result = await checkCredentials(loginStore, parsed.data, ip);
   if (!result.ok) return result;
