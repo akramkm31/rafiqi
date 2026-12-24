@@ -1,54 +1,128 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { access, appendFile, mkdir, readdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import { hashCode, verifyCode } from "../auth/codes";
+import { matchStep } from "../auth/totp";
 
 /**
- * Administration access: one long random key. Only its SHA-256 is here; the key itself is never in the code.
- * To change it, set RAFIQI_ADMIN_KEY_HASH on the server (or replace the constant) and redeploy.
+ * Administration access: one account per person, personal code plus authenticator code.
+ * Accounts are only in the server variable RAFIQI_ADMINS (`npm run admin:add`), never in the code.
+ * Without a valid value nobody can sign in. Removing or changing an account ends its sessions.
  */
-const KEY_HASH = "a8791d51cd86e78e220e541bff6e3f9eed345c51e65f1f0423e1af7d93157250";
-/** `next dev` only, so the dashboard can be tried without the real key. */
-const DEV_KEY = "rafiqi-local-test";
+interface Account { id: string; password: string; totp: string }
 
-const sha = (s: string) => createHash("sha256").update(s).digest();
-const keyHash = () => process.env.NODE_ENV === "development" ? sha(DEV_KEY) : Buffer.from(process.env.RAFIQI_ADMIN_KEY_HASH || KEY_HASH, "hex");
+const valid = (a: Partial<Account> | null) =>
+  /^[a-z0-9_-]{3,40}$/.test(String(a?.id)) && /^[0-9a-f]{32}:[0-9a-f]{64}$/.test(String(a?.password)) && /^[A-Z2-7]{32,64}$/.test(String(a?.totp));
+
+/** Empty when the variable is absent or has any mistake in it: a half-read list is never used. */
+function accounts(): Account[] {
+  try {
+    const list: unknown = JSON.parse(process.env.RAFIQI_ADMINS || "[]");
+    if (Array.isArray(list) && list.every(valid) && new Set(list.map((a: Account) => a.id)).size === list.length) return list as Account[];
+  } catch {}
+  console.error("desk admin: RAFIQI_ADMINS is not valid, sign-in is closed");
+  return [];
+}
+
+export const isConfigured = () => accounts().length > 0;
 
 export const COOKIE = "rafiqi_admin";
 const HOURS = 12;
+
+const dataDir = () => process.env.RAFIQI_DATA_DIR || path.join(homedir(), ".rafiqi-data");
+/** One empty file per used authenticator code and per ended session. */
+const usedDir = () => path.join(dataDir(), "desk-used");
 
 let secret: Promise<string> | undefined;
 /** Signs the session cookie. Random, created on the server on first use, kept with the data. */
 function getSecret() {
   return (secret ??= (async () => {
-    const dir = process.env.RAFIQI_DATA_DIR || path.join(homedir(), ".rafiqi-data");
-    const file = path.join(dir, "desk-secret");
-    await mkdir(dir, { recursive: true });
+    const file = path.join(dataDir(), "desk-secret-v2");
+    await mkdir(dataDir(), { recursive: true });
     await writeFile(file, randomBytes(32).toString("hex"), { flag: "wx", mode: 0o600 }).catch((e: NodeJS.ErrnoException) => { if (e.code !== "EEXIST") throw e; });
     return readFile(file, "utf8");
   })().catch((e) => { secret = undefined; throw e; }));
 }
 
-// Changing the key also ends every open session, because its hash is part of the signature.
-const sign = async (exp: string) => createHmac("sha256", (await getSecret()) + keyHash().toString("hex")).update(exp).digest();
+const sign = async (value: string, a: Account) => createHmac("sha256", await getSecret()).update(`${value}.${a.password}.${a.totp}`).digest();
 
-export const checkKey = (key: unknown) => {
-  if (typeof key !== "string" || key.length > 300) return false;
-  const expected = keyHash(), given = sha(key.trim());
-  return expected.length === given.length && timingSafeEqual(given, expected);
-};
+/** False when the marker was already there. Exclusive creation holds even between two server processes. */
+async function mark(name: string) {
+  await mkdir(usedDir(), { recursive: true });
+  try {
+    await writeFile(path.join(usedDir(), name), "", { flag: "wx", mode: 0o600 });
+    return true;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "EEXIST") return false;
+    throw e;
+  }
+}
+
+/** Markers older than a whole session are of no use any more. */
+async function sweep() {
+  for (const name of await readdir(usedDir()).catch(() => [])) {
+    const file = path.join(usedDir(), name);
+    const s = await stat(file).catch(() => undefined);
+    if (s && Date.now() - s.mtimeMs > (HOURS + 1) * 3600_000) await unlink(file).catch(() => {});
+  }
+}
+
+// Checked when the name is unknown, so both cases take the same time.
+const decoy = hashCode("no-such-account");
+
+/** The account id, or undefined. An authenticator code works once. */
+export async function checkLogin(id: unknown, password: unknown, otp: unknown) {
+  if (typeof id !== "string" || typeof password !== "string" || typeof otp !== "string" || password.length > 100) return undefined;
+  const account = accounts().find((a) => a.id === id.trim().toLowerCase());
+  const passwordMatches = await verifyCode(password, account?.password ?? (await decoy));
+  const step = account && matchStep(account.totp, otp.trim(), null);
+  if (!account || !passwordMatches || step === undefined) return undefined;
+  await sweep();
+  return (await mark(`otp-${account.id}-${step}`)) ? account.id : undefined;
+}
 
 const attrs = () => `Path=/api/desk/admin; HttpOnly; SameSite=Strict${process.env.NODE_ENV === "production" ? "; Secure" : ""}`;
 
-export async function sessionCookie() {
-  const exp = String(Date.now() + HOURS * 3600_000);
-  return `${COOKIE}=${exp}.${(await sign(exp)).toString("hex")}; Max-Age=${HOURS * 3600}; ${attrs()}`;
+function readCookie(request: Request) {
+  const raw = request.headers.get("cookie")?.split(";").map((c) => c.trim()).find((c) => c.startsWith(`${COOKIE}=`));
+  const [exp, sid, id, mac] = raw?.slice(COOKIE.length + 1).split(".") ?? [];
+  if (!exp || !sid || !id || !mac || !/^\d+$/.test(exp) || !/^[0-9a-f]{32}$/.test(sid) || !/^[0-9a-f]{64}$/.test(mac)) return undefined;
+  return { exp, sid, id, mac };
 }
+
+export async function sessionCookie(id: string) {
+  const account = accounts().find((a) => a.id === id);
+  if (!account) throw new Error("desk admin: no such account");
+  const value = `${Date.now() + HOURS * 3600_000}.${randomBytes(16).toString("hex")}.${id}`;
+  return `${COOKIE}=${value}.${(await sign(value, account)).toString("hex")}; Max-Age=${HOURS * 3600}; ${attrs()}`;
+}
+
 export const clearCookie = () => `${COOKIE}=; Max-Age=0; ${attrs()}`;
 
 export async function isAdmin(request: Request) {
-  const raw = request.headers.get("cookie")?.split(";").map((c) => c.trim()).find((c) => c.startsWith(`${COOKIE}=`));
-  const [exp, mac] = raw?.slice(COOKIE.length + 1).split(".") ?? [];
-  if (!exp || !mac || !/^\d+$/.test(exp) || !/^[0-9a-f]{64}$/.test(mac) || Number(exp) < Date.now()) return false;
-  return timingSafeEqual(Buffer.from(mac, "hex"), await sign(exp));
+  const c = readCookie(request);
+  if (!c || Number(c.exp) < Date.now()) return false;
+  const account = accounts().find((a) => a.id === c.id);
+  if (!account || !timingSafeEqual(Buffer.from(c.mac, "hex"), await sign(`${c.exp}.${c.sid}.${c.id}`, account))) return false;
+  try {
+    await access(path.join(usedDir(), `out-${c.sid}`));
+    return false;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return true;
+    throw e;
+  }
+}
+
+/** Ends this session on the server too, so a copied cookie stops working. */
+export async function endSession(request: Request) {
+  const c = readCookie(request);
+  if (c && (await isAdmin(request))) await mark(`out-${c.sid}`);
+}
+
+/** One line per administration action. Never the content of a message, a student's name or a code. */
+export async function logAdmin(request: Request, ip: string, action: string, target?: string, who?: string) {
+  const c = readCookie(request);
+  await mkdir(dataDir(), { recursive: true });
+  await appendFile(path.join(dataDir(), "desk-audit.log"), `${JSON.stringify({ at: new Date().toISOString(), ip, admin: who ?? c?.id, session: c?.sid.slice(0, 8), action, target })}\n`, { mode: 0o600 });
 }

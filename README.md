@@ -39,6 +39,14 @@ The command prints a personal code and an authenticator key once. Add the key to
 - Every read, reply and closing is written to `audit_log`.
 - There is no e-mail or push alert yet: someone has to open the inbox. The SOS button still stays on the device.
 
+## Administration (`/administration`)
+One account per person, personal code plus authenticator code. No database needed.
+
+```
+npm run admin:add -- amel
+```
+Put the printed entry in the server variable `RAFIQI_ADMINS` (a JSON list), then redeploy or restart. Without a valid value nobody can sign in. To remove a person or renew their code, change the list: their sessions end. Sessions last 12 hours.
+
 ## Database tests
 Use an empty, disposable database (it wipes the login attempts table), never staging or production.
 ```

@@ -65,17 +65,20 @@ export function AdminDesk() {
 }
 
 function Lock({ onOpen }: { onOpen: () => Promise<void> }) {
-  const [key, setKey] = useState("");
+  const [id, setId] = useState("");
+  const [password, setPassword] = useState("");
+  const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError("");
-    const s = await call({ op: "login", key });
+    const s = await call({ op: "login", id, password, otp });
     setBusy(false);
     if (s === 200) return void onOpen();
-    setError(s === 401 ? "Clé incorrecte." : s === 429 ? "Trop d'essais. Réessaie dans 15 minutes." : "Le serveur ne répond pas. Réessaie.");
+    setOtp("");
+    setError(s === 401 ? "Identifiant, code personnel ou code de vérification incorrect." : s === 429 ? "Trop d'essais. Réessaie dans 15 minutes." : s === 503 ? "Connexion désactivée : aucun compte administrateur n'est configuré sur le serveur." : "Le serveur ne répond pas. Réessaie.");
   };
   return (
     <main className="grid min-h-dvh place-items-center bg-linear-to-b from-[#eef8fa] to-[#fefefe] p-4">
@@ -83,10 +86,14 @@ function Lock({ onOpen }: { onOpen: () => Promise<void> }) {
         <Wordmark width={112} />
         <h1 className="mt-6 font-display text-2xl font-semibold">Administration</h1>
         <p className="mt-1 text-sm text-ink-700">Réservé à l&apos;équipe My Rafiqi.</p>
-        <label htmlFor="adm-key" className="mb-1 mt-6 block font-semibold">Clé d&apos;accès</label>
-        <input id="adm-key" type="password" autoComplete="current-password" value={key} onChange={(e) => setKey(e.target.value)} className={inputBase} dir="ltr" />
+        <label htmlFor="adm-id" className="mb-1 mt-6 block font-semibold">Identifiant</label>
+        <input id="adm-id" autoComplete="username" autoCapitalize="none" value={id} onChange={(e) => setId(e.target.value)} className={inputBase} dir="ltr" />
+        <label htmlFor="adm-code" className="mb-1 mt-4 block font-semibold">Code personnel</label>
+        <input id="adm-code" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputBase} dir="ltr" />
+        <label htmlFor="adm-otp" className="mb-1 mt-4 block font-semibold">Code à 6 chiffres</label>
+        <input id="adm-otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))} className={inputBase} dir="ltr" />
         {error && <p role="alert" className="mt-3 text-sm font-semibold text-danger-600">{error}</p>}
-        <button type="submit" className={`${btnPrimary} mt-5 w-full !rounded-xl`} disabled={busy || !key.trim()}>{busy ? "Vérification…" : "Entrer"}</button>
+        <button type="submit" className={`${btnPrimary} mt-5 w-full !rounded-xl`} disabled={busy || !id.trim() || !password.trim() || otp.length !== 6}>{busy ? "Vérification…" : "Entrer"}</button>
       </form>
     </main>
   );

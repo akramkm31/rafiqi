@@ -14,7 +14,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "test:db": "vitest run db.test --no-file-parallelism",
-    "team:add": "node scripts/add-team-member.mjs"
+    "team:add": "node scripts/add-team-member.mjs",
+    "admin:add": "node scripts/add-desk-admin.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",

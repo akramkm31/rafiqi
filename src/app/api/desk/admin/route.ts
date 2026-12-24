@@ -2,14 +2,15 @@ import { connection } from "next/server";
 import { clientIp, readJson, TooLarge } from "@/server/http";
 import { listStoredOffers, publishStoredOffer, unpublishStoredOffer } from "@/server/desk/offers";
 import { TICKET_STATUSES, type TicketStatus } from "@/features/support/schema";
-import { checkKey, clearCookie, isAdmin, sessionCookie } from "@/server/desk/auth";
+import { checkLogin, clearCookie, endSession, isAdmin, isConfigured, logAdmin, sessionCookie } from "@/server/desk/auth";
 import { adminData, announce, DeskError, deleteTicket, setStatus, teamReply, unannounce } from "@/server/desk/store";
 import { addMember, listMembers, removeMember } from "@/server/desk/members";
 import { adminListRequests, adminRemoveRequest } from "@/server/friends/store";
+import { createLimiter } from "@/server/limit";
 
 const headers = { "Cache-Control": "no-store" };
 
-const fails = new Map<string, number[]>();
+const tries = createLimiter(10, 15 * 60_000);
 
 function failure(e: unknown) {
   if (e instanceof TooLarge) return Response.json({ error: "validation" }, { status: 413, headers });
@@ -22,6 +23,7 @@ export async function GET(request: Request) {
   await connection();
   try {
     if (!(await isAdmin(request))) throw new DeskError("unauthorized", 401);
+    await logAdmin(request, clientIp(request), "read");
     return Response.json({ ...(await adminData()), requests: await adminListRequests(), members: await listMembers(), offers: await listStoredOffers() }, { headers });
   } catch (e) {
     return failure(e);
@@ -39,19 +41,25 @@ export async function POST(request: Request) {
     const b = (await readJson(request, 40_000)) as Record<string, unknown> | null;
     if (!b || typeof b !== "object") throw new DeskError("validation", 400);
     if (b.op === "login") {
-      const ip = clientIp(request), now = Date.now();
-      const recent = (fails.get(ip) ?? []).filter((t) => now - t < 15 * 60_000);
-      if (recent.length >= 10) throw new DeskError("limit", 429);
-      if (!checkKey(b.key)) {
-        if (fails.size > 5000) fails.clear();
-        fails.set(ip, [...recent, now]);
+      const ip = clientIp(request);
+      if (!isConfigured()) return Response.json({ error: "unconfigured" }, { status: 503, headers });
+      if (!tries.take(ip)) throw new DeskError("limit", 429);
+      const who = await checkLogin(b.id, b.password, b.otp);
+      if (!who) {
+        await logAdmin(request, ip, "login.failed");
         throw new DeskError("unauthorized", 401);
       }
-      fails.delete(ip);
-      return Response.json({ ok: true }, { headers: { ...headers, "Set-Cookie": await sessionCookie() } });
+      tries.release(ip);
+      await logAdmin(request, ip, "login", undefined, who);
+      return Response.json({ ok: true }, { headers: { ...headers, "Set-Cookie": await sessionCookie(who) } });
     }
-    if (b.op === "logout") return Response.json({ ok: true }, { headers: { ...headers, "Set-Cookie": clearCookie() } });
+    if (b.op === "logout") {
+      if (await isAdmin(request)) await logAdmin(request, clientIp(request), "logout");
+      await endSession(request);
+      return Response.json({ ok: true }, { headers: { ...headers, "Set-Cookie": clearCookie() } });
+    }
     if (!(await isAdmin(request))) throw new DeskError("unauthorized", 401);
+    await logAdmin(request, clientIp(request), String(b.op).slice(0, 40), typeof (b.id ?? b.ticketId) === "string" ? String(b.id ?? b.ticketId).slice(0, 64) : undefined);
     switch (b.op) {
       case "reply": await teamReply(text(b.id, 64), text(b.message, 4000)); break;
       case "status": {
