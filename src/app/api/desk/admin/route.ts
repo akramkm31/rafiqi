@@ -54,8 +54,10 @@ export async function POST(request: Request) {
       return Response.json({ ok: true }, { headers: { ...headers, "Set-Cookie": await sessionCookie(who) } });
     }
     if (b.op === "logout") {
-      if (await isAdmin(request)) await logAdmin(request, clientIp(request), "logout");
+      // The session ends first: a journal that cannot be written must not leave it open.
+      const signedIn = await isAdmin(request);
       await endSession(request);
+      if (signedIn) await logAdmin(request, clientIp(request), "logout").catch((e) => console.error("desk admin: logout not logged", e));
       return Response.json({ ok: true }, { headers: { ...headers, "Set-Cookie": clearCookie() } });
     }
     if (!(await isAdmin(request))) throw new DeskError("unauthorized", 401);
