@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
-import { countryName } from "@/features/assistant/flow";
 import { areaBase, Field, L, Note, Page, Section, type L3 } from "@/features/hub/kit";
 import type { Acceptance, Kind, PublicRequest } from "@/server/friends/store";
 import type { Lang, Profile } from "@/lib/types";
@@ -27,11 +26,15 @@ const T = {
   loadError: L("Impossible de charger les demandes.", "Couldn't load the requests.", "تعذر تحميل الطلبات."),
   retry: L("Réessayer", "Try again", "أعد المحاولة"),
   name: L("Ton prénom", "Your first name", "اسمك"),
-  country: L("Ton pays", "Your country", "بلدك"),
-  uni: L("Ton université", "Your university", "جامعتك"),
+  city: L("Ta ville en Algérie (facultatif)", "Your city in Algeria (optional)", "مدينتك في الجزائر (اختياري)"),
+  student: L("Étudiant·e {code}", "Student {code}", "طالب {code}"),
+  consent: L("J'accepte que les étudiants connectés voient ma ville, mes choix, mes langues et mon texte, sous un pseudonyme. Je peux supprimer ma demande à tout moment.", "I agree that signed-in students see my city, choices, languages and text, under a pseudonym. I can delete my request at any time.", "أوافق على أن يرى الطلبة المسجلون مدينتي واختياراتي ولغاتي ونصي، تحت اسم مستعار. يمكنني حذف طلبي في أي وقت."),
+  notShown: L("Cette demande n'est plus visible : nous demandons maintenant ton accord avant de l'afficher.", "This request is no longer shown: we now ask for your agreement before showing it.", "لم يعد هذا الطلب ظاهراً: نطلب الآن موافقتك قبل عرضه."),
+  show: L("Accepter et afficher ma demande", "Agree and show my request", "أوافق، اعرض طلبي"),
+  count: L("{n} demande(s) en ligne. Connecte-toi pour les voir.", "{n} request(s) online. Sign in to see them.", "عدد الطلبات المنشورة: {n}. سجّل الدخول لرؤيتها."),
   add: L("Ajouter", "Add", "أضف"),
   langs: L("Les langues que je parle", "Languages I speak", "اللغات التي أتكلمها"),
-  public: L("Tous les étudiants verront ces informations. N'écris ni numéro, ni e-mail, ni adresse : ceux qui acceptent te laissent leur WhatsApp, et c'est toi qui choisis à qui écrire.", "All students will see this. Don't write a number, e-mail or address: students who accept leave you their WhatsApp, and you choose who to write to.", "كل الطلبة سيرون هذه المعلومات. لا تكتب رقماً ولا بريداً ولا عنواناً: من يقبل يترك لك رقم واتساب وأنت تختار من تراسل."),
+  public: L("Ton nom et ton université ne sont pas publiés. N'écris ni nom, ni numéro, ni e-mail, ni adresse, ni date ou vol : ceux qui acceptent te laissent leur WhatsApp, et c'est toi qui choisis à qui écrire.", "Your name and university are not published. Don't write a name, number, e-mail, address, date or flight: students who accept leave you their WhatsApp, and you choose who to write to.", "لا يُنشر اسمك ولا جامعتك. لا تكتب اسماً ولا رقماً ولا بريداً ولا عنواناً ولا تاريخاً ولا رحلة: من يقبل يترك لك رقم واتساب وأنت تختار من تراسل."),
   sending: L("Envoi…", "Sending…", "جارٍ الإرسال…"),
   accept: L("Accepter", "Accept", "أقبل"),
   cancel: L("Annuler", "Cancel", "إلغاء"),
@@ -62,7 +65,7 @@ const COPY: Record<Kind, { title: L3; sub: L3; skills: L3; other: L3; want: L3; 
     skills: L("J'ai besoin qu'on m'accompagne pour", "I need someone with me for", "أحتاج من يرافقني في"),
     other: L("Autre chose…", "Something else…", "شيء آخر…"),
     want: L("Où j'arrive et où je vais", "Where I land and where I'm going", "أين أصل وإلى أين أذهب"),
-    wantPh: L("Ex. : aéroport d'Oran l'après-midi, puis résidence USTO", "E.g. Oran airport in the afternoon, then USTO residence", "مثلاً: مطار وهران بعد الظهر، ثم إقامة USTO"),
+    wantPh: L("Ex. : aéroport d'Oran, puis une résidence universitaire", "E.g. Oran airport, then a university residence", "مثلاً: مطار وهران، ثم إقامة جامعية"),
     about: L("Autre précision (bagages, personnes…)", "Anything else (luggage, people…)", "تفاصيل أخرى (الأمتعة، الأشخاص…)"),
     offer: L("Comment je peux venir t'aider", "How I can come and help", "كيف أستطيع أن آتي وأساعدك"),
     safe: L("Avant de partir avec quelqu'un, demande à voir sa carte d'étudiant, retrouvez-vous dans le hall de l'aéroport et préviens un proche. Ne donne ni ton passeport, ni ton argent. En danger : appelle le 17 (police) ou le 14 (protection civile).", "Before leaving with anyone, ask to see their student card, meet inside the airport hall and tell someone close. Never hand over your passport or money. In danger: call 17 (police) or 14 (civil protection).", "قبل الذهاب مع أي أحد، اطلب بطاقته الطلابية، التقيا داخل المطار وأخبر قريباً. لا تعطِ جواز سفرك ولا مالك. عند الخطر: اتصل بـ 17 (الشرطة) أو 14 (الحماية المدنية)."),
@@ -92,7 +95,8 @@ const COPY: Record<Kind, { title: L3; sub: L3; skills: L3; other: L3; want: L3; 
 
 const ERRORS: Record<string, L3> = {
   invalid: L("Vérifie les champs : prénom, date d'arrivée, au moins un choix, ou un numéro WhatsApp valide.", "Check the fields: first name, arrival date, at least one choice, or a valid WhatsApp number.", "تحقق من الحقول: الاسم، تاريخ الوصول، اختيار واحد على الأقل، أو رقم واتساب صحيح."),
-  contact_in_public: L("Enlève le numéro, l'e-mail ou le lien : la demande est visible par tous.", "Remove the number, e-mail or link: the request is visible to everyone.", "احذف الرقم أو البريد أو الرابط: الطلب يراه الجميع."),
+  contact_in_public: L("Enlève le numéro, l'e-mail, le lien, l'adresse, la date ou le vol : d'autres étudiants lisent ce texte.", "Remove the number, e-mail, link, address, date or flight: other students read this text.", "احذف الرقم أو البريد أو الرابط أو العنوان أو التاريخ أو الرحلة: يقرأ طلبة آخرون هذا النص."),
+  consent: L("Coche la case d'accord pour publier.", "Tick the agreement box to publish.", "ضع علامة الموافقة للنشر."),
   not_found: L("Cette demande n'existe plus.", "This request no longer exists.", "لم يعد هذا الطلب موجوداً."),
   full: L("Cette demande a déjà reçu beaucoup de réponses.", "This request already has a lot of replies.", "تلقى هذا الطلب ردوداً كثيرة."),
   limit: L("Trop d'envois. Réessaie plus tard.", "Too many sends. Try again later.", "إرسالات كثيرة. حاول لاحقاً."),
@@ -148,6 +152,8 @@ export function Friendship({ lang, profile, kind }: { lang: Lang; profile?: Prof
   const [tab, setTab] = useState<Tab>("all");
   const [requests, setRequests] = useState<PublicRequest[]>();
   const [loadFailed, setLoadFailed] = useState(false);
+  /** Set when the server asks for a sign-in: then only the number of requests is known. */
+  const [locked, setLocked] = useState<number>();
   const [mine, setMine] = useState<Mine[]>(loadMine);
   const [version, setVersion] = useState(0);
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
@@ -155,8 +161,12 @@ export function Friendship({ lang, profile, kind }: { lang: Lang; profile?: Prof
   useEffect(() => {
     const ctl = new AbortController();
     fetch(`/api/amitie?kind=${kind}`, { signal: ctl.signal, cache: "no-store" })
-      .then((r) => (r.ok ? (r.json() as Promise<{ requests: PublicRequest[] }>) : Promise.reject(new Error(`amitie ${r.status}`))))
-      .then((d) => { setRequests(d.requests); setLoadFailed(false); })
+      .then(async (r) => {
+        if (r.status === 401) { const d = (await r.json()) as { count: number }; setLocked(d.count); setRequests(undefined); }
+        else if (r.ok) { const d = (await r.json()) as { requests: PublicRequest[] }; setLocked(undefined); setRequests(d.requests); }
+        else throw new Error(`amitie ${r.status}`);
+        setLoadFailed(false);
+      })
       .catch((e) => { if (!ctl.signal.aborted) { console.error(e); setLoadFailed(true); } });
     return () => ctl.abort();
   }, [kind, version]);
@@ -187,16 +197,17 @@ export function Friendship({ lang, profile, kind }: { lang: Lang; profile?: Prof
 
       {tab === "all" && (
         loadFailed ? <Note tone="warn">{T.loadError[lang]} <button type="button" className={btnGhost} onClick={refresh}>{T.retry[lang]}</button></Note>
+        : locked !== undefined ? <Section><p className="mb-3 font-semibold">{T.count[lang].replace("{n}", String(locked))}</p><StudentSignIn lang={lang} onDone={refresh} /></Section>
         : !requests ? <p role="status" className="px-1 text-ink-500">{T.loading[lang]}</p>
         : requests.length === 0 ? <Section><p>{T.none[lang]}</p><button type="button" className={`${btnPrimary} mt-3`} onClick={() => setTab("publish")}><Icon name="plus" size={18} />{T.publish[lang]}</button></Section>
         : <ul className="space-y-4">{requests.map((r) => <li key={r.id}><RequestCard lang={lang} r={r} profile={profile} own={mine.some((m) => m.id === r.id)} onAccepted={refresh} /></li>)}</ul>
       )}
 
-      {tab === "publish" && <PublishForm lang={lang} kind={kind} profile={profile} onDone={(m) => { keep([{ ...m, kind }, ...mine]); setTab("mine"); refresh(); }} />}
+      {tab === "publish" && <PublishForm lang={lang} kind={kind} onDone={(m) => { keep([{ ...m, kind }, ...mine]); setTab("mine"); refresh(); }} />}
 
       {tab === "mine" && (
         <>
-          {mineHere.map((m) => <MyRequest key={m.id} lang={lang} m={m} r={requests?.find((r) => r.id === m.id)} onGone={() => { const next = mine.filter((x) => x.id !== m.id); keep(next); if (mineHere.length <= 1) setTab("all"); refresh(); }} />)}
+          {mineHere.map((m) => <MyRequest key={m.id} lang={lang} m={m} onGone={() => { const next = mine.filter((x) => x.id !== m.id); keep(next); if (mineHere.length <= 1) setTab("all"); refresh(); }} />)}
           <p className="px-1 text-sm text-ink-500">{T.device[lang]}</p>
         </>
       )}
@@ -206,12 +217,11 @@ export function Friendship({ lang, profile, kind }: { lang: Lang; profile?: Prof
   );
 }
 
-function PublishForm({ lang, kind, profile, onDone }: { lang: Lang; kind: Kind; profile?: Profile; onDone: (m: Mine) => void }) {
+function PublishForm({ lang, kind, onDone }: { lang: Lang; kind: Kind; onDone: (m: Mine) => void }) {
   const t = COPY[kind];
   const [date, setDate] = useState("");
-  const [name, setName] = useState(profile?.name ?? "");
-  const [country, setCountry] = useState(profile?.country ? countryName(profile.country, lang) ?? "" : "");
-  const [university, setUniversity] = useState(profile?.university ?? "");
+  const [city, setCity] = useState("");
+  const [consent, setConsent] = useState(false);
   const [skills, setSkills] = useState<string[]>([]);
   const [other, setOther] = useState("");
   const [languages, setLanguages] = useState<string[]>([]);
@@ -229,11 +239,12 @@ function PublishForm({ lang, kind, profile, onDone }: { lang: Lang; kind: Kind; 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const all = other.trim() ? [...new Set([...skills, other.trim()])] : skills;
-    if (!name.trim() || !all.length || (kind === "rapide" && !date)) return setError("invalid");
+    if (!all.length || (kind === "rapide" && !date)) return setError("invalid");
+    if (!consent) return setError("consent");
     setBusy(true);
     setError(undefined);
     try {
-      onDone(await post<Mine>({ op: "create", kind, date, name, country, university, skills: all, languages, want, about }));
+      onDone(await post<Mine>({ op: "create", kind, date, city, skills: all, languages, want, about, consent }));
     } catch (err) {
       setError(codeOf(err));
       setBusy(false);
@@ -244,9 +255,7 @@ function PublishForm({ lang, kind, profile, onDone }: { lang: Lang; kind: Kind; 
     <form onSubmit={submit} noValidate>
       <Section>
         <div className="space-y-5">
-          <Field label={T.name[lang]}><input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} className={inputBase} dir="auto" /></Field>
-          <Field label={T.country[lang]}><input value={country} maxLength={60} onChange={(e) => setCountry(e.target.value)} className={inputBase} dir="auto" /></Field>
-          <Field label={T.uni[lang]}><input value={university} maxLength={120} onChange={(e) => setUniversity(e.target.value)} className={inputBase} dir="auto" /></Field>
+          <Field label={T.city[lang]}><input value={city} maxLength={40} onChange={(e) => setCity(e.target.value)} className={inputBase} dir="auto" /></Field>
           {kind === "rapide" && <Field label={T.date[lang]}><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputBase} /></Field>}
           <fieldset>
             <legend className="mb-2 font-semibold">{t.skills[lang]}</legend>
@@ -263,6 +272,7 @@ function PublishForm({ lang, kind, profile, onDone }: { lang: Lang; kind: Kind; 
           <Field label={t.want[lang]}><textarea rows={2} value={want} maxLength={500} placeholder={t.wantPh[lang]} onChange={(e) => setWant(e.target.value)} className={areaBase} dir="auto" /></Field>
           <Field label={t.about[lang]}><textarea rows={3} value={about} maxLength={800} onChange={(e) => setAbout(e.target.value)} className={areaBase} dir="auto" /></Field>
           <Note>{T.public[lang]}</Note>
+          <label className="flex min-h-11 items-start gap-3 text-sm font-semibold"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 size-5 shrink-0" />{T.consent[lang]}</label>
           <Err lang={lang} code={error} />
           <button type="submit" className={btnPrimary} disabled={busy}><Icon name="send" size={18} />{busy ? T.sending[lang] : T.publish[lang]}</button>
         </div>
@@ -275,13 +285,12 @@ function Details({ lang, r }: { lang: Lang; r: PublicRequest }) {
   return (
     <>
       <div className="flex items-center gap-3">
-        <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-500 font-display text-xl font-semibold text-white">{[...r.name][0]}</span>
+        <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-500 text-white"><Icon name="hand" size={22} /></span>
         <div className="min-w-0">
-          <h3 className="font-display text-xl font-semibold" dir="auto">{r.name}</h3>
-          <p className="text-sm text-ink-500" dir="auto">{[r.country, r.university].filter(Boolean).join(" · ")}</p>
+          <h3 className="font-display text-xl font-semibold">{T.student[lang].replace("{code}", r.alias)}</h3>
+          {r.city && <p className="text-sm text-ink-500" dir="auto">{r.city}</p>}
         </div>
       </div>
-      {r.date && <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-700"><Icon name="clock" size={16} />{new Intl.DateTimeFormat(lang === "ar" ? "ar-DZ-u-nu-latn" : lang === "en" ? "en-GB" : "fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(r.date))}</p>}
       <ul className="mt-3 flex flex-wrap gap-2">
         {r.skills.map((s) => <li key={s} className="rounded-full bg-sun-100 px-3 py-1 text-sm font-semibold" dir="auto">{s}</li>)}
       </ul>
@@ -352,19 +361,29 @@ const waNumber = (raw: string) => {
   return d.startsWith("00") ? d.slice(2) : d.startsWith("0") ? `213${d.slice(1)}` : d;
 };
 
-function MyRequest({ lang, m, r, onGone }: { lang: Lang; m: Mine; r?: PublicRequest; onGone: () => void }) {
-  const [responses, setResponses] = useState<Acceptance[]>();
+function MyRequest({ lang, m, onGone }: { lang: Lang; m: Mine; onGone: () => void }) {
+  const [own, setOwn] = useState<{ responses: Acceptance[]; request: PublicRequest; needsConsent: boolean }>();
+  const responses = own?.responses;
   const [error, setError] = useState<string>();
   const [sure, setSure] = useState(false);
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let live = true;
-    post<{ responses: Acceptance[] }>({ op: "responses", id: m.id, token: m.token })
-      .then((d) => { if (live) { setResponses(d.responses); setError(undefined); } })
+    post<NonNullable<typeof own>>({ op: "responses", id: m.id, token: m.token })
+      .then((d) => { if (live) { setOwn(d); setError(undefined); } })
       .catch((e) => { if (live) setError(codeOf(e)); });
     return () => { live = false; };
   }, [m.id, m.token, version]);
+
+  const show = async () => {
+    try {
+      await post({ op: "consent", id: m.id, token: m.token, consent: true });
+      setVersion((v) => v + 1);
+    } catch (err) {
+      setError(codeOf(err));
+    }
+  };
 
   const remove = async () => {
     if (!sure) return setSure(true);
@@ -379,7 +398,13 @@ function MyRequest({ lang, m, r, onGone }: { lang: Lang; m: Mine; r?: PublicRequ
 
   return (
     <Section>
-      {r && <Details lang={lang} r={r} />}
+      {own && <Details lang={lang} r={own.request} />}
+      {own?.needsConsent && (
+        <div className="mt-4 space-y-3">
+          <Note tone="warn">{T.notShown[lang]} {T.consent[lang]}</Note>
+          <button type="button" className={btnPrimary} onClick={show}>{T.show[lang]}</button>
+        </div>
+      )}
       <h4 className="mt-4 font-semibold">{T.whoAccepted[lang]}</h4>
       {!responses && !error && <p role="status" className="mt-1 text-sm text-ink-500">{T.loading[lang]}</p>}
       {responses?.length === 0 && <p className="mt-1 text-sm text-ink-500">{T.nobody[lang]}</p>}

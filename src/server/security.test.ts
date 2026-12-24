@@ -9,7 +9,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const file = (n: string) => path.join(dir, n);
 const json = (n: string) => JSON.parse(readFileSync(file(n), "utf8"));
 const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
-const input = (x = {}) => ({ kind: "amitie", name: "N", skills: ["x"], languages: [], ...x });
+const input = (x = {}) => ({ kind: "amitie", consent: true, skills: ["x"], languages: [], ...x });
 
 const student = (id: string) => ({ id, matricule: id, birthDate: "2001-02-03" });
 

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { acceptRequest, createRequest, deleteRequest, listRequests } from "./store";
 
 const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-const form = { name: "Test", country: "", university: "", skills: ["Maths"], languages: [], want: "", about: "" };
+const form = { consent: true, skills: ["Maths"], languages: [], want: "", about: "" };
 const student = (id: string) => ({ id, matricule: id, birthDate: "2001-02-03" });
 const answer = { name: "Someone", whatsapp: "0550 12 34 56", message: "" };
 let dir: string;

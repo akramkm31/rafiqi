@@ -11,7 +11,7 @@ const passwordHash = await hashPassword(PASSWORD);
 
 let dir: string;
 const members = ["owner", "ali", "sara", "omar", "lina"].map((id) => ({ id, matricule: `M-${id}`.toUpperCase(), birthDate: "2001-02-03" }));
-const form = { op: "create", kind: "amitie", name: "Owner", skills: ["Maths"], languages: [] };
+const form = { op: "create", kind: "amitie", consent: true, skills: ["Maths"], languages: [] };
 const answer = (id: string, x = {}) => ({ op: "accept", id, name: "Typed", whatsapp: "0550 12 34 56", message: "", ...x });
 
 /** A fresh copy of the server, as after a restart or in a second process. */
@@ -31,8 +31,12 @@ async function server() {
     return set.split(";")[0];
   };
   const signOut = (cookie: string) => login.DELETE(new Request("http://x.test/api/members", { method: "DELETE", headers: { cookie } }));
-  const list = async () => (await (await amitie.GET(new Request("http://x.test/api/amitie?kind=amitie"))).json()).requests;
-  return { call, signIn, signOut, list };
+  const get = async (cookie = "", ip = "10.0.0.1") => {
+    const res = await amitie.GET(new Request("http://x.test/api/amitie?kind=amitie", { headers: { cookie, "x-forwarded-for": ip } }));
+    return { status: res.status, body: await res.json() };
+  };
+  const list = async () => (await get(await signIn("lina"))).body.requests;
+  return { call, signIn, signOut, list, get };
 }
 const stored = async () => JSON.parse(await readFile(path.join(dir, "amitie.json"), "utf8"));
 async function published() {

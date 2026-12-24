@@ -5,23 +5,23 @@ import path from "node:path";
 import { PICKUP_ENABLED } from "@/features/companion/pickup";
 import type { Member } from "@/server/desk/members";
 import { withLock } from "./lock";
+import { leaks } from "./privacy";
 
 /**
- * Friendship requests, shared between all students. Kept in one JSON file outside the app folder
- * (every deploy replaces the app folder). Fits a single Node process and a few thousand requests;
- * move to the database when the site has one.
+ * Friendship requests, shown to signed-in students only, under a pseudonym. Kept in one JSON file
+ * outside the app folder (every deploy replaces the app folder). Retention: docs/retention-amitie.md.
+ * Fits a single Node process and a few thousand requests; move to the database when the site has one.
  */
 /** "rapide": be picked up on arrival. "amitie": swap skills and discover the city together. */
 export type Kind = "rapide" | "amitie";
+/** What another signed-in student sees: no name, country, university or arrival date. */
 export interface PublicRequest {
   id: string;
   kind: Kind;
-  /** Arrival day, YYYY-MM-DD. Only on "rapide". */
-  date: string;
   createdAt: string;
-  name: string;
-  country: string;
-  university: string;
+  /** Random pseudonym, not derived from the student. */
+  alias: string;
+  city: string;
   skills: string[];
   languages: string[];
   want: string;
@@ -36,41 +36,76 @@ export interface Acceptance {
 }
 /** `by` and `ownerId` are member ids: never sent to a browser. Both are absent on posts made before sign-in was required. */
 interface Stored extends Omit<PublicRequest, "accepted"> {
+  /** Arrival day, YYYY-MM-DD. Only on "rapide", and only the administration reads it. */
+  date: string;
+  /** When the author agreed to publish. A post without it is shown to nobody. */
+  consentAt?: string;
   tokenHash: string; ownerId?: string; reviewed?: boolean; hidden?: boolean; reports: string[];
   acceptances: (Omit<Acceptance, "student"> & { by?: string })[];
 }
 
 export class FriendsError extends Error {
-  constructor(public code: "invalid" | "contact_in_public" | "not_found" | "full" | "limit" | "unauthorized" | "own" | "already", public status: number) { super(code); }
+  constructor(public code: "invalid" | "consent" | "contact_in_public" | "not_found" | "full" | "limit" | "unauthorized" | "own" | "already", public status: number) { super(code); }
 }
 
 const dir = () => process.env.RAFIQI_DATA_DIR || path.join(homedir(), ".rafiqi-data");
 const file = () => path.join(dir(), "amitie.json");
-const MAX_REQUESTS = 2000, MAX_ACCEPTANCES = 50;
-const DAY = 86_400_000, KEEP_AFTER_ARRIVAL = 7 * DAY, KEEP_FRIENDSHIP = 180 * DAY;
-/** A pick-up request ends a week after the arrival day, a friendship request after six months. */
+const MAX_REQUESTS = 2000, MAX_ACCEPTANCES = 50, MAX_LISTED = 50;
+const HOUR = 3_600_000, DAY = 24 * HOUR, KEEP_FRIENDSHIP = 180 * DAY;
+/** A pick-up request ends this long after the arrival day is over (24 h unless configured). */
+const arrivalTtl = () => {
+  const h = Number(process.env.RAFIQI_ARRIVAL_TTL_HOURS || 24);
+  return (Number.isFinite(h) && h >= 0 ? h : 24) * HOUR;
+};
+/** An unreadable date counts as expired. A friendship request ends after six months. */
 const isCurrent = (r: Stored, now = Date.now()) =>
-  r.kind === "rapide" ? Date.parse(r.date) + KEEP_AFTER_ARRIVAL > now : Date.parse(r.createdAt) + KEEP_FRIENDSHIP > now;
+  r.kind === "rapide" ? Date.parse(r.date) + DAY + arrivalTtl() > now : Date.parse(r.createdAt) + KEEP_FRIENDSHIP > now;
 
-async function read(): Promise<Stored[]> {
+const alias = () => randomBytes(3).toString("hex").toUpperCase();
+/** Posts made before pseudonyms held a name, a country and a university: all three are erased. */
+function minimize(r: Stored & { name?: string; country?: string; university?: string }): Stored {
+  delete r.name;
+  delete r.country;
+  delete r.university;
+  r.alias ??= alias();
+  r.city ??= "";
+  return r;
+}
+
+async function raw() {
   try {
-    return JSON.parse(await readFile(file(), "utf8")) as Stored[];
+    return await readFile(file(), "utf8");
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return [];
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return undefined;
     throw e;
   }
 }
 
-/** One change at a time, written to a temporary file first so a crash can't leave half a file. */
+/**
+ * One change at a time, written to a temporary file first so a crash can't leave half a file.
+ * Every pass also erases expired posts, with their replies, and migrates old ones.
+ */
 function change<T>(fn: (all: Stored[]) => T): Promise<T> {
   return withLock(dir(), async () => {
-    const all = await read();
-    const out = fn(all);
-    await writeFile(`${file()}.tmp`, JSON.stringify(all), { mode: 0o600 });
-    await rename(`${file()}.tmp`, file());
+    const before = await raw();
+    const all = (JSON.parse(before ?? "[]") as Stored[]).filter((r) => isCurrent(r)).map(minimize);
+    let out: T;
+    try {
+      out = fn(all);
+    } finally {
+      // Also when `fn` refuses: the cleanup above must not wait for a successful request.
+      const after = JSON.stringify(all);
+      if (after !== (before ?? "[]")) {
+        await writeFile(`${file()}.tmp`, after, { mode: 0o600 });
+        await rename(`${file()}.tmp`, file());
+      }
+    }
     return out;
   });
 }
+
+/** Erases what has expired and returns what is left. Also run every hour: src/instrumentation.ts. */
+export const sweep = () => change((all) => all);
 
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const id = () => randomBytes(9).toString("base64url");
@@ -83,9 +118,6 @@ const list = (v: unknown) => {
   if (!Array.isArray(v) || v.length > 20) throw new FriendsError("invalid", 400);
   return [...new Set(v.map((x) => text(x, 50, true)))];
 };
-/** Phone numbers, e-mails and links are kept out of what everyone can read. */
-const CONTACT = /(\+?[\d٠-٩][\d٠-٩\s().-]{7,}[\d٠-٩])|([^\s@]+@[^\s@]+\.[^\s@]+)|(https?:\/\/|www\.|wa\.me|t\.me)/i;
-
 const owns = (r: Stored, token: unknown) =>
   typeof token === "string" && timingSafeEqual(Buffer.from(hash(token)), Buffer.from(r.tokenHash));
 const find = (all: Stored[], reqId: unknown) => {
@@ -94,18 +126,27 @@ const find = (all: Stored[], reqId: unknown) => {
   return r;
 };
 const toPublic = (r: Stored): PublicRequest => ({
-  id: r.id, kind: r.kind, date: r.date, createdAt: r.createdAt, name: r.name, country: r.country, university: r.university,
+  id: r.id, kind: r.kind, createdAt: r.createdAt, alias: r.alias, city: r.city,
   skills: r.skills, languages: r.languages, want: r.want, about: r.about, accepted: r.acceptances.length,
 });
+const listed = (r: Stored, kind: Kind) => r.kind === kind && !r.hidden && !!r.consentAt && (kind !== "rapide" || PICKUP_ENABLED);
+const assertNoLeak = (values: string[]) => {
+  if (leaks(values.join("\n"))) throw new FriendsError("contact_in_public", 400);
+};
 
+/** For signed-in students only: the caller checks the session. */
 export async function listRequests(kind: Kind): Promise<PublicRequest[]> {
-  if (kind === "rapide" && !PICKUP_ENABLED) return [];
-  return (await read()).filter((r) => r.kind === kind && isCurrent(r) && !r.hidden).map(toPublic).reverse().slice(0, 200);
+  return (await sweep()).filter((r) => listed(r, kind)).map(toPublic).reverse().slice(0, MAX_LISTED);
+}
+
+/** All a visitor without a session may know. */
+export async function countRequests(kind: Kind) {
+  return (await sweep()).filter((r) => listed(r, kind)).length;
 }
 
 /** For the administration: everything, including hidden posts. Never the private replies. */
 export async function adminListRequests() {
-  return (await read()).map((r) => ({ ...toPublic(r), reports: r.reports.length, reviewed: r.reviewed === true, hidden: r.hidden === true })).reverse();
+  return (await sweep()).map((r) => ({ ...toPublic(r), date: r.date, visible: !!r.consentAt, reports: r.reports.length, reviewed: r.reviewed === true, hidden: r.hidden === true })).reverse();
 }
 
 /** Moderation is the team's decision: reports alone never hide a post. */
@@ -136,12 +177,13 @@ export function adminRemoveRequest(reqId: string) {
 }
 
 export function createRequest(b: Record<string, unknown>, student: Member) {
+  // Only these fields are kept: a name or a university sent anyway is dropped.
   const data = {
-    name: text(b.name, 60, true), country: text(b.country, 60), university: text(b.university, 120),
-    skills: list(b.skills), languages: list(b.languages), want: text(b.want, 500), about: text(b.about, 800),
+    city: text(b.city, 40), skills: list(b.skills), languages: list(b.languages), want: text(b.want, 500), about: text(b.about, 800),
   };
   if (!data.skills.length) throw new FriendsError("invalid", 400);
-  if (CONTACT.test(Object.values(data).flat().join("\n"))) throw new FriendsError("contact_in_public", 400);
+  assertNoLeak(Object.values(data).flat());
+  if (b.consent !== true) throw new FriendsError("consent", 400);
   const kind = b.kind;
   if (kind !== "rapide" && kind !== "amitie") throw new FriendsError("invalid", 400);
   if (kind === "rapide" && !PICKUP_ENABLED) throw new FriendsError("not_found", 404);
@@ -153,11 +195,22 @@ export function createRequest(b: Record<string, unknown>, student: Member) {
   }
   const token = randomBytes(24).toString("base64url");
   return change((all) => {
-    all.splice(0, all.length, ...all.filter((r) => isCurrent(r)));
     if (all.length >= MAX_REQUESTS) throw new FriendsError("full", 503);
-    const r: Stored = { id: id(), createdAt: new Date().toISOString(), kind, date, ...data, tokenHash: hash(token), ownerId: student.id, reports: [], acceptances: [] };
+    const now = new Date().toISOString();
+    const r: Stored = { id: id(), createdAt: now, consentAt: now, kind, date, alias: alias(), ...data, tokenHash: hash(token), ownerId: student.id, reports: [], acceptances: [] };
     all.push(r);
     return { id: r.id, token };
+  });
+}
+
+/** The author, proven by the token, agrees to show a post made before consent was asked. */
+export function grantConsent(b: Record<string, unknown>) {
+  return change((all) => {
+    const r = find(all, b.id);
+    if (!owns(r, b.token)) throw new FriendsError("not_found", 404);
+    if (b.consent !== true) throw new FriendsError("consent", 400);
+    assertNoLeak([r.city, ...r.skills, ...r.languages, r.want, r.about]);
+    r.consentAt ??= new Date().toISOString();
   });
 }
 
@@ -170,7 +223,7 @@ export function acceptRequest(b: Record<string, unknown>, student: Member) {
   if (!/^\+?[\d\s().-]{9,25}$/.test(a.whatsapp)) throw new FriendsError("invalid", 400);
   return change((all) => {
     const r = find(all, b.id);
-    if (r.hidden || !isCurrent(r) || (r.kind === "rapide" && !PICKUP_ENABLED)) throw new FriendsError("not_found", 404);
+    if (!listed(r, r.kind)) throw new FriendsError("not_found", 404);
     if (r.ownerId === student.id) throw new FriendsError("own", 403);
     if (r.acceptances.some((x) => x.by === student.id)) throw new FriendsError("already", 409);
     if (r.acceptances.length >= MAX_ACCEPTANCES) throw new FriendsError("full", 409);
@@ -178,9 +231,16 @@ export function acceptRequest(b: Record<string, unknown>, student: Member) {
   });
 }
 
+/** The author's own post, as others see it, and whether it still waits for their consent. */
+export async function ownRequest(b: Record<string, unknown>) {
+  const r = find(await sweep(), b.id);
+  if (!owns(r, b.token)) throw new FriendsError("not_found", 404);
+  return { request: toPublic(r), needsConsent: !r.consentAt };
+}
+
 /** Only the holder of the post's token. A signed-in holder of an older post is recorded as its owner. */
 export async function acceptancesFor(b: Record<string, unknown>, student?: Member): Promise<Acceptance[]> {
-  const r = find(await read(), b.id);
+  const r = find(await sweep(), b.id);
   if (!owns(r, b.token)) throw new FriendsError("not_found", 404);
   if (student && !r.ownerId) await change((all) => { const x = find(all, r.id); x.ownerId ??= student.id; });
   return r.acceptances.map(({ id, at, name, whatsapp, message, by }) => ({ id, at, name, whatsapp, message, student: !!by }));

@@ -10,7 +10,7 @@ import type { AdminTicket, Announcement } from "@/server/desk/store";
 import type { PublicRequest } from "@/server/friends/store";
 import type { AdminMember } from "@/server/desk/members";
 
-type Data = { offers: StoredOffer[]; members: AdminMember[]; tickets: AdminTicket[]; announcements: Announcement[]; requests: (PublicRequest & { reports: number; reviewed: boolean; hidden: boolean })[] };
+type Data = { offers: StoredOffer[]; members: AdminMember[]; tickets: AdminTicket[]; announcements: Announcement[]; requests: (PublicRequest & { date: string; visible: boolean; reports: number; reviewed: boolean; hidden: boolean })[] };
 type Tab = "tickets" | "members" | "announcements" | "rafiq";
 type Act = (body: Record<string, unknown>) => Promise<boolean>;
 
@@ -374,10 +374,11 @@ function Rafiq({ items, act }: { items: Data["requests"]; act: Act }) {
       {items.map((r) => (
         <li key={r.id} className={`rounded-[28px] bg-white p-5 shadow-e2 ${r.reports ? "ring-2 ring-danger-600" : ""}`}>
           <p className="text-xs font-bold uppercase tracking-wide text-ink-500">{r.kind === "rapide" ? `Accueil à l'aéroport · ${r.date}` : "Amitié"} · {when(r.createdAt)}</p>
-          <h3 className="mt-1 font-display text-xl font-semibold" dir="auto">{r.name}</h3>
-          <p className="text-sm text-ink-700" dir="auto">{[r.country, r.university].filter(Boolean).join(" · ")}</p>
+          <h3 className="mt-1 font-display text-xl font-semibold">Étudiant·e {r.alias}</h3>
+          <p className="text-sm text-ink-700" dir="auto">{[r.city, ...r.languages].filter(Boolean).join(" · ")}</p>
+          {r.want && <p className="mt-2 break-words text-sm" dir="auto">{r.want}</p>}
           {r.about && <p className="mt-2 whitespace-pre-wrap break-words text-sm" dir="auto">{r.about}</p>}
-          <p className="mt-2 text-sm font-semibold">{r.accepted} réponse(s){r.reports ? ` · ${r.reports} signalement(s)` : ""}{r.hidden ? " · masquée" : ""}</p>
+          <p className="mt-2 text-sm font-semibold">{r.accepted} réponse(s){r.reports ? ` · ${r.reports} signalement(s)` : ""}{r.hidden ? " · masquée" : ""}{r.visible ? "" : " · en attente du consentement"}</p>
           {(r.hidden || (r.reports > 0 && !r.reviewed)) && <button type="button" className={`${btnGhost} -ms-3 mt-1`} onClick={() => void act({ op: "keepRequest", id: r.id })}>{r.hidden ? "Remettre en ligne" : "Garder en ligne"}</button>}
           {!r.hidden && <button type="button" className={`${btnGhost} -ms-3 mt-1`} onClick={() => void act({ op: "hideRequest", id: r.id })}>Masquer</button>}
           <button type="button" className={`${btnGhost} -ms-3 mt-1 !text-danger-600`} onClick={() => { if (window.confirm("Supprimer définitivement cette publication ?")) void act({ op: "removeRequest", id: r.id }); }}>Supprimer</button>

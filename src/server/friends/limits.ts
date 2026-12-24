@@ -5,13 +5,16 @@ import path from "node:path";
 import { withLock } from "./lock";
 
 /** Limits kept on disk, so a restart or a second server process does not reset them. */
-export type Action = "create" | "accept" | "report";
+export type Action = "create" | "accept" | "report" | "list" | "count";
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 /** Per student, then per address. Many students share one campus address, so that one is wider. */
 export const LIMITS: Record<Action, { window: number; account: number; address: number }> = {
   create: { window: DAY, account: 5, address: 50 },
   accept: { window: HOUR, account: 10, address: 60 },
   report: { window: HOUR, account: 10, address: 40 },
+  // Reading: enough for normal use, too slow to copy the list again and again.
+  list: { window: HOUR, account: 60, address: 600 },
+  count: { window: HOUR, account: 120, address: 120 },
 };
 
 const dir = () => process.env.RAFIQI_DATA_DIR || path.join(homedir(), ".rafiqi-data");
