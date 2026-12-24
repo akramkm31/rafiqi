@@ -11,7 +11,7 @@ import { CardCropper } from "@/features/verification/components/CardCropper";
 import { readCardText } from "@/features/verification/ocr/readCard";
 import { decodeStill } from "@/features/verification/qrDecode";
 import { useCamera } from "@/features/verification/useCamera";
-import { CardReadError, mergeReadings, readCardWithAi } from "@/features/verification/cardAi";
+import { CardReadError, cardAiAvailable, mergeReadings, readCardWithAi } from "@/features/verification/cardAi";
 import { useCardWatch } from "@/features/verification/useCardWatch";
 import { useQrLoop } from "@/features/verification/useQrLoop";
 import type { Lang } from "@/lib/types";
@@ -24,6 +24,10 @@ const UI = {
   auto: L("La photo se prend toute seule.", "The photo takes itself.", "تُلتقط الصورة تلقائياً."),
   drop: L("ou glisse une photo ici", "or drop a photo here", "أو اسحب صورة إلى هنا"),
   native: L("Prendre avec l'appareil photo", "Use the phone's camera app", "التقاط بكاميرا الهاتف"),
+  askTitle: L("Envoyer la photo pour la lire ?", "Send the photo to be read?", "هل نرسل الصورة لقراءتها؟"),
+  askText: L("La lecture est plus précise si la photo entière de ta carte est envoyée à My Rafiqi, puis lue par une IA (Claude, d'Anthropic, hors d'Algérie). My Rafiqi ne garde pas la photo. Tu peux refuser : la carte sera lue sur cet appareil, avec plus d'erreurs possibles.", "Reading is more accurate if the whole photo of your card is sent to My Rafiqi and read by an AI (Claude, by Anthropic, outside Algeria). My Rafiqi does not keep the photo. You can say no: the card is then read on this device, with more possible mistakes.", "تكون القراءة أدق إذا أُرسلت صورة بطاقتك كاملة إلى رفيقي ثم قرأها ذكاء اصطناعي (Claude من Anthropic، خارج الجزائر). لا يحتفظ رفيقي بالصورة. يمكنك الرفض: تُقرأ البطاقة على هذا الجهاز مع احتمال أخطاء أكثر."),
+  askYes: L("Oui, envoyer la photo", "Yes, send the photo", "نعم، أرسل الصورة"),
+  askNo: L("Non, lire sur mon appareil", "No, read it on my device", "لا، اقرأها على جهازي"),
   close: L("Fermer la caméra", "Close the camera", "إغلاق الكاميرا"),
   tips: [
     L("Carte entière", "Whole card", "البطاقة كاملة"),
@@ -46,7 +50,8 @@ function loadImage(file: File): Promise<HTMLImageElement> {
 
 /**
  * Card scanner: QR code, and the printed text when the QR does not say who the student is.
- * The photo is sent to Claude through /api/card and read by the on-device OCR as a second opinion.
+ * The on-device OCR always reads the photo. It is also sent to Claude through /api/card, but only if the student
+ * agrees, asked again for every new photo. Without a Claude API key on the server, nothing is asked or sent.
  * The camera starts only after an explicit click.
  */
 export function QrScanner({ lang, onResult, onUseForm }: { lang: Lang; onResult: (raw: string, printed?: CardFields, review?: { check?: (keyof CardFields)[]; ocrOnly?: boolean }) => void; onUseForm: () => void }) {
@@ -58,6 +63,12 @@ export function QrScanner({ lang, onResult, onUseForm }: { lang: Lang; onResult:
   const [aiError, setAiError] = useState<"aiDown" | "aiLimit" | null>(null);
   /** The frozen photo waiting to be cropped. */
   const [shot, setShot] = useState<{ id: number; picture: HTMLCanvasElement; guide?: Quad; fromCamera: boolean; found: boolean } | null>(null);
+  /** The answer to "send this photo?" for the photo on screen; undefined until the student chooses. */
+  const [sendOk, setSendOk] = useState<boolean>();
+  /** Whether the server can read cards with Claude. Until it says yes, photos stay on the device. */
+  const [aiOn, setAiOn] = useState(false);
+  /** What to read once they have chosen. */
+  const [ask, setAsk] = useState<{ picture: HTMLCanvasElement; corners: Quad; known: string } | null>(null);
   const job = useRef<AbortController | null>(null);
   const [over, setOver] = useState(false); // a file is being dragged over the drop area
   const { video, phase, torch, start: startCamera, stop, toggleTorch, snapshot } = useCamera(setMsg);
@@ -66,6 +77,12 @@ export function QrScanner({ lang, onResult, onUseForm }: { lang: Lang; onResult:
     job.current?.abort();
     job.current = null;
     setReading(null);
+  }, []);
+
+  useEffect(() => {
+    const check = new AbortController();
+    void cardAiAvailable(check.signal).then(setAiOn);
+    return () => check.abort();
   }, []);
 
   // Leaving the screen stops the OCR engines too.
@@ -104,16 +121,34 @@ export function QrScanner({ lang, onResult, onUseForm }: { lang: Lang; onResult:
   const start = () => {
     cancelReading();
     setShot(null);
+    setAsk(null);
     setMsg(null);
     setQr("");
     void startCamera();
   };
 
+  /** Reads on this device only. Alone, so it gets more time than as a second opinion. */
+  const readHere = (picture: HTMLCanvasElement, corners: Quad, known: string) =>
+    void run(async (signal) => {
+      setAiError(null);
+      const fields = await readCardText(straighten(picture, corners), { signal: AbortSignal.any([signal, AbortSignal.timeout(90_000)]), onProgress: setReading });
+      signal.throwIfAborted();
+      if (hasIdentity(fields) || known) return onResult(known, fields, { ocrOnly: true });
+      setMsg("sc.noCard");
+    }, "sc.ocrFailed");
+
+  const read = (picture: HTMLCanvasElement, corners: Quad, known: string, choice: boolean | undefined) => {
+    if (choice === undefined && aiOn) return setAsk({ picture, corners, known });
+    setAsk(null);
+    if (choice) readBoth(picture, corners, known);
+    else readHere(picture, corners, known);
+  };
+
   /**
-   * Claude reads the whole photo while the on-device OCR reads the straightened card; the two are compared.
+   * Only after the student agreed. Claude reads the whole photo while the on-device OCR reads the straightened card; the two are compared.
    * The OCR is only a second opinion, so it gets a time limit.
    */
-  const readBoth = (picture: HTMLCanvasElement, corners: Quad, known = qr) =>
+  const readBoth = (picture: HTMLCanvasElement, corners: Quad, known: string) =>
     void run(async (signal) => {
       setAiError(null);
       const ocrJob = readCardText(straighten(picture, corners), { signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]), onProgress: setReading })
@@ -134,12 +169,13 @@ export function QrScanner({ lang, onResult, onUseForm }: { lang: Lang; onResult:
       setMsg("sc.noCard");
     }, "sc.ocrFailed");
 
-  /** Freeze the picture. When the card's outline is known, reading starts at once; the corners stay adjustable. */
+  /** Freeze the picture and ask how to read it; the corners stay adjustable. */
   const freeze = (picture: HTMLCanvasElement, corners: Quad | null, fallback: Quad | undefined, fromCamera: boolean, known: string) => {
     setShot({ id: Date.now(), picture, guide: corners ?? fallback, fromCamera, found: !!corners });
     // An imported picture with no outline to find is usually the card itself, edge to edge.
     const whole: Quad = [{ x: 0, y: 0 }, { x: picture.width, y: 0 }, { x: picture.width, y: picture.height }, { x: 0, y: picture.height }];
-    readBoth(picture, corners ?? fallback ?? whole, known);
+    setSendOk(undefined);
+    read(picture, corners ?? fallback ?? whole, known, undefined);
   };
 
   const capture = (seen?: Quad) => {
@@ -158,6 +194,7 @@ export function QrScanner({ lang, onResult, onUseForm }: { lang: Lang; onResult:
   const fromFile = (file: File) => {
     stop();
     setShot(null);
+    setAsk(null);
     setQr("");
     void run(async (signal) => {
       const img = await loadImage(file).catch(() => null);
@@ -170,6 +207,14 @@ export function QrScanner({ lang, onResult, onUseForm }: { lang: Lang; onResult:
       const picture = turned(img, 0, 2000);
       freeze(picture, findCard(picture), undefined, false, code ?? "");
     }, "sc.ocrFailed");
+  };
+
+  const retake = () => {
+    if (shot?.fromCamera) return start();
+    setShot(null);
+    setAsk(null);
+    setMsg(null);
+    setQr("");
   };
 
   const active = phase !== "idle";
@@ -246,11 +291,26 @@ export function QrScanner({ lang, onResult, onUseForm }: { lang: Lang; onResult:
       </div>
       </div>
 
-      {shot && (
+      {ask && !busy && (
+        <section aria-labelledby="card-ask" className="rounded-2xl border-2 border-brand-200 bg-brand-50 p-4">
+          <h3 id="card-ask" className="font-display text-lg font-semibold">{UI.askTitle[lang]}</h3>
+          <p className="mt-1 text-sm">{UI.askText[lang]}</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            {[true, false].map((choice) => (
+              <button key={String(choice)} type="button" className={`${btnSecondary} !rounded-xl`} onClick={() => { setSendOk(choice); read(ask.picture, ask.corners, ask.known, choice); }}>
+                {UI[choice ? "askYes" : "askNo"][lang]}
+              </button>
+            ))}
+            <button type="button" className={btnGhost} onClick={retake}>{ts(lang, "cr.retake")}</button>
+          </div>
+        </section>
+      )}
+
+      {shot && !ask && (
         <CardCropper
           key={shot.id}
-          lang={lang} picture={shot.picture} start={shot.guide} found={shot.found} busy={busy} onRead={(picture, corners) => readBoth(picture, corners)}
-          onRetake={() => { if (shot.fromCamera) start(); else { setShot(null); setMsg(null); setQr(""); } }}
+          lang={lang} picture={shot.picture} start={shot.guide} found={shot.found} busy={busy} onRead={(picture, corners) => read(picture, corners, qr, sendOk)}
+          onRetake={retake}
         />
       )}
 

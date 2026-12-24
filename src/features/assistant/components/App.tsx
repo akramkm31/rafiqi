@@ -6,6 +6,7 @@ import { t } from "@/i18n/copy";
 import { ACCESS, ACCESS_HELP, ACCESS_NONE, LIVING, OFFERING, SEEKING, STUDY_LANG, optionsFor } from "@/features/assistant/data";
 import { aiHistory, askAssistant, staysOnDevice } from "@/features/assistant/ai";
 import { extractNext, extractOptions } from "@/features/assistant/extract";
+import { isReport } from "@/features/assistant/sensitive";
 import { dashboardRoute, filledCount, initialState, nextStep, prefillFromAccount, progress, reducer } from "@/features/assistant/flow";
 import { loadAccount } from "@/lib/account";
 import { clearFlow, detectLang, loadFlow, saveFlow } from "@/lib/storage";
@@ -103,7 +104,7 @@ export function App() {
 
   const sendText = async (text: string) => {
     if (step === "accessHelp") applyHelp(extractOptions(text, ACCESS_HELP));
-    if (step === "next" && extractNext(text) === "safe") setSafeOpen(true);
+    if (isReport(text) || (step === "next" && extractNext(text) === "safe")) setSafeOpen(true);
     if (staysOnDevice(step, text)) return dispatch({ type: "TEXT", text });
 
     const request = new AbortController();

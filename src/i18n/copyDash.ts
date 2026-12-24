@@ -87,7 +87,7 @@ const fr = {
   "p.export": "Exporter mes données",
   "p.delete": "Supprimer mes données",
   "p.deleteConfirm": "Supprimer définitivement mes données ?",
-  "p.deleteText": "Ton profil, ton parcours et tes réglages seront effacés de cet appareil, ainsi que l'accès à tes demandes envoyées. Pour les effacer du serveur, écris d'abord à l'équipe. Cette action est définitive.",
+  "p.deleteText": "Ton profil, ton parcours et tes réglages seront effacés de cet appareil, ainsi que l'accès à tes demandes envoyées. Tes demandes d'amitié publiées seront retirées du site. Tes messages d'aide et tes réponses aux demandes des autres restent sur le serveur : pour les effacer, écris d'abord à l'équipe. Cette action est définitive.",
   "p.deleteYes": "Oui, tout supprimer",
   "p.cancel": "Annuler",
   "p.data": "Tes données",
@@ -148,7 +148,7 @@ const en: Dict = {
   "p.where": "Your profile stays on this device. Help messages and reports you send are kept on My Rafiqi's server.",
   "p.edit": "Edit with the assistant", "p.export": "Export my data", "p.delete": "Delete my data",
   "p.deleteConfirm": "Delete my data permanently?",
-  "p.deleteText": "Your profile, journey and settings will be erased from this device, along with access to the requests you sent. To erase those from the server, write to the team first. This can't be undone.",
+  "p.deleteText": "Your profile, journey and settings will be erased from this device, along with access to the requests you sent. Your published friendship requests will be taken off the site. Your help messages and your replies to other people's requests stay on the server: to erase them, write to the team first. This can't be undone.",
   "p.deleteYes": "Yes, delete everything", "p.cancel": "Cancel", "p.data": "Your data",
 
   "x.noProfile": "Get to know the assistant first.", "x.noProfileText": "Your space is built from your answers. It takes two minutes.",
@@ -201,7 +201,7 @@ const ar: Dict = {
   "p.where": "يبقى ملفك على هذا الجهاز. أما رسائل المساعدة والبلاغات التي ترسلها فتُحفظ على خادم رفيقي.",
   "p.edit": "التعديل مع المساعد", "p.export": "تصدير بياناتي", "p.delete": "حذف بياناتي",
   "p.deleteConfirm": "حذف بياناتي نهائياً؟",
-  "p.deleteText": "سيتم مسح ملفك ومسارك وإعداداتك من هذا الجهاز، ومعها الوصول إلى طلباتك المرسلة. لمسحها من الخادم راسل الفريق أولاً. لا يمكن التراجع.",
+  "p.deleteText": "سيتم مسح ملفك ومسارك وإعداداتك من هذا الجهاز، ومعها الوصول إلى طلباتك المرسلة. ستُسحب طلبات الصداقة المنشورة من الموقع. تبقى رسائل المساعدة وردودك على طلبات الآخرين على الخادم: لمسحها راسل الفريق أولاً. لا يمكن التراجع.",
   "p.deleteYes": "نعم، احذف كل شيء", "p.cancel": "إلغاء", "p.data": "بياناتك",
 
   "x.noProfile": "تعرّف أولاً على المساعد.", "x.noProfileText": "يُبنى فضاؤك من إجاباتك. يستغرق ذلك دقيقتين.",

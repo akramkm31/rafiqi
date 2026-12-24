@@ -1,4 +1,5 @@
 import { COUNTRIES, FIELDS, WILAYAS, type Option } from "@/features/assistant/data";
+import { isReport, isSensitive } from "@/features/assistant/sensitive";
 import type { Arrival, NextChoice, Origin, Role } from "@/lib/types";
 
 /**
@@ -38,7 +39,7 @@ export function extractName(text: string, asking: boolean): string | undefined {
     /(?:je m['’]?appelle|moi c['’]?est|mon pr[eé]nom (?:c['’]?est|est)|mon nom (?:c['’]?est|est)|my name is|i am called|call me|اسمي|انا اسمي)\s+([\p{L}][\p{L}'’-]*)/iu,
   );
   if (m) return cap(m[1]);
-  if (!asking) return undefined;
+  if (!asking || isSensitive(text)) return undefined; // "je suis malade" is not a name
   const stripped = clean
     .replace(/^(?:salut|bonjour|bonsoir|hello|hi|hey|salam)[,!.\s]*/i, "")
     .replace(/^(?:je suis|c['’]?est|moi,?|i am|i['’]m|أنا)\s+/i, "")
@@ -112,6 +113,8 @@ export function extractArrival(text: string): Arrival | undefined {
 
 export function extractNext(text: string): NextChoice | undefined {
   const n = norm(text);
+  // First: "mon rafiq me harcèle" asks for help, not for a rafiq.
+  if (isReport(text)) return "safe";
   if (/rafiq|jumel|match|رفيق/.test(n)) return "match";
   if (/guide|demarche|pas a pas|step by step|ارشد/.test(n)) return "guide";
   if (/discrimin|confidenti|harcel|racis|securise|تمييز/.test(n)) return "safe";

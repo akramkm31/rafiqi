@@ -1,8 +1,9 @@
 import "server-only";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FOOD_LIMIT, OTHER_LIMIT, overpassQuery, toPlaces, type Box, type OsmElement, type PlacesResponse } from "./places";
+import { createLimiter } from "@/server/limit";
 import { fromSnapshot } from "./snapshot.server";
 
 /**
@@ -24,6 +25,10 @@ const HEDGE_MS = 5_000;
 const DEADLINE_MS = 45_000;
 const FRESH_MS = 24 * 3600_000;
 const MAX_ENTRIES = 200;
+/** Downloads at the same time, and new areas per hour: the public map servers are shared and free. */
+const MAX_PENDING = 6;
+const newAreas = createLimiter(300, 3600_000);
+const MAX_FILES = 2000;
 const DISK = join(tmpdir(), "rafiqi-places");
 
 type Entry = { at: number; data: Omit<PlacesResponse, "stale"> };
@@ -55,6 +60,7 @@ async function fromDisk(key: string): Promise<Entry | undefined> {
 async function toDisk(key: string, entry: Entry) {
   try {
     await mkdir(DISK, { recursive: true });
+    if ((await readdir(DISK)).length >= MAX_FILES) return; // memory still holds it
     await writeFile(`${file(key)}.tmp`, JSON.stringify(entry));
     await rename(`${file(key)}.tmp`, file(key));
   } catch (e) {
@@ -137,6 +143,7 @@ async function refresh(key: string, box: Box): Promise<Entry> {
 function update(key: string, box: Box): Promise<Entry> {
   let job = pending.get(key);
   if (!job) {
+    if (pending.size >= MAX_PENDING || !newAreas.take("all")) return Promise.reject(new Error("Too many map searches at once"));
     job = refresh(key, box).finally(() => pending.delete(key));
     pending.set(key, job);
   }

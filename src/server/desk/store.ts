@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import type { NewTicket, Receipt, TicketKind, TicketStatus, TicketView } from "@/features/support/schema";
@@ -34,10 +34,17 @@ export class DeskError extends Error {
 const dir = () => process.env.RAFIQI_DATA_DIR || path.join(homedir(), ".rafiqi-data");
 const file = () => path.join(dir(), "desk.json");
 const MAX_TICKETS = 20_000, MAX_THREAD = 200;
+/** Places only urgent requests may use, so ordinary ones can never fill the box for a harassment report. */
+const URGENT_RESERVE = 5_000;
 
+let cached: { stamp: string; data: Data } | undefined;
+/** Parsed again only when the file has changed. Callers other than change() must not modify the result. */
 async function read(): Promise<Data> {
   try {
-    return JSON.parse(await readFile(file(), "utf8")) as Data;
+    const s = await stat(file());
+    const stamp = `${file()}:${s.ino}:${s.mtimeMs}:${s.size}`;
+    if (cached?.stamp !== stamp) cached = { stamp, data: JSON.parse(await readFile(file(), "utf8")) as Data };
+    return cached.data;
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === "ENOENT") return { tickets: [], announcements: [] };
     throw e;
@@ -49,6 +56,7 @@ let queue: Promise<unknown> = Promise.resolve();
 function change<T>(fn: (data: Data) => T): Promise<T> {
   const run = queue.then(async () => {
     const data = await read();
+    cached = undefined; // fn edits this copy: never serve it unless it was written
     const out = fn(data);
     await mkdir(dir(), { recursive: true });
     await writeFile(`${file()}.tmp`, JSON.stringify(data), { mode: 0o600 });
@@ -66,11 +74,12 @@ const now = () => new Date().toISOString();
 export function createTicket(input: { kind: TicketKind; category: string; message: string; name?: string; contact?: string; lang: NewTicket["lang"] }): Promise<Receipt> {
   const token = randomBytes(32).toString("base64url");
   return change((d) => {
-    if (d.tickets.length >= MAX_TICKETS) throw new DeskError("full", 503);
+    const urgent = input.kind === "harassment" || input.category === "safety";
+    if (d.tickets.length >= (urgent ? MAX_TICKETS : MAX_TICKETS - URGENT_RESERVE)) throw new DeskError("full", 503);
     const at = now();
     const t: StoredTicket = {
       id: randomUUID(), tokenHash: sha(token).toString("hex"), kind: input.kind, category: input.category,
-      status: "sent", urgent: input.kind === "harassment" || input.category === "safety",
+      status: "sent", urgent,
       name: input.name, contact: input.contact, lang: input.lang, createdAt: at, updatedAt: at,
       thread: [{ fromTeam: false, body: input.message, at }],
     };

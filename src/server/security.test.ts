@@ -1,0 +1,160 @@
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, expect, it, vi } from "vitest";
+vi.mock("next/server", () => ({ connection: async () => {} }));
+const dir = mkdtempSync(path.join(tmpdir(), "raf-"));
+process.env.RAFIQI_DATA_DIR = dir;
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+const file = (n: string) => path.join(dir, n);
+const json = (n: string) => JSON.parse(readFileSync(file(n), "utf8"));
+const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
+const input = (x = {}) => ({ kind: "amitie", name: "N", skills: ["x"], languages: [], ...x });
+
+const student = (id: string) => ({ id, matricule: id, birthDate: "2001-02-03" });
+
+it("friends: privacy and expiry", async () => {
+  const f = await import("@/server/friends/store");
+  const r = await f.createRequest(input(), student("owner"));
+  await f.acceptRequest({ id: r.id, name: "B", whatsapp: "0550000000" }, student("b"));
+  const got = await f.acceptancesFor(r);
+  expect(got).toHaveLength(1); expect(got[0]).not.toHaveProperty("by");
+  expect((await f.listRequests("amitie"))[0]).not.toHaveProperty("ownerId");
+  const all = json("amitie.json"); writeFileSync(file("amitie.json"), JSON.stringify([{ ...all[0], id: "old", createdAt: daysAgo(181) }, ...all]));
+  expect(await f.listRequests("amitie")).toHaveLength(1);
+  await f.createRequest(input(), student("owner")); expect(json("amitie.json")).toHaveLength(2);
+});
+it("friends: reports never hide a post; only the team does, and can undo it", async () => {
+  const f = await import("@/server/friends/store");
+  writeFileSync(file("amitie.json"), "[]");
+  const r = await f.createRequest(input(), student("owner"));
+  for (const who of ["1", "2", "3", "4", "5"]) await f.reportRequest({ id: r.id }, student(who));
+  expect(await f.listRequests("amitie")).toHaveLength(1);
+  expect(await f.adminHideRequest(r.id)).toBe(true); expect(await f.adminHideRequest("no")).toBe(false);
+  expect(await f.listRequests("amitie")).toHaveLength(0);
+  await expect(f.acceptRequest({ id: r.id, name: "B", whatsapp: "0550000000" }, student("b"))).rejects.toMatchObject({ code: "not_found" });
+  expect(await f.adminKeepRequest(r.id)).toBe(true); expect(await f.adminKeepRequest("no")).toBe(false);
+  expect(await f.listRequests("amitie")).toHaveLength(1);
+});
+it("desk: urgent reserve, cache stays right", async () => {
+  const t = { id: "", tokenHash: "0".repeat(64), kind: "help", category: "other", status: "sent", lang: "fr", thread: [] };
+  writeFileSync(file("desk.json"), JSON.stringify({ tickets: Array.from({ length: 15000 }, (_, i) => ({ ...t, id: String(i) })), announcements: [] }));
+  const d = await import("@/server/desk/store");
+  await expect(d.createTicket({ kind: "help", category: "other", message: "hello", lang: "fr" })).rejects.toMatchObject({ code: "full" });
+  const rec = await d.createTicket({ kind: "harassment", category: "other", message: "hello", lang: "fr" });
+  await d.teamReply(rec.id, "yes");
+  expect((await d.ticketsFor([rec]))[0].thread).toHaveLength(2);
+  await expect(d.teamReply("nope", "x")).rejects.toMatchObject({ code: "unknown" });
+  await d.announcements(); 
+  const parse = vi.spyOn(JSON, "parse");
+  await d.announcements();
+  expect(parse).not.toHaveBeenCalled(); // unchanged file: not read again
+  parse.mockRestore();
+});
+it("admin: individual account, second factor, closed without configuration, sessions", async () => {
+  const { hashCode } = await import("@/server/auth/codes");
+  const { codeAt, newSecret, STEP_SECONDS } = await import("@/server/auth/totp");
+  const { POST, GET } = await import("@/app/api/desk/admin/route");
+  const req = (b: unknown, cookie = "") => new Request("http://x.test/", { method: "POST", body: JSON.stringify(b), headers: { cookie } });
+  const get = async (cookie: string) => (await GET(new Request("http://x.test/", { headers: { cookie } }))).status;
+  const totp = newSecret(), password = await hashCode("ABCDE-FGHJK");
+  const step = () => Math.floor(Date.now() / 1000 / STEP_SECONDS);
+  const login = (x = {}, at = step()) => POST(req({ op: "login", id: "amel", password: "ABCDE-FGHJK", otp: codeAt(totp, at), ...x }));
+  const cookieOf = (r: Response) => r.headers.get("set-cookie")!.split(";")[0];
+
+  vi.stubEnv("RAFIQI_ADMINS", "");
+  expect((await login()).status).toBe(503);
+  vi.stubEnv("RAFIQI_ADMINS", JSON.stringify([{ id: "amel", password }])); // no second factor
+  expect((await login()).status).toBe(503);
+
+  const config = JSON.stringify([{ id: "amel", password, totp }]);
+  vi.stubEnv("RAFIQI_ADMINS", config);
+  expect((await login({ password: "wrong" })).status).toBe(401);
+  expect((await login({ otp: "" })).status).toBe(401);
+  expect((await login({ id: "other" })).status).toBe(401);
+  const at = step();
+  const first = await login({}, at);
+  expect(first.status).toBe(200);
+  expect((await login({}, at)).status).toBe(401); // the same code a second time
+  const a = cookieOf(first), b = cookieOf(await login({}, at + 1));
+  expect(await get(a)).toBe(200);
+  expect((await POST(req({ op: "announce", title: "T", body: "SECRET" }, a))).status).toBe(200);
+  await POST(req({ op: "logout" }, a));
+  expect(await get(a)).toBe(401);
+  expect(await get(b)).toBe(200);
+  expect(await get(b.replace(".amel.", ".other."))).toBe(401);
+
+  vi.stubEnv("RAFIQI_ADMINS", JSON.stringify([{ id: "amel", password: await hashCode("NEWCODE"), totp }]));
+  expect(await get(b)).toBe(401); // a changed code ends the session
+  vi.stubEnv("RAFIQI_ADMINS", "");
+  expect(await get(b)).toBe(401);
+  vi.unstubAllEnvs();
+
+  const log = readFileSync(file("desk-audit.log"), "utf8");
+  expect(log).toContain('"admin":"amel"');
+  expect(log).toContain("announce");
+  expect(log).toContain("logout");
+  expect(log).not.toMatch(/SECRET|ABCDE/);
+});
+it("limiter: a full table never lifts a recent lock", async () => {
+  const { createLimiter } = await import("@/server/limit");
+  const l = createLimiter(1, 1000, 3);
+  for (const k of ["x", "a", "b"]) l.take(k, 0);
+  expect(l.take("x", 2)).toBe(false);
+  l.take("c", 3); // makes room by dropping the oldest key only
+  expect(l.take("b", 4)).toBe(false);
+  expect(l.take("b", 2000)).toBe(true);
+});
+it("AI budgets: one address cannot use the whole day, cards are counted apart", async () => {
+  const { chatBudget, cardBudget } = await import("@/server/assistant/rateLimit");
+  let n = 0;
+  for (let i = 0; i < 3000; i++) if (chatBudget.client("one", i * 20_000)) n++;
+  expect(n).toBe(400);
+  expect(cardBudget.client("one")).toBe(true);
+});
+it("members: parallel guesses cannot pass the limit", async () => {
+  writeFileSync(file("members.json"), JSON.stringify([{ id: "1", matricule: "TEST1234", birthDate: "2005-03-04", firstName: "A" }]));
+  const { POST } = await import("@/app/api/members/route");
+  const guess = (birthDate: string) => POST(new Request("http://x.test/", { method: "POST", body: JSON.stringify({ matricule: "TEST1234", birthDate }) }));
+  expect((await guess("2005-03-04")).status).toBe(200);
+  const all = await Promise.all(Array.from({ length: 100 }, () => guess("1999-01-01")));
+  expect(all.filter((r) => r.status === 401)).toHaveLength(8);
+});
+it("card and chat: a refused request is never read, and junk does not use everyone's budget", async () => {
+  vi.stubEnv("ANTHROPIC_API_KEY", "test-only");
+  const { cardBudget } = await import("@/server/assistant/rateLimit");
+  const total = vi.spyOn(cardBudget, "total");
+  for (const path of ["card", "assistant"] as const) {
+    const { POST } = path === "card" ? await import("@/app/api/card/route") : await import("@/app/api/assistant/route");
+    const send = () => new Request(`http://localhost/api/${path}`, { method: "POST", headers: { "x-forwarded-for": "9.9.9.9" }, body: "junk" });
+    let status = 400;
+    for (let i = 0; i < 41 && status === 400; i++) status = (await POST(send())).status;
+    expect(status).toBe(429);
+    const refused = send();
+    expect((await POST(refused)).status).toBe(429);
+    expect(refused.bodyUsed).toBe(false);
+  }
+  expect(total).not.toHaveBeenCalled();
+  vi.unstubAllEnvs();
+});
+it("card: no photo reaches Claude without the student's consent", async () => {
+  vi.stubEnv("ANTHROPIC_API_KEY", "test-only");
+  const claude = await import("@/server/card/claude");
+  const read = vi.spyOn(claude, "readCardImage").mockRejectedValue(new Error("must not be called"));
+  const { POST } = await import("@/app/api/card/route");
+  const image = "/9j/" + "A".repeat(200);
+  for (const [i, consent] of [undefined, false, "true", 1].entries()) {
+    const res = await POST(new Request("http://localhost/api/card", { method: "POST", headers: { "x-forwarded-for": `7.7.7.${i}` }, body: JSON.stringify({ consent, image }) }));
+    expect(res.status).toBe(400);
+  }
+  expect(read).not.toHaveBeenCalled();
+  read.mockRestore();
+  vi.unstubAllEnvs();
+});
+it("chat: an earlier sensitive message sent as context is refused too", async () => {
+  vi.stubEnv("ANTHROPIC_API_KEY", "test-only");
+  const { POST } = await import("@/app/api/assistant/route");
+  const body = { text: "Oran", step: "place", lang: "fr", history: [{ student: "mon rafiq me harcèle", assistant: "" }] };
+  expect((await POST(new Request("http://localhost/api/assistant", { method: "POST", headers: { "x-forwarded-for": "8.8.4.4" }, body: JSON.stringify(body) }))).status).toBe(400);
+  vi.unstubAllEnvs();
+});

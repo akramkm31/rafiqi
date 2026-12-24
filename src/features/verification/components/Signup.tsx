@@ -27,7 +27,7 @@ const UI = {
     branch: L("Branche", "Branch", "الفرع"),
     birthDate: L("Date de naissance", "Date of birth", "تاريخ الميلاد"),
   },
-  ocrOnly: L("L'IA n'a pas répondu : lu par l'OCR seul, moins précis. Vérifie chaque case.", "The AI did not answer: read by OCR only, less accurate. Check every box.", "لم يُجب الذكاء الاصطناعي: القراءة بـ OCR فقط وهي أقل دقة. تحقق من كل خانة."),
+  ocrOnly: L("Carte lue sur cet appareil seulement, moins précis. Vérifie chaque case.", "Card read on this device only, less accurate. Check every box.", "قُرئت البطاقة على هذا الجهاز فقط، وهذا أقل دقة. تحقق من كل خانة."),
   names: {
     lastName: L("Nom (en français)", "Last name (in French)", "اللقب (بالفرنسية)"),
     firstName: L("Prénom (en français)", "First name (in French)", "الاسم (بالفرنسية)"),

@@ -37,7 +37,8 @@ The command prints a personal code and an authenticator key once. Add the key to
 
 - Roles: `support` and `editor` see help and obstacles (not harassment), `moderator` also sees confidential reports, `super` sees everything.
 - Every read, reply and closing is written to `audit_log`.
-- There is no e-mail or push alert yet: someone has to open the inbox. The SOS button still stays on the device.
+- There is no e-mail or push alert yet: someone has to open the inbox. The SOS screen only offers calls, an SMS to a trusted person and the card to show: it alerts nobody on the team.
+- Airport pickup is off (`src/features/companion/pickup.ts`) until people on both sides are verified.
 
 ## Administration (`/administration`)
 One account per person, personal code plus authenticator code. No database needed.

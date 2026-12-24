@@ -14,6 +14,7 @@ import { tc, type CKey } from "@/i18n/copyCare";
 import { useDemo } from "@/lib/store3";
 import { L } from "@/features/hub/kit";
 import { SavedAccounts } from "@/features/session/components/Session";
+import { endStudentServerSession } from "@/features/session/studentServer";
 import { logout, resume, savedAccounts } from "@/lib/session";
 
 const NO_SERVER = L("Impossible de vérifier : connexion ou serveur indisponible. Réessaie.", "Could not check: no connection or the server is unavailable. Try again.", "تعذّر التحقق: لا اتصال أو الخادم غير متاح. حاول مجدداً.");
@@ -90,7 +91,7 @@ function Form({ lang }: { lang: ReturnType<typeof useLang>[0] }) {
     if (lockedMs > 0) { setMsg({ key: "lg.locked", vars: { m: Math.ceil(lockedMs / 60_000) } }); return; }
     const stored = savedAccounts();
     const mine = stored.find((a) => a.matricule && a.birthDate === birth && normalizeMatricule(a.matricule) === normalizeMatricule(mat));
-    if (mine && resume(mine.id)) { window.location.replace("/accueil"); return; }
+    if (mine && resume(mine.id)) { endStudentServerSession(); window.location.replace("/accueil"); return; }
     const ok = !!account?.birthDate && normalizeMatricule(account.matricule ?? "") === normalizeMatricule(mat) && account.birthDate === birth;
     if (ok) {
       update((d) => ({ ...d, login: { fails: 0 } }));

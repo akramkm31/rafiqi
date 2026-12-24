@@ -97,7 +97,6 @@ export const PAGES: PageDef[] = [
   /* ── me ── */
   P("rafiq", "me", "people", L("Mon Rafiqi", "My Rafiqi", "رفيقي"), L("Ton compagnon étudiant", "Your student companion", "رفيقك الطالب"), { student: true, keys: "compagnon mentor" }),
   P("moi", "me", "user", L("Moi", "Me", "أنا"), L("Compte et réglages", "Account and settings", "الحساب والإعدادات"), { student: true }),
-  P("consentements", "me", "lock", L("Mes consentements", "My consents", "موافقاتي"), L("Ce que tu autorises", "What you allow", "ما تسمح به"), { student: true }),
   P("notifications", "me", "flag", L("Notifications", "Notifications", "الإشعارات"), L("Quoi, et quand", "What, and when", "ماذا ومتى"), { student: true }),
   P("contact-confiance", "me", "shield", L("Contact de confiance", "Trusted contact", "جهة اتصال موثوقة"), L("Qui prévenir", "Who to tell", "من نُعلم"), { student: true }),
   P("faq", "me", "chat", L("Questions fréquentes", "Frequent questions", "أسئلة شائعة"), L("Les réponses rapides", "Quick answers", "إجابات سريعة")),

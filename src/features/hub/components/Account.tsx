@@ -13,7 +13,7 @@ import { PAGE } from "../registry";
 /* ───────────────────────── Me ───────────────────────── */
 
 export function MeView({ lang, who, openSafe }: { lang: Lang; who?: string; openSafe: () => void }) {
-  const rows: [string, IconId][] = [["profile", "cap"], ["profil-pro", "user"], ["accessibilite", "access"], ["consentements", "lock"], ["notifications", "flag"], ["contact-confiance", "shield"], ["faq", "chat"], ["aide", "hand"], ["legal", "doc"], ["partenaires", "plus"]];
+  const rows: [string, IconId][] = [["profile", "cap"], ["profil-pro", "user"], ["accessibilite", "access"], ["notifications", "flag"], ["contact-confiance", "shield"], ["faq", "chat"], ["aide", "hand"], ["legal", "doc"], ["partenaires", "plus"]];
   const profile = L("Mes informations et ma langue", "My details and language", "معلوماتي ولغتي");
   return (
     <Page lang={lang} title={who ?? PAGE.moi.title[lang]} sub={PAGE.moi.sub[lang]} back={null}>
@@ -98,41 +98,7 @@ export function ProfileProView({ lang, consent }: { lang: Lang; consent: boolean
   );
 }
 
-/* ───────────────────────── Consents, notifications, trusted contact ───────────────────────── */
-
-const CS = {
-  sub: L("Chaque donnée sensible a son propre accord. Retire-le quand tu veux.", "Each kind of sensitive data has its own consent. Withdraw it anytime.", "لكل بيانات حساسة موافقة خاصة يمكنك سحبها متى شئت."),
-  none: L("Par défaut, tout est désactivé.", "Everything is off by default.", "كل شيء معطل افتراضياً."),
-  since: L("Autorisé le {d}", "Allowed on {d}", "مسموح منذ {d}"),
-};
-const CONSENTS: [string, L3, L3][] = [
-  ["health", L("Santé", "Health", "الصحة"), L("Traitements, allergies", "Treatments, allergies", "الأدوية والحساسية")],
-  ["mood", L("Humeur de la semaine", "Weekly mood", "مزاج الأسبوع"), L("Vue par ton compagnon et l'équipe", "Seen by your companion and the team", "يراه رفيقك والفريق")],
-  ["disability", L("Handicap", "Disability", "الإعاقة"), L("Pour les aménagements", "For accommodations", "لأغراض التكييف")],
-  ["location", L("Position", "Location", "الموقع"), L("Uniquement pendant un SOS ou un trajet", "Only during an SOS or a ride", "فقط أثناء الاستغاثة أو التنقل")],
-  ["id", L("Pièce d'identité", "ID document", "وثيقة الهوية"), L("Pour la vérification, supprimée après décision", "For verification, deleted after the decision", "للتحقق وتُحذف بعد القرار")],
-];
-
-export function ConsentsView({ lang, consent }: { lang: Lang; consent: boolean }) {
-  const [given, setGiven, failed] = useStored<Record<string, string>>("consents", {}, consent);
-  return (
-    <Page lang={lang} title={PAGE.consentements.title[lang]} sub={CS.sub[lang]} back="moi">
-      <Note>{CS.none[lang]}</Note>
-      <Section>
-        <div className="divide-y divide-ink-100">
-          {CONSENTS.map(([id, label, note]) => (
-            <Switch
-              key={id} label={label[lang]} checked={!!given[id]}
-              note={given[id] ? `${note[lang]} · ${CS.since[lang].replace("{d}", given[id])}` : note[lang]}
-              onChange={(v) => { const next = { ...given }; if (v) next[id] = new Date().toISOString().slice(0, 10); else delete next[id]; setGiven(next); }}
-            />
-          ))}
-        </div>
-        <Saved lang={lang} show={false} failed={failed} />
-      </Section>
-    </Page>
-  );
-}
+/* ───────────────────────── Notifications, trusted contact ───────────────────────── */
 
 const NT = {
   sub: L("Un rappel 7 jours avant une échéance, puis la veille.", "A reminder 7 days before a deadline, then the day before.", "تذكير قبل 7 أيام من الموعد ثم يوماً قبله."),

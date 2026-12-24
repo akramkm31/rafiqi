@@ -10,7 +10,7 @@ import type { AdminTicket, Announcement } from "@/server/desk/store";
 import type { PublicRequest } from "@/server/friends/store";
 import type { Member } from "@/server/desk/members";
 
-type Data = { offers: StoredOffer[]; members: Member[]; tickets: AdminTicket[]; announcements: Announcement[]; requests: (PublicRequest & { reports: number })[] };
+type Data = { offers: StoredOffer[]; members: Member[]; tickets: AdminTicket[]; announcements: Announcement[]; requests: (PublicRequest & { reports: number; reviewed: boolean; hidden: boolean })[] };
 type Tab = "tickets" | "members" | "announcements" | "rafiq";
 type Act = (body: Record<string, unknown>) => Promise<boolean>;
 
@@ -356,7 +356,9 @@ function Rafiq({ items, act }: { items: Data["requests"]; act: Act }) {
           <h3 className="mt-1 font-display text-xl font-semibold" dir="auto">{r.name}</h3>
           <p className="text-sm text-ink-700" dir="auto">{[r.country, r.university].filter(Boolean).join(" · ")}</p>
           {r.about && <p className="mt-2 whitespace-pre-wrap break-words text-sm" dir="auto">{r.about}</p>}
-          <p className="mt-2 text-sm font-semibold">{r.accepted} réponse(s){r.reports ? ` · ${r.reports} signalement(s)` : ""}</p>
+          <p className="mt-2 text-sm font-semibold">{r.accepted} réponse(s){r.reports ? ` · ${r.reports} signalement(s)` : ""}{r.hidden ? " · masquée" : ""}</p>
+          {(r.hidden || (r.reports > 0 && !r.reviewed)) && <button type="button" className={`${btnGhost} -ms-3 mt-1`} onClick={() => void act({ op: "keepRequest", id: r.id })}>{r.hidden ? "Remettre en ligne" : "Garder en ligne"}</button>}
+          {!r.hidden && <button type="button" className={`${btnGhost} -ms-3 mt-1`} onClick={() => void act({ op: "hideRequest", id: r.id })}>Masquer</button>}
           <button type="button" className={`${btnGhost} -ms-3 mt-1 !text-danger-600`} onClick={() => { if (window.confirm("Supprimer définitivement cette publication ?")) void act({ op: "removeRequest", id: r.id }); }}>Supprimer</button>
         </li>
       ))}

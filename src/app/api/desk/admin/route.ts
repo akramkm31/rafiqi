@@ -5,7 +5,7 @@ import { TICKET_STATUSES, type TicketStatus } from "@/features/support/schema";
 import { checkLogin, clearCookie, endSession, isAdmin, isConfigured, logAdmin, sessionCookie } from "@/server/desk/auth";
 import { adminData, announce, DeskError, deleteTicket, setStatus, teamReply, unannounce } from "@/server/desk/store";
 import { addMember, listMembers, removeMember } from "@/server/desk/members";
-import { adminListRequests, adminRemoveRequest } from "@/server/friends/store";
+import { adminHideRequest, adminKeepRequest, adminListRequests, adminRemoveRequest } from "@/server/friends/store";
 import { createLimiter } from "@/server/limit";
 
 const headers = { "Cache-Control": "no-store" };
@@ -77,6 +77,8 @@ export async function POST(request: Request) {
       case "announce": await announce(text(b.title, 140), text(b.body, 2000)); break;
       case "unannounce": await unannounce(text(b.id, 64)); break;
       case "removeRequest": if (!(await adminRemoveRequest(text(b.id, 64)))) throw new DeskError("unknown", 404); break;
+      case "hideRequest": if (!(await adminHideRequest(text(b.id, 64)))) throw new DeskError("unknown", 404); break;
+      case "keepRequest": if (!(await adminKeepRequest(text(b.id, 64)))) throw new DeskError("unknown", 404); break;
       case "offerPublish": await publishStoredOffer(b); break;
       case "offerUnpublish": await unpublishStoredOffer(text(b.ticketId, 64)); break;
       case "memberAdd": await addMember(b); break;

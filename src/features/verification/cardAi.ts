@@ -36,7 +36,17 @@ export class CardReadError extends Error {
   constructor(readonly code: "limit" | "unavailable") { super(code); }
 }
 
-/** Sends the photo to Rafiqi's server, which asks Claude. Throws CardReadError when it cannot be read. */
+/** False when the server cannot read cards with Claude, or does not answer: then there is nothing to ask the student. */
+export async function cardAiAvailable(signal: AbortSignal): Promise<boolean> {
+  try {
+    const res = await fetch("/api/card", { signal });
+    return res.ok && ((await res.json()) as { available?: unknown }).available === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Call only after the student agreed to it for this photo. Sends the photo to Rafiqi's server, which asks Claude. Throws CardReadError when it cannot be read. */
 export async function readCardWithAi(picture: HTMLCanvasElement, signal: AbortSignal): Promise<CardFields> {
   const scale = Math.min(1, MAX_SIDE / Math.max(picture.width, picture.height));
   const c = document.createElement("canvas");

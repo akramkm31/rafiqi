@@ -43,11 +43,10 @@ const fr = {
 
   /* sos */
   "sos.btn": "SOS", "sos.title": "SOS", "sos.sub": "Tu n'es pas seul(e). Choisis ce qui t'aide maintenant.",
-  "sos.demo": "Version de démonstration : l'alerte My Rafiqi reste sur cet appareil et n'est pas encore transmise à une équipe. En cas de danger, appelle les secours.",
-  "sos.call": "Appeler les secours", "sos.alert": "Alerter l'équipe My Rafiqi", "sos.alertD": "Un message prioritaire est enregistré.",
-  "sos.pos": "Joindre ma position à l'alerte", "sos.posD": "Ta position n'est envoyée que si tu actives ce choix.",
+  "sos.note": "My Rafiqi ne reçoit pas d'alerte depuis cet écran. En cas de danger, appelle les secours.",
+  "sos.call": "Appeler les secours",
   "sos.contact": "Prévenir {name}", "sos.noContact": "Ajouter une personne de confiance", "sos.show": "Montrer ma carte",
-  "sos.sent": "Alerte enregistrée.", "sos.close": "Fermer", "sos.posFail": "Position indisponible : l'alerte part sans position.",
+  "sos.close": "Fermer",
 
   /* carte à montrer */
   "cm.title": "Carte à montrer", "cm.sub": "Montre cet écran à un chauffeur ou à un policier.",
@@ -157,11 +156,10 @@ const en: Dict = {
   "u.back": "Back", "u.note": "National numbers. If you've just arrived, keep them in a photo on your phone.",
 
   "sos.btn": "SOS", "sos.title": "SOS", "sos.sub": "You're not alone. Choose what helps you now.",
-  "sos.demo": "Demo version: the My Rafiqi alert stays on this device and isn't sent to a team yet. If you're in danger, call the emergency services.",
-  "sos.call": "Call emergency services", "sos.alert": "Alert the My Rafiqi team", "sos.alertD": "A priority message is recorded.",
-  "sos.pos": "Attach my location to the alert", "sos.posD": "Your location is only sent if you turn this on.",
+  "sos.note": "My Rafiqi does not receive an alert from this screen. If you're in danger, call the emergency services.",
+  "sos.call": "Call emergency services",
   "sos.contact": "Notify {name}", "sos.noContact": "Add a trusted person", "sos.show": "Show my card",
-  "sos.sent": "Alert recorded.", "sos.close": "Close", "sos.posFail": "Location unavailable: the alert goes without it.",
+  "sos.close": "Close",
 
   "cm.title": "Card to show", "cm.sub": "Show this screen to a driver or police officer.",
   "cm.addr": "My address, in Arabic", "cm.addrPh": "اكتب عنوان إقامتك", "cm.contact": "Person to call",
@@ -261,11 +259,10 @@ const ar: Dict = {
   "u.back": "رجوع", "u.note": "أرقام وطنية. إن وصلت حديثاً فاحتفظ بها كصورة في هاتفك.",
 
   "sos.btn": "SOS", "sos.title": "SOS", "sos.sub": "لست وحدك. اختر ما يساعدك الآن.",
-  "sos.demo": "نسخة تجريبية: تنبيه رفيقي يبقى على هذا الجهاز ولا يُنقل بعد إلى فريق. إن كنت في خطر فاتصل بالنجدة.",
-  "sos.call": "اتصل بالنجدة", "sos.alert": "نبّه فريق رفيقي", "sos.alertD": "تُسجَّل رسالة ذات أولوية.",
-  "sos.pos": "أرفق موقعي بالتنبيه", "sos.posD": "لا يُرسَل موقعك إلا إذا فعّلت هذا الخيار.",
+  "sos.note": "لا يتلقى رفيقي أي تنبيه من هذه الشاشة. إن كنت في خطر فاتصل بالنجدة.",
+  "sos.call": "اتصل بالنجدة",
   "sos.contact": "نبّه {name}", "sos.noContact": "أضف شخصاً تثق به", "sos.show": "أرِ بطاقتي",
-  "sos.sent": "تم تسجيل التنبيه.", "sos.close": "إغلاق", "sos.posFail": "الموقع غير متاح: يُرسَل التنبيه بدونه.",
+  "sos.close": "إغلاق",
 
   "cm.title": "بطاقة للعرض", "cm.sub": "أرِ هذه الشاشة لسائق أو شرطي.",
   "cm.addr": "عنواني بالعربية", "cm.addrPh": "اكتب عنوان إقامتك", "cm.contact": "شخص للاتصال به",

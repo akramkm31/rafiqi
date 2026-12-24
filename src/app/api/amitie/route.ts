@@ -1,16 +1,15 @@
 import { connection } from "next/server";
 import { clientIp, readJson, TooLarge } from "@/server/http";
 import { acceptancesFor, acceptRequest, createRequest, deleteRequest, FriendsError, listRequests, reportRequest } from "@/server/friends/store";
+import { take, type Action } from "@/server/friends/limits";
+import { createLimiter } from "@/server/limit";
+import { getStudent } from "@/server/members/session";
 
 const headers = { "Cache-Control": "no-store" };
 
-const hits = new Map<string, number[]>();
+const sends = createLimiter(20, 15 * 60_000);
 function limit(key: string) {
-  const now = Date.now();
-  const recent = (hits.get(key) ?? []).filter((t) => now - t < 15 * 60_000);
-  if (recent.length >= 20) throw new FriendsError("limit", 429);
-  if (hits.size > 5000) hits.clear();
-  hits.set(key, [...recent, now]);
+  if (!sends.take(key)) throw new FriendsError("limit", 429);
 }
 
 function failure(e: unknown) {
@@ -32,19 +31,27 @@ export async function GET(request: Request) {
   }
 }
 
+/** The signed-in student, within their limit and their address's. Identity never comes from the request body. */
+async function student(request: Request, action: Action, ip: string) {
+  const who = await getStudent(request);
+  if (!who) throw new FriendsError("unauthorized", 401);
+  if (!(await take(action, who.id, ip))) throw new FriendsError("limit", 429);
+  return who;
+}
+
 export async function POST(request: Request) {
   const ip = clientIp(request);
   try {
     const b = await readJson(request, 20_000);
     if (typeof b !== "object" || b === null) throw new FriendsError("invalid", 400);
     const body = b as Record<string, unknown>;
-    if (body.op !== "responses") limit(ip);
     switch (body.op) {
-      case "create": return Response.json(await createRequest(body), { headers });
-      case "accept": await acceptRequest(body); break;
-      case "responses": return Response.json({ responses: await acceptancesFor(body) }, { headers });
-      case "delete": await deleteRequest(body); break;
-      case "report": await reportRequest(body, ip); break;
+      case "create": return Response.json(await createRequest(body, await student(request, "create", ip)), { headers });
+      case "accept": await acceptRequest(body, await student(request, "accept", ip)); break;
+      case "report": await reportRequest(body, await student(request, "report", ip)); break;
+      // These two are proven by the post's secret token, so an author can always read and withdraw.
+      case "responses": return Response.json({ responses: await acceptancesFor(body, await getStudent(request)) }, { headers });
+      case "delete": limit(ip); await deleteRequest(body); break;
       default: throw new FriendsError("invalid", 400);
     }
     return Response.json({ ok: true }, { headers });

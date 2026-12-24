@@ -3,18 +3,14 @@ import { clientIp, readJson, TooLarge } from "@/server/http";
 import { newTicketSchema, receiptsSchema, replySchema } from "@/features/support/schema";
 import { alertTeam } from "@/server/desk/alert";
 import { addStudentReply, announcements, createTicket, DeskError, ticketsFor } from "@/server/desk/store";
+import { createLimiter } from "@/server/limit";
 
 const headers = { "Cache-Control": "no-store" };
 
-const hits = new Map<string, number[]>();
+const sends = createLimiter(30, 15 * 60_000);
 /** Many students share one campus address, so the limit is per address and generous. */
 function limit(request: Request) {
-  const ip = clientIp(request);
-  const now = Date.now();
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < 15 * 60_000);
-  if (recent.length >= 30) throw new DeskError("limit", 429);
-  if (hits.size > 5000) hits.clear();
-  hits.set(ip, [...recent, now]);
+  if (!sends.take(clientIp(request))) throw new DeskError("limit", 429);
 }
 
 function failure(e: unknown) {

@@ -7,14 +7,17 @@ import { countryName } from "@/features/assistant/flow";
 import { areaBase, Field, L, Note, Page, Section, type L3 } from "@/features/hub/kit";
 import type { Acceptance, Kind, PublicRequest } from "@/server/friends/store";
 import type { Lang, Profile } from "@/lib/types";
+import { PICKUP_ENABLED } from "../pickup";
+import { MINE_KEY as KEY } from "../withdraw";
+import { StudentSignIn } from "./StudentSignIn";
 
-const KEY = "rafiqi.amitie.mine";
 type Mine = { id: string; token: string; kind?: Kind };
 const loadMine = (): Mine[] => {
   try { return (JSON.parse(localStorage.getItem(KEY) ?? "[]") as Mine[]); } catch { return []; }
 };
 
 const T = {
+  paused: L("L'accueil à l'aéroport est en pause : nous ne vérifions pas encore l'identité des personnes qui proposent de venir. Demande plutôt à ton université ou à ta résidence.", "Airport pickup is paused: we don't yet check the identity of people who offer to come. Ask your university or residence instead.", "الاستقبال في المطار متوقف مؤقتاً: لا نتحقق بعد من هوية من يعرضون المجيء. اطلب ذلك من جامعتك أو إقامتك."),
   date: L("Le jour où j'arrive", "The day I arrive", "يوم وصولي"),
   all: L("Les demandes", "Requests", "الطلبات"),
   publish: L("Publier ma demande", "Publish my request", "انشر طلبي"),
@@ -38,7 +41,9 @@ const T = {
   sent: L("C'est envoyé. L'étudiant verra ton message et pourra t'écrire sur WhatsApp.", "Sent. The student will see your message and can write to you on WhatsApp.", "أُرسل. سيرى الطالب رسالتك ويمكنه مراسلتك على واتساب."),
   accepted: L("{n} ont accepté", "{n} accepted", "قبل {n}"),
   report: L("Signaler", "Report", "إبلاغ"),
-  reported: L("Signalé, merci", "Reported, thank you", "تم الإبلاغ، شكراً"),
+  reported: L("Signalé, l'équipe va vérifier", "Reported, the team will check", "تم الإبلاغ، سيتحقق الفريق"),
+  unverified: L("Numéro WhatsApp non vérifié", "WhatsApp number not verified", "رقم واتساب غير موثّق"),
+  noAccount: L("Réponse envoyée sans connexion", "Sent without signing in", "أُرسل دون تسجيل الدخول"),
   isMine: L("Ma demande", "My request", "طلبي"),
   whoAccepted: L("Ils ont accepté", "They accepted", "قبلوا"),
   nobody: L("Personne pour le moment. Reviens un peu plus tard.", "Nobody yet. Check back later.", "لا أحد بعد. عد لاحقاً."),
@@ -90,7 +95,10 @@ const ERRORS: Record<string, L3> = {
   contact_in_public: L("Enlève le numéro, l'e-mail ou le lien : la demande est visible par tous.", "Remove the number, e-mail or link: the request is visible to everyone.", "احذف الرقم أو البريد أو الرابط: الطلب يراه الجميع."),
   not_found: L("Cette demande n'existe plus.", "This request no longer exists.", "لم يعد هذا الطلب موجوداً."),
   full: L("Cette demande a déjà reçu beaucoup de réponses.", "This request already has a lot of replies.", "تلقى هذا الطلب ردوداً كثيرة."),
-  limit: L("Trop d'envois. Réessaie dans 15 minutes.", "Too many sends. Try again in 15 minutes.", "إرسالات كثيرة. حاول بعد 15 دقيقة."),
+  limit: L("Trop d'envois. Réessaie plus tard.", "Too many sends. Try again later.", "إرسالات كثيرة. حاول لاحقاً."),
+  unauthorized: L("Connexion étudiante nécessaire.", "Student sign-in needed.", "يلزم تسجيل دخول الطالب."),
+  own: L("C'est ta propre demande : tu ne peux pas l'accepter.", "This is your own request: you can't accept it.", "هذا طلبك أنت: لا يمكنك قبوله."),
+  already: L("Tu as déjà accepté cette demande.", "You have already accepted this request.", "لقد قبلت هذا الطلب من قبل."),
   server: L("Pas envoyé : connexion ou serveur indisponible. Réessaie.", "Not sent: no connection or the server is unavailable. Try again.", "لم يُرسل: لا اتصال أو الخادم غير متاح. حاول مجدداً."),
 };
 
@@ -132,7 +140,7 @@ function Chips({ options, value, onChange }: { options: string[]; value: string[
   );
 }
 
-const Err = ({ lang, code }: { lang: Lang; code?: string }) => code ? <p role="alert" className="text-sm font-semibold text-danger-600">{ERRORS[code][lang]}</p> : null;
+const Err = ({ lang, code }: { lang: Lang; code?: string }) => code === "unauthorized" ? <StudentSignIn lang={lang} /> : code ? <p role="alert" className="text-sm font-semibold text-danger-600">{ERRORS[code][lang]}</p> : null;
 
 type Tab = "all" | "publish" | "mine";
 
@@ -159,6 +167,16 @@ export function Friendship({ lang, profile, kind }: { lang: Lang; profile?: Prof
   };
 
   const mineHere = mine.filter((m) => (m.kind ?? "amitie") === kind);
+  // Paused: nothing to browse or publish, but a request sent before can still be deleted.
+  if (kind === "rapide" && !PICKUP_ENABLED) {
+    return (
+      <Page lang={lang} title={COPY[kind].title[lang]} back="rafiq">
+        <Note tone="warn">{T.paused[lang]}</Note>
+        {mineHere.map((m) => <MyRequest key={m.id} lang={lang} m={m} onGone={() => keep(mine.filter((x) => x.id !== m.id))} />)}
+      </Page>
+    );
+  }
+
   const tabs: { id: Tab; label: L3 }[] = [{ id: "all", label: T.all }, { id: "publish", label: T.publish }, ...(mineHere.length ? [{ id: "mine" as const, label: T.mine }] : [])];
 
   return (
@@ -297,7 +315,7 @@ function RequestCard({ lang, r, profile, own, onAccepted }: { lang: Lang; r: Pub
     }
   };
   const report = async () => {
-    try { await post({ op: "report", id: r.id }); setReported(true); } catch (err) { setError(codeOf(err)); }
+    try { await post({ op: "report", id: r.id }); setReported(true); setError(undefined); } catch (err) { setError(codeOf(err)); }
   };
 
   return (
@@ -369,6 +387,7 @@ function MyRequest({ lang, m, r, onGone }: { lang: Lang; m: Mine; r?: PublicRequ
         {responses?.map((a) => (
           <li key={a.id} className="rounded-2xl bg-brand-50 p-4">
             <p className="font-semibold" dir="auto">{a.name}</p>
+            <p className="mt-1 text-xs font-semibold text-ink-500">{[T.unverified[lang], ...(a.student ? [] : [T.noAccount[lang]])].join(" · ")}</p>
             {a.message && <p className="mt-1 text-sm" dir="auto">{a.message}</p>}
             <a className={`${btnSecondary} mt-3`} target="_blank" rel="noopener noreferrer" href={`https://wa.me/${waNumber(a.whatsapp)}`}><Icon name="chat" size={18} />{T.write[lang]}</a>
           </li>

@@ -4,7 +4,7 @@ import type { Lang, Prefs } from "@/lib/types";
 import { OffersView } from "@/features/offers/components/OffersView";
 import { GUIDES } from "../guides";
 import { AccessModeView, AccommodationView, ObstacleView, RouteView } from "./Access";
-import { ConsentsView, ContactView, FaqView, MarketView, MeView, MessagesView, NotificationsView, ProfileProView } from "./Account";
+import { ContactView, FaqView, MarketView, MeView, MessagesView, NotificationsView, ProfileProView } from "./Account";
 import { BudgetView, ClubsView, CoursesView, PhrasesView, VolunteerView } from "./Daily";
 import { DisabilityView, MinoritiesView } from "./Inclusion";
 import { GuideView, ServicesView } from "./Services";
@@ -43,7 +43,6 @@ export function HubRouter({ id, lang, consent, visitor, who, prefs, setPrefs, op
     case "amenagement": return <AccommodationView {...p} />;
     case "moi": return <MeView lang={lang} who={who} openSafe={openSafe} />;
     case "profil-pro": return <ProfileProView {...p} />;
-    case "consentements": return <ConsentsView {...p} />;
     case "notifications": return <NotificationsView {...p} />;
     case "contact-confiance": return <ContactView lang={lang} />;
     case "messages": return <MessagesView lang={lang} />;

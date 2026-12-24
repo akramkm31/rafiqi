@@ -1,7 +1,10 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import { PICKUP_ENABLED } from "@/features/companion/pickup";
+import type { Member } from "@/server/desk/members";
+import { withLock } from "./lock";
 
 /**
  * Friendship requests, shared between all students. Kept in one JSON file outside the app folder
@@ -26,16 +29,28 @@ export interface PublicRequest {
   accepted: number;
 }
 /** Seen only by the student who published the request. */
-export interface Acceptance { id: string; at: string; name: string; whatsapp: string; message: string }
-interface Stored extends Omit<PublicRequest, "accepted"> { tokenHash: string; reports: string[]; acceptances: Acceptance[] }
+export interface Acceptance {
+  id: string; at: string; name: string; whatsapp: string; message: string;
+  /** Sent by a signed-in student. The WhatsApp number itself is never verified. */
+  student: boolean;
+}
+/** `by` and `ownerId` are member ids: never sent to a browser. Both are absent on posts made before sign-in was required. */
+interface Stored extends Omit<PublicRequest, "accepted"> {
+  tokenHash: string; ownerId?: string; reviewed?: boolean; hidden?: boolean; reports: string[];
+  acceptances: (Omit<Acceptance, "student"> & { by?: string })[];
+}
 
 export class FriendsError extends Error {
-  constructor(public code: "invalid" | "contact_in_public" | "not_found" | "full" | "limit", public status: number) { super(code); }
+  constructor(public code: "invalid" | "contact_in_public" | "not_found" | "full" | "limit" | "unauthorized" | "own" | "already", public status: number) { super(code); }
 }
 
 const dir = () => process.env.RAFIQI_DATA_DIR || path.join(homedir(), ".rafiqi-data");
 const file = () => path.join(dir(), "amitie.json");
-const MAX_REQUESTS = 2000, MAX_ACCEPTANCES = 50, HIDE_AFTER_REPORTS = 3;
+const MAX_REQUESTS = 2000, MAX_ACCEPTANCES = 50;
+const DAY = 86_400_000, KEEP_AFTER_ARRIVAL = 7 * DAY, KEEP_FRIENDSHIP = 180 * DAY;
+/** A pick-up request ends a week after the arrival day, a friendship request after six months. */
+const isCurrent = (r: Stored, now = Date.now()) =>
+  r.kind === "rapide" ? Date.parse(r.date) + KEEP_AFTER_ARRIVAL > now : Date.parse(r.createdAt) + KEEP_FRIENDSHIP > now;
 
 async function read(): Promise<Stored[]> {
   try {
@@ -46,19 +61,15 @@ async function read(): Promise<Stored[]> {
   }
 }
 
-let queue: Promise<unknown> = Promise.resolve();
 /** One change at a time, written to a temporary file first so a crash can't leave half a file. */
 function change<T>(fn: (all: Stored[]) => T): Promise<T> {
-  const run = queue.then(async () => {
+  return withLock(dir(), async () => {
     const all = await read();
     const out = fn(all);
-    await mkdir(dir(), { recursive: true });
     await writeFile(`${file()}.tmp`, JSON.stringify(all), { mode: 0o600 });
     await rename(`${file()}.tmp`, file());
     return out;
   });
-  queue = run.catch(() => {});
-  return run;
 }
 
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -88,12 +99,31 @@ const toPublic = (r: Stored): PublicRequest => ({
 });
 
 export async function listRequests(kind: Kind): Promise<PublicRequest[]> {
-  return (await read()).filter((r) => r.kind === kind && r.reports.length < HIDE_AFTER_REPORTS).map(toPublic).reverse().slice(0, 200);
+  if (kind === "rapide" && !PICKUP_ENABLED) return [];
+  return (await read()).filter((r) => r.kind === kind && isCurrent(r) && !r.hidden).map(toPublic).reverse().slice(0, 200);
 }
 
-/** For the administration: everything, including posts hidden after reports. Never the private replies. */
+/** For the administration: everything, including hidden posts. Never the private replies. */
 export async function adminListRequests() {
-  return (await read()).map((r) => ({ ...toPublic(r), reports: r.reports.length })).reverse();
+  return (await read()).map((r) => ({ ...toPublic(r), reports: r.reports.length, reviewed: r.reviewed === true, hidden: r.hidden === true })).reverse();
+}
+
+/** Moderation is the team's decision: reports alone never hide a post. */
+export function adminKeepRequest(reqId: string) {
+  return change((all) => {
+    const r = all.find((x) => x.id === reqId);
+    if (r) { r.reviewed = true; r.hidden = false; }
+    return !!r;
+  });
+}
+
+/** Takes a post off the public list without deleting it. "Keep" puts it back. */
+export function adminHideRequest(reqId: string) {
+  return change((all) => {
+    const r = all.find((x) => x.id === reqId);
+    if (r) { r.reviewed = true; r.hidden = true; }
+    return !!r;
+  });
 }
 
 export function adminRemoveRequest(reqId: string) {
@@ -105,7 +135,7 @@ export function adminRemoveRequest(reqId: string) {
   });
 }
 
-export function createRequest(b: Record<string, unknown>) {
+export function createRequest(b: Record<string, unknown>, student: Member) {
   const data = {
     name: text(b.name, 60, true), country: text(b.country, 60), university: text(b.university, 120),
     skills: list(b.skills), languages: list(b.languages), want: text(b.want, 500), about: text(b.about, 800),
@@ -114,32 +144,46 @@ export function createRequest(b: Record<string, unknown>) {
   if (CONTACT.test(Object.values(data).flat().join("\n"))) throw new FriendsError("contact_in_public", 400);
   const kind = b.kind;
   if (kind !== "rapide" && kind !== "amitie") throw new FriendsError("invalid", 400);
+  if (kind === "rapide" && !PICKUP_ENABLED) throw new FriendsError("not_found", 404);
   // Checked apart from the text fields: a date would otherwise look like a phone number.
   const date = kind === "rapide" ? text(b.date, 10, true) : "";
-  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new FriendsError("invalid", 400);
+  if (date) {
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(date) : Number.NaN;
+    if (!(day > Date.now() - 2 * DAY && day < Date.now() + 366 * DAY)) throw new FriendsError("invalid", 400);
+  }
   const token = randomBytes(24).toString("base64url");
   return change((all) => {
+    all.splice(0, all.length, ...all.filter((r) => isCurrent(r)));
     if (all.length >= MAX_REQUESTS) throw new FriendsError("full", 503);
-    const r: Stored = { id: id(), createdAt: new Date().toISOString(), kind, date, ...data, tokenHash: hash(token), reports: [], acceptances: [] };
+    const r: Stored = { id: id(), createdAt: new Date().toISOString(), kind, date, ...data, tokenHash: hash(token), ownerId: student.id, reports: [], acceptances: [] };
     all.push(r);
     return { id: r.id, token };
   });
 }
 
-export function acceptRequest(b: Record<string, unknown>) {
-  const a: Acceptance = { id: id(), at: new Date().toISOString(), name: text(b.name, 60, true), whatsapp: text(b.whatsapp, 25, true), message: text(b.message, 500) };
+export function acceptRequest(b: Record<string, unknown>, student: Member) {
+  const a = {
+    id: id(), at: new Date().toISOString(), by: student.id,
+    // The name the administration recorded wins over the one typed in the form.
+    name: student.firstName || text(b.name, 60, true), whatsapp: text(b.whatsapp, 25, true), message: text(b.message, 500),
+  };
   if (!/^\+?[\d\s().-]{9,25}$/.test(a.whatsapp)) throw new FriendsError("invalid", 400);
   return change((all) => {
     const r = find(all, b.id);
+    if (r.hidden || !isCurrent(r) || (r.kind === "rapide" && !PICKUP_ENABLED)) throw new FriendsError("not_found", 404);
+    if (r.ownerId === student.id) throw new FriendsError("own", 403);
+    if (r.acceptances.some((x) => x.by === student.id)) throw new FriendsError("already", 409);
     if (r.acceptances.length >= MAX_ACCEPTANCES) throw new FriendsError("full", 409);
     r.acceptances.push(a);
   });
 }
 
-export async function acceptancesFor(b: Record<string, unknown>): Promise<Acceptance[]> {
+/** Only the holder of the post's token. A signed-in holder of an older post is recorded as its owner. */
+export async function acceptancesFor(b: Record<string, unknown>, student?: Member): Promise<Acceptance[]> {
   const r = find(await read(), b.id);
   if (!owns(r, b.token)) throw new FriendsError("not_found", 404);
-  return r.acceptances;
+  if (student && !r.ownerId) await change((all) => { const x = find(all, r.id); x.ownerId ??= student.id; });
+  return r.acceptances.map(({ id, at, name, whatsapp, message, by }) => ({ id, at, name, whatsapp, message, student: !!by }));
 }
 
 export function deleteRequest(b: Record<string, unknown>) {
@@ -150,10 +194,10 @@ export function deleteRequest(b: Record<string, unknown>) {
   });
 }
 
-export function reportRequest(b: Record<string, unknown>, who: string) {
+/** Puts the post in front of the team. A second report from the same student changes nothing. */
+export function reportRequest(b: Record<string, unknown>, student: Member) {
   return change((all) => {
     const r = find(all, b.id);
-    const h = hash(who);
-    if (!r.reports.includes(h)) r.reports.push(h);
+    if (!r.reports.includes(student.id)) r.reports.push(student.id);
   });
 }

@@ -15,6 +15,18 @@ const nextConfig = {
         { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(self), payment=()" },
         // No other site may frame the app. Scripts are not restricted here: the OCR and the maps need their own review first.
         { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'" },
+        // Report-only first: violations show in the browser console and nothing is blocked.
+        { key: "Content-Security-Policy-Report-Only", value: [
+          "default-src 'self'",
+          "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+          "style-src 'self' 'unsafe-inline'",
+          "img-src 'self' data: blob: https://images.unsplash.com",
+          "font-src 'self'",
+          "connect-src 'self' data: blob:",
+          "worker-src 'self' blob:",
+          "frame-src https://www.google.com https://maps.google.com",
+          "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'",
+        ].join("; ") },
       ],
     }, {
       // Public pages only: the /equipe inbox keeps its own private rule.

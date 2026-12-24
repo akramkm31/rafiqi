@@ -13,7 +13,6 @@ const fr = {
   "sc.title": "Scanne ta carte d'étudiant",
   "sc.help": "Place toute la carte dans le cadre, à plat, nette et sans reflet.",
   "sc.start": "Activer la caméra", "sc.stop": "Arrêter la caméra",
-  "sc.privacy": "L'image de la caméra reste sur ton téléphone : elle est analysée ici et jamais envoyée.",
   "sc.upload": "Importer une photo de la carte",
   "sc.capture": "Prendre la photo", "sc.qrRead": "QR lu. Cadre toute la carte puis touche « Prendre la photo ».",
   "cr.help": "Fais glisser les 4 points sur les coins de la carte, puis lance la lecture.", "cr.read": "Lire la carte", "cr.rotate": "Pivoter", "cr.retake": "Reprendre la photo", "cr.corner": "Coin {n} : flèches pour le déplacer",
@@ -84,7 +83,6 @@ const en: Dict = {
 
   "sc.title": "Scan your student card", "sc.help": "Put the whole card in the frame, flat, sharp and without glare.",
   "sc.start": "Turn on the camera", "sc.stop": "Stop the camera",
-  "sc.privacy": "The camera image stays on your phone: it is analysed here and never sent.",
   "sc.upload": "Upload a photo of the card",
   "sc.capture": "Take the photo", "sc.qrRead": "QR read. Frame the whole card, then tap “Take the photo”.",
   "cr.help": "Drag the 4 points onto the corners of the card, then read it.", "cr.read": "Read the card", "cr.rotate": "Rotate", "cr.retake": "Retake the photo", "cr.corner": "Corner {n}: use the arrow keys to move it",
@@ -145,7 +143,6 @@ const ar: Dict = {
 
   "sc.title": "امسح بطاقة الطالب", "sc.help": "ضع البطاقة كاملة داخل الإطار، مسطّحة وواضحة وبلا انعكاس.",
   "sc.start": "تشغيل الكاميرا", "sc.stop": "إيقاف الكاميرا",
-  "sc.privacy": "صورة الكاميرا تبقى على هاتفك: تُحلَّل هنا ولا تُرسَل أبداً.",
   "sc.upload": "رفع صورة للبطاقة",
   "sc.capture": "التقاط الصورة", "sc.qrRead": "تمت قراءة الرمز. ضع البطاقة كاملة ثم اضغط «التقاط الصورة».",
   "cr.help": "اسحب النقاط الأربع إلى زوايا البطاقة ثم اقرأها.", "cr.read": "قراءة البطاقة", "cr.rotate": "تدوير", "cr.retake": "إعادة التصوير", "cr.corner": "الزاوية {n}: حرّكها بأسهم لوحة المفاتيح",

@@ -13,6 +13,7 @@ import { ts } from "@/i18n/copySignup";
 import { btnGhost, btnPrimary, btnSecondary } from "@/components/ui";
 import { JOURNEY, PHRASES, td, type JourneyStep } from "@/i18n/copyDash";
 import { choiceLabel, summarize } from "@/features/assistant/flow";
+import { MINE_KEY, readyToErase } from "@/features/companion/withdraw";
 import { clearAll, exportAll, type DashState, type HubState } from "@/lib/storage";
 import type { FlowState, Lang, Profile } from "@/lib/types";
 import { LANGS, t } from "@/i18n/copy";
@@ -365,7 +366,10 @@ export function ProfileView({ lang, flow, hub, setHub, setLang, account }: ViewP
     URL.revokeObjectURL(a.href);
   };
 
-  const wipe = () => {
+  const [wiping, setWiping] = useState(false);
+  const wipe = async () => {
+    setWiping(true);
+    if (!(await readyToErase(lang, localStorage.getItem(MINE_KEY)))) return setWiping(false);
     clearAll();
     window.location.replace("/");
   };
@@ -443,7 +447,7 @@ export function ProfileView({ lang, flow, hub, setHub, setLang, account }: ViewP
           <p className="mt-2 text-ink-700">{td(lang, "p.deleteText")}</p>
           <div className="mt-5 flex flex-wrap justify-end gap-3">
             <button type="button" className={btnSecondary} onClick={() => setConfirm(false)}>{td(lang, "p.cancel")}</button>
-            <button type="button" onClick={wipe} className="inline-flex min-h-12 items-center rounded-full bg-danger-600 px-6 font-semibold text-white hover:opacity-90">
+            <button type="button" disabled={wiping} onClick={() => void wipe()} className="inline-flex min-h-12 items-center rounded-full bg-danger-600 px-6 font-semibold text-white hover:opacity-90">
               {td(lang, "p.deleteYes")}
             </button>
           </div>

@@ -6,6 +6,7 @@
 import { z } from "zod";
 import { COUNTRIES, FIELDS, OFFERING, SEEKING, WILAYAS } from "@/features/assistant/data";
 import { extractNext } from "@/features/assistant/extract";
+import { isSensitive } from "@/features/assistant/sensitive";
 import type { Message, StepId } from "@/lib/types";
 
 const ids = (list: { id: string }[]) => z.enum(list.map((x) => x.id) as [string, ...string[]]);
@@ -47,9 +48,9 @@ export const aiRequestSchema = z.object({
 
 export type AiRequest = z.infer<typeof aiRequestSchema>;
 
-/** Disability / health answers and discrimination reports are sensitive: they never leave the browser. */
+/** Sensitive questions, and messages that look like a report or mention health, are not sent to Claude. */
 export function staysOnDevice(step: StepId, text: string): boolean {
-  return step === "access" || step === "accessHelp" || step === "studyLang" || step === "living" || text.length > MAX_TEXT || extractNext(text) === "safe";
+  return step === "access" || step === "accessHelp" || step === "studyLang" || step === "living" || text.length > MAX_TEXT || isSensitive(text) || extractNext(text) === "safe";
 }
 
 export function aiHistory(messages: Message[]): AiRequest["history"] {

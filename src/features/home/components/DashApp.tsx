@@ -32,6 +32,7 @@ import { Announcements } from "@/features/desk/components/Announcements";
 import { InstallApp, LogoutButton } from "@/features/session/components/Session";
 import { RafiqOptions } from "@/features/companion/components/RafiqRequests";
 import { Friendship } from "@/features/companion/components/Friendship";
+import { PICKUP_ENABLED } from "@/features/companion/pickup";
 import { ShowCard } from "@/features/sos/components/ShowCard";
 import { SosButton } from "@/features/sos/components/Sos";
 import { tc, type CKey } from "@/i18n/copyCare";
@@ -226,7 +227,7 @@ function Dash() {
     body = (
       <Gate lang={lang} title={td(lang, "x.rafiqSoon")} text={td(lang, "x.rafiqText")} done>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
-          <a href="#rafiq/rapide" className={btnPrimary}>{L("Demandes d'accueil à l'aéroport", "Airport pickup requests", "طلبات الاستقبال في المطار")[lang]}</a>
+          {PICKUP_ENABLED && <a href="#rafiq/rapide" className={btnPrimary}>{L("Demandes d'accueil à l'aéroport", "Airport pickup requests", "طلبات الاستقبال في المطار")[lang]}</a>}
           <a href="#rafiq/amitie" className={btnPrimary}>{L("Demandes d'amitié", "Friendship requests", "طلبات الصداقة")[lang]}</a>
         </div>
         <dl className="mt-4 divide-y divide-ink-100 text-start">
@@ -350,7 +351,7 @@ function Dash() {
       <Modal open={bellOpen} onClose={() => setBellOpen(false)} label={th(lang, "bell.title")} variant="drawer">
         <NotificationCenter lang={lang} hub={hub} setHub={setHub} today={today} onClose={() => setBellOpen(false)} />
       </Modal>
-      {sos && <SosButton lang={lang} who={who} className="bottom-24 end-4 md:bottom-6" />}
+      {sos && <SosButton lang={lang} className="bottom-24 end-4 md:bottom-6" />}
       <SafeSpace open={safeOpen} lang={lang} onClose={() => setSafeOpen(false)} />
     </div>
   );

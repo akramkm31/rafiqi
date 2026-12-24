@@ -4,20 +4,25 @@ import { useState, useSyncExternalStore } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
 import { btnPrimary, btnSecondary } from "@/components/ui";
+import { MINE_KEY, readyToErase } from "@/features/companion/withdraw";
+import { endStudentServerSession } from "@/features/session/studentServer";
 import { L } from "@/features/hub/kit";
 import { forget, logout, resume, savedAccounts } from "@/lib/session";
+import { clearAll } from "@/lib/storage";
 import type { Lang } from "@/lib/types";
 
 const T = {
   logout: L("Se déconnecter", "Log out", "تسجيل الخروج"),
   confirm: L("Te déconnecter ?", "Log out?", "تسجيل الخروج؟"),
-  text: L("Ton compte reste enregistré sur cet appareil. Tu pourras y revenir depuis « Se connecter ». Sur le téléphone de quelqu'un d'autre, supprime plutôt tes données.", "Your account stays saved on this device. You can come back to it from “Log in”. On someone else's phone, delete your data instead.", "يبقى حسابك محفوظاً على هذا الجهاز ويمكنك العودة إليه من «تسجيل الدخول». إن كان الهاتف لشخص آخر، احذف بياناتك."),
+  text: L("Ton compte reste enregistré sur cet appareil. Tu pourras y revenir depuis « Se connecter ». Sur un appareil partagé, choisis plutôt « tout effacer ».", "Your account stays saved on this device. You can come back to it from “Log in”. On a shared device, choose “erase everything” instead.", "يبقى حسابك محفوظاً على هذا الجهاز ويمكنك العودة إليه من «تسجيل الدخول». على جهاز مشترك، اختر «مسح كل شيء»."),
   cancel: L("Annuler", "Cancel", "إلغاء"),
+  erase: L("Me déconnecter et tout effacer ici", "Log out and erase everything here", "تسجيل الخروج ومسح كل شيء هنا"),
+  eraseAsk: L("Effacer définitivement ton compte de cet appareil et retirer tes demandes d'amitié publiées ?", "Permanently erase your account from this device and take down your published friendship requests?", "مسح حسابك نهائياً من هذا الجهاز وسحب طلبات الصداقة المنشورة؟"),
   failed: L("Ce navigateur n'a pas pu enregistrer ton compte. Tu es toujours connecté.", "This browser could not save your account. You are still logged in.", "تعذّر على المتصفح حفظ حسابك. ما زلت متصلاً."),
   saved: L("Comptes enregistrés", "Saved accounts", "الحسابات المحفوظة"),
   resume: L("Continuer", "Continue", "متابعة"),
   remove: L("Supprimer de cet appareil", "Remove from this device", "حذف من هذا الجهاز"),
-  removeAsk: L("Supprimer définitivement ce compte et ses données de cet appareil ?", "Permanently remove this account and its data from this device?", "حذف هذا الحساب وبياناته نهائياً من هذا الجهاز؟"),
+  removeAsk: L("Supprimer définitivement ce compte de cet appareil et retirer ses demandes d'amitié publiées ?", "Permanently remove this account from this device and take down its published friendship requests?", "حذف هذا الحساب نهائياً من هذا الجهاز وسحب طلبات الصداقة المنشورة؟"),
   install: L("Installer l'application", "Install the app", "تثبيت التطبيق"),
   how: L("Ajouter My Rafiqi à ton téléphone", "Add My Rafiqi to your phone", "أضف رفيقي إلى هاتفك"),
   ios: [
@@ -37,8 +42,15 @@ export function LogoutButton({ lang, className = "" }: { lang: Lang; className?:
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const go = () => {
-    if (logout()) window.location.replace("/connexion");
+    if (logout()) { endStudentServerSession(); window.location.replace("/connexion"); }
     else setFailed(true);
+  };
+  const [busy, setBusy] = useState(false);
+  const erase = async () => {
+    if (!window.confirm(T.eraseAsk[lang])) return;
+    setBusy(true);
+    if (await readyToErase(lang, localStorage.getItem(MINE_KEY))) { endStudentServerSession(); clearAll(); window.location.replace("/connexion"); }
+    else setBusy(false);
   };
   return (
     <>
@@ -52,6 +64,7 @@ export function LogoutButton({ lang, className = "" }: { lang: Lang; className?:
           {failed && <p role="alert" className="mt-3 rounded-2xl bg-danger-100 px-4 py-3 text-sm font-semibold text-danger-600">{T.failed[lang]}</p>}
           <div className="mt-5 flex flex-wrap justify-end gap-3">
             <button type="button" className={btnSecondary} onClick={() => setOpen(false)}>{T.cancel[lang]}</button>
+            <button type="button" className={btnSecondary} disabled={busy} onClick={() => void erase()}>{T.erase[lang]}</button>
             <button type="button" className={btnPrimary} onClick={go}>{T.logout[lang]}</button>
           </div>
         </div>
@@ -62,20 +75,27 @@ export function LogoutButton({ lang, className = "" }: { lang: Lang; className?:
 
 export function SavedAccounts({ lang }: { lang: Lang }) {
   const [list, setList] = useState(savedAccounts);
+  const [busy, setBusy] = useState(false);
   if (list.length === 0) return null;
+  const remove = async (id: string, posts: string | undefined) => {
+    if (!window.confirm(T.removeAsk[lang])) return;
+    setBusy(true);
+    if (await readyToErase(lang, posts)) { forget(id); setList(savedAccounts()); }
+    setBusy(false);
+  };
   return (
     <div className="mb-5 border-b border-ink-100 pb-5">
       <h2 className="font-display text-lg font-semibold">{T.saved[lang]}</h2>
       <ul className="mt-3 space-y-2">
         {list.map((a) => (
           <li key={a.id} className="flex items-center gap-2">
-            <button type="button" onClick={() => { if (resume(a.id)) window.location.replace("/accueil"); }}
+            <button type="button" onClick={() => { if (resume(a.id)) { endStudentServerSession(); window.location.replace("/accueil"); } }}
               className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-2xl border-2 border-brand-200 bg-brand-50 px-3 text-start transition hover:border-brand-500">
               <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-500 font-display text-lg font-semibold text-white">{a.name.slice(0, 1).toUpperCase()}</span>
               <span className="min-w-0 flex-1 truncate font-semibold" dir="auto">{a.name}</span>
               <span className="text-sm font-bold text-brand-700">{T.resume[lang]}</span>
             </button>
-            <button type="button" aria-label={`${T.remove[lang]} : ${a.name}`} onClick={() => { if (window.confirm(T.removeAsk[lang])) { forget(a.id); setList(savedAccounts()); } }}
+            <button type="button" aria-label={`${T.remove[lang]} : ${a.name}`} disabled={busy} onClick={() => void remove(a.id, a.data[MINE_KEY])}
               className="grid size-11 shrink-0 place-items-center rounded-full text-ink-500 hover:bg-danger-100 hover:text-danger-600">
               <Icon name="x" size={18} />
             </button>
