@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { Wordmark } from "@/components/ui/Brand";
 import { Icon } from "@/components/ui/Icon";
@@ -10,22 +9,31 @@ import { useHydrated } from "@/hooks/useHydrated";
 import { useLang } from "@/hooks/useLang";
 import { loadAccount, normalizeMatricule, saveAccount, type Account } from "@/lib/account";
 import { LANGS } from "@/i18n/copy";
-import { tc, type CKey } from "@/i18n/copyCare";
-import { useDemo } from "@/lib/store3";
+import { tc } from "@/i18n/copyCare";
 import { L } from "@/features/hub/kit";
 import { SavedAccounts } from "@/features/session/components/Session";
-import { endStudentServerSession } from "@/features/session/studentServer";
 import { logout, resume, savedAccounts } from "@/lib/session";
 
 const NO_SERVER = L("Impossible de vérifier : connexion ou serveur indisponible. Réessaie.", "Could not check: no connection or the server is unavailable. Try again.", "تعذّر التحقق: لا اتصال أو الخادم غير متاح. حاول مجدداً.");
 const CHECKING = L("Vérification…", "Checking…", "جارٍ التحقق…");
-const MAX_FAILS = 5;
-const LOCK_MS = 15 * 60_000;
+const T = {
+  password: L("Mot de passe", "Password", "كلمة المرور"),
+  newPassword: L("Choisis un mot de passe", "Choose a password", "اختر كلمة مرور"),
+  rule: L("10 caractères au moins, différent de ton matricule.", "At least 10 characters, not your student number.", "10 أحرف على الأقل، ومختلفة عن رقم تسجيلك."),
+  code: L("Code d'activation", "Activation code", "رمز التفعيل"),
+  codeHelp: L("L'administration te le remet en main propre après avoir vérifié ta carte.", "The administration hands it to you in person after checking your card.", "تسلّمه لك الإدارة شخصياً بعد التحقق من بطاقتك."),
+  first: L("Première connexion ou mot de passe oublié ?", "First time here, or forgot your password?", "أول دخول أو نسيت كلمة المرور؟"),
+  back: L("J'ai déjà un mot de passe", "I already have a password", "لدي كلمة مرور"),
+  activate: L("Activer mon compte", "Activate my account", "تفعيل حسابي"),
+  badCode: L("Informations ou code non reconnus. Un code expire après 14 jours et ne sert qu'une fois.", "Details or code not recognised. A code expires after 14 days and works once.", "البيانات أو الرمز غير معروفة. ينتهي الرمز بعد 14 يوماً ويُستعمل مرة واحدة."),
+  weak: L("Mot de passe trop court ou trop simple.", "Password too short or too simple.", "كلمة المرور قصيرة جداً أو بسيطة جداً."),
+  device: L("Impossible d'enregistrer le compte sur cet appareil.", "Could not save the account on this device.", "تعذّر حفظ الحساب على هذا الجهاز."),
+};
 
 /**
- * Login by student number + date of birth (like at the university).
- * IMPORTANT: a date of birth is not a strong secret. Login opens an account saved on this device, or one the
- * administration added (which only gives back the name); a second factor must be added before accounts hold more.
+ * Login by student number + password, for students the administration added. First time (or forgotten password):
+ * date of birth + the one-time code handed over in person. Accounts created on this device are reopened from
+ * "Saved accounts" above the form.
  */
 export function Login() {
   const hydrated = useHydrated();
@@ -53,29 +61,34 @@ export function Login() {
   );
 }
 
+type Failure = "no" | "weak" | "limit" | "network" | "device";
+
 function Form({ lang }: { lang: ReturnType<typeof useLang>[0] }) {
-  const router = useRouter();
   const uid = useId();
-  const [demo, update] = useDemo();
+  const [activating, setActivating] = useState(false);
   const [mat, setMat] = useState("");
   const [birth, setBirth] = useState("");
-  const [msg, setMsg] = useState<{ key: CKey; vars?: Record<string, number> } | null>(null);
+  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [failure, setFailure] = useState<Failure | null>(null);
   const [account] = useState(() => loadAccount());
-
   const [busy, setBusy] = useState(false);
-  const [offline, setOffline] = useState(false);
 
-  /** A student added by the administration. Whoever is logged in on this device is put aside first. */
-  const loginAsMember = async (): Promise<"ok" | "no" | "limit" | "network"> => {
+  /** The server checks; then this device opens the student's saved account, or a new one with their name. */
+  const signIn = async (): Promise<Failure | null> => {
     try {
-      const res = await fetch("/api/members", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ matricule: mat, birthDate: birth }) });
+      const res = await fetch("/api/members", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(activating ? { matricule: mat, birthDate: birth, code, password } : { matricule: mat, password }) });
       if (res.status === 429) return "limit";
       if (res.status >= 500) return "network";
-      if (!res.ok) return "no";
-      const { member } = (await res.json()) as { member: Pick<Account, "matricule" | "birthDate" | "firstName" | "lastName"> };
-      if (!logout()) return "no";
+      if (!res.ok) return ((await res.json()) as { error?: string }).error === "password" ? "weak" : "no";
+      const { member } = (await res.json()) as { member: Pick<Account, "matricule" | "firstName" | "lastName"> };
+      const same = (m?: string) => normalizeMatricule(m ?? "") === member.matricule;
+      if (same(loadAccount()?.matricule)) return null;
+      const mine = savedAccounts().find((a) => same(a.matricule));
+      if (mine) return resume(mine.id) ? null : "device";
+      if (!logout()) return "device";
       saveAccount({ ...member, status: "unverified", createdAt: new Date().toISOString() });
-      return loadAccount()?.matricule === member.matricule ? "ok" : "no";
+      return same(loadAccount()?.matricule) ? null : "device";
     } catch (err) {
       console.error("login: member check failed", err);
       return "network";
@@ -85,33 +98,18 @@ function Form({ lang }: { lang: ReturnType<typeof useLang>[0] }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    setOffline(false);
-    setMsg(null);
-    const lockedMs = demo.login.until ? demo.login.until - Date.now() : 0;
-    if (lockedMs > 0) { setMsg({ key: "lg.locked", vars: { m: Math.ceil(lockedMs / 60_000) } }); return; }
-    const stored = savedAccounts();
-    const mine = stored.find((a) => a.matricule && a.birthDate === birth && normalizeMatricule(a.matricule) === normalizeMatricule(mat));
-    if (mine && resume(mine.id)) { endStudentServerSession(); window.location.replace("/accueil"); return; }
-    const ok = !!account?.birthDate && normalizeMatricule(account.matricule ?? "") === normalizeMatricule(mat) && account.birthDate === birth;
-    if (ok) {
-      update((d) => ({ ...d, login: { fails: 0 } }));
-      router.push("/accueil");
-      return;
-    }
+    setFailure(null);
     setBusy(true);
-    const member = await loginAsMember();
-    if (member === "ok") { window.location.replace("/accueil"); return; }
+    const result = await signIn();
+    if (!result) { window.location.replace("/accueil"); return; }
     setBusy(false);
-    // The server's refusal to answer is not a wrong password: say so, and don't count it as a try.
-    if (member === "network") { setOffline(true); return; }
-    if (member === "limit") { setMsg({ key: "lg.locked", vars: { m: 15 } }); return; }
-    if (account && account.status !== "visitor" && !account.birthDate) { setMsg({ key: "lg.noBirth" }); return; }
-    const fails = demo.login.fails + 1;
-    const until = fails >= MAX_FAILS ? Date.now() + LOCK_MS : undefined;
-    update((d) => ({ ...d, login: { fails: until ? 0 : fails, until } }));
-    // Same message whether the student number exists or not.
-    setMsg(until ? { key: "lg.locked", vars: { m: 15 } } : { key: "lg.fail" });
+    setFailure(result);
   };
+
+  const message = (f: Failure) =>
+    f === "network" ? NO_SERVER[lang] : f === "device" ? T.device[lang] : f === "weak" ? T.weak[lang]
+      : f === "limit" ? tc(lang, "lg.locked", { m: 15 }) : activating ? T.badCode[lang] : tc(lang, "lg.fail");
+  const ready = !!mat.trim() && !!password && (!activating || (!!birth && !!code.trim()));
 
   return (
     <section className="mx-auto grid max-w-xl items-start gap-6 lg:max-w-none lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)] lg:gap-16">
@@ -133,13 +131,27 @@ function Form({ lang }: { lang: ReturnType<typeof useLang>[0] }) {
               <label htmlFor={`${uid}-m`} className="mb-1 block font-semibold">{tc(lang, "lg.mat")}</label>
               <input id={`${uid}-m`} value={mat} onChange={(e) => setMat(e.target.value)} dir="ltr" autoComplete="username" autoCapitalize="characters" required className={inputBase} />
             </div>
+            {activating && (
+              <>
+                <div>
+                  <label htmlFor={`${uid}-b`} className="mb-1 block font-semibold">{tc(lang, "lg.birth")}</label>
+                  <input id={`${uid}-b`} type="date" value={birth} onChange={(e) => setBirth(e.target.value)} autoComplete="bday" required className={inputBase} />
+                </div>
+                <div>
+                  <label htmlFor={`${uid}-c`} className="mb-1 block font-semibold">{T.code[lang]}</label>
+                  <input id={`${uid}-c`} value={code} onChange={(e) => setCode(e.target.value)} dir="ltr" autoComplete="one-time-code" autoCapitalize="characters" maxLength={40} required aria-describedby={`${uid}-ch`} className={inputBase} />
+                  <p id={`${uid}-ch`} className="mt-1 text-sm text-ink-500">{T.codeHelp[lang]}</p>
+                </div>
+              </>
+            )}
             <div>
-              <label htmlFor={`${uid}-b`} className="mb-1 block font-semibold">{tc(lang, "lg.birth")}</label>
-              <input id={`${uid}-b`} type="date" value={birth} onChange={(e) => setBirth(e.target.value)} autoComplete="bday" required className={inputBase} />
+              <label htmlFor={`${uid}-p`} className="mb-1 block font-semibold">{activating ? T.newPassword[lang] : T.password[lang]}</label>
+              <input id={`${uid}-p`} type="password" value={password} onChange={(e) => setPassword(e.target.value)} dir="ltr" autoComplete={activating ? "new-password" : "current-password"} minLength={activating ? 10 : undefined} maxLength={128} required aria-describedby={activating ? `${uid}-ph` : undefined} className={inputBase} />
+              {activating && <p id={`${uid}-ph`} className="mt-1 text-sm text-ink-500">{T.rule[lang]}</p>}
             </div>
-            {offline && <p role="alert" className="rounded-2xl bg-danger-100 px-4 py-3 text-sm font-semibold text-danger-600">{NO_SERVER[lang]}</p>}
-            {msg && <p role="alert" className="rounded-2xl bg-danger-100 px-4 py-3 text-sm font-semibold text-danger-600">{tc(lang, msg.key, msg.vars)}</p>}
-            <button type="submit" className={`${btnPrimary} w-full !rounded-xl`} disabled={busy || !mat.trim() || !birth}>{busy ? CHECKING[lang] : tc(lang, "lg.go")}</button>
+            {failure && <p role="alert" className="rounded-2xl bg-danger-100 px-4 py-3 text-sm font-semibold text-danger-600">{message(failure)}</p>}
+            <button type="submit" className={`${btnPrimary} w-full !rounded-xl`} disabled={busy || !ready}>{busy ? CHECKING[lang] : activating ? T.activate[lang] : tc(lang, "lg.go")}</button>
+            <button type="button" className={`${btnGhost} w-full`} onClick={() => { setActivating(!activating); setPassword(""); setFailure(null); }}>{activating ? T.back[lang] : T.first[lang]}</button>
           </form>
           <div className="mt-5 flex flex-col gap-2 border-t border-ink-100 pt-5">
             <Link href="/inscription" className={`${btnSecondary} w-full !rounded-xl`}>{tc(lang, "lg.create")}</Link>

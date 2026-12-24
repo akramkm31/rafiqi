@@ -4,10 +4,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { listMembers, type Member } from "@/server/desk/members";
 
-/**
- * Server session for a student who signed in through /api/members (students the administration added).
- * It is only as strong as that sign-in: student number + date of birth.
- */
+/** Server session for a student who signed in through /api/members (students the administration added). */
 export const COOKIE = "rafiqi_student";
 const DAYS = 7;
 const LIFETIME = DAYS * 86_400_000;
@@ -23,8 +20,8 @@ async function secret() {
   return readFile(file, "utf8");
 }
 
-/** The birth date is signed in: correcting it in the administration ends the sessions opened with the old one. */
-const sign = async (value: string, m: Member) => createHmac("sha256", await secret()).update(`${value}.${m.birthDate}`).digest();
+/** The birth date and password are signed in: correcting the first or resetting the second ends the sessions. */
+const sign = async (value: string, m: Member) => createHmac("sha256", await secret()).update(`${value}.${m.birthDate}.${m.passwordHash}`).digest();
 
 const attrs = () => `Path=/api; HttpOnly; SameSite=Strict${process.env.NODE_ENV === "production" ? "; Secure" : ""}`;
 
@@ -47,7 +44,7 @@ export async function getStudent(request: Request): Promise<Member | undefined> 
   const c = readCookie(request);
   if (!c || Number(c.exp) < Date.now()) return undefined;
   const m = (await listMembers()).find((x) => x.id === c.id);
-  if (!m || !timingSafeEqual(Buffer.from(c.mac, "hex"), await sign(`${c.exp}.${c.sid}.${c.id}`, m))) return undefined;
+  if (!m?.passwordHash || !timingSafeEqual(Buffer.from(c.mac, "hex"), await sign(`${c.exp}.${c.sid}.${c.id}`, m))) return undefined;
   try {
     await access(path.join(endedDir(), c.sid));
     return undefined;

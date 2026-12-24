@@ -107,10 +107,10 @@ const fr = {
   "ch.report": "Signaler", "ch.empty": "Écris le premier message.", "ch.back": "Retour",
 
   /* connexion */
-  "lg.title": "Connexion", "lg.sub": "Comme à l'université : ton matricule et ta date de naissance.", "lg.mat": "Matricule", "lg.birth": "Date de naissance",
-  "lg.go": "Se connecter", "lg.fail": "Matricule ou date de naissance incorrects.", "lg.locked": "Trop d'essais. Réessaie dans {m} min.",
+  "lg.title": "Connexion", "lg.sub": "Ton matricule et ton mot de passe.", "lg.mat": "Matricule", "lg.birth": "Date de naissance",
+  "lg.go": "Se connecter", "lg.fail": "Matricule ou mot de passe incorrects.", "lg.locked": "Trop d'essais. Réessaie dans {m} min.",
   "lg.none": "Aucun compte sur cet appareil.", "lg.create": "Créer mon compte", "lg.help": "Accès perdu ? Écris à l'équipe",
-  "lg.note": "Tu retrouves le compte créé sur cet appareil, ou celui ajouté par l'administration. Ne partage pas ton matricule et ta date de naissance.",
+  "lg.note": "Un compte créé sur cet appareil se rouvre depuis « Comptes enregistrés ». Ne partage ni ton mot de passe ni ton code d'activation.",
   "lg.ok": "Connecté.", "lg.noBirth": "Ce compte n'a pas de date de naissance enregistrée. Complète-la avec le formulaire.",
 } as const;
 
@@ -213,10 +213,10 @@ const en: Dict = {
   "ch.phone": "This looks like a phone number or an address. Share it only if you're comfortable.", "ch.demo": "Demo: this companion is a sample and won't reply.",
   "ch.report": "Report", "ch.empty": "Write the first message.", "ch.back": "Back",
 
-  "lg.title": "Log in", "lg.sub": "Like at university: your student number and your date of birth.", "lg.mat": "Student number", "lg.birth": "Date of birth",
-  "lg.go": "Log in", "lg.fail": "Incorrect student number or date of birth.", "lg.locked": "Too many attempts. Try again in {m} min.",
+  "lg.title": "Log in", "lg.sub": "Your student number and your password.", "lg.mat": "Student number", "lg.birth": "Date of birth",
+  "lg.go": "Log in", "lg.fail": "Incorrect student number or password.", "lg.locked": "Too many attempts. Try again in {m} min.",
   "lg.none": "No account on this device.", "lg.create": "Create my account", "lg.help": "Lost access? Write to the team",
-  "lg.note": "You get back the account created on this device, or the one added by the administration. Don't share your student number and date of birth.",
+  "lg.note": "An account created on this device reopens from “Saved accounts”. Never share your password or activation code.",
   "lg.ok": "Logged in.", "lg.noBirth": "This account has no date of birth saved. Complete it with the form.",
 };
 
@@ -316,10 +316,10 @@ const ar: Dict = {
   "ch.phone": "يبدو هذا رقم هاتف أو عنواناً. لا تشاركه إلا إن كنت مرتاحاً.", "ch.demo": "تجريبي: هذا الرفيق مثال ولن يردّ.",
   "ch.report": "إبلاغ", "ch.empty": "اكتب أول رسالة.", "ch.back": "رجوع",
 
-  "lg.title": "تسجيل الدخول", "lg.sub": "كما في الجامعة: رقم تسجيلك وتاريخ ميلادك.", "lg.mat": "رقم التسجيل", "lg.birth": "تاريخ الميلاد",
-  "lg.go": "دخول", "lg.fail": "رقم التسجيل أو تاريخ الميلاد غير صحيح.", "lg.locked": "محاولات كثيرة. أعد المحاولة بعد {m} د.",
+  "lg.title": "تسجيل الدخول", "lg.sub": "رقم تسجيلك وكلمة المرور.", "lg.mat": "رقم التسجيل", "lg.birth": "تاريخ الميلاد",
+  "lg.go": "دخول", "lg.fail": "رقم التسجيل أو كلمة المرور غير صحيحة.", "lg.locked": "محاولات كثيرة. أعد المحاولة بعد {m} د.",
   "lg.none": "لا يوجد حساب على هذا الجهاز.", "lg.create": "إنشاء حسابي", "lg.help": "فقدت الوصول؟ راسل الفريق",
-  "lg.note": "تستعيد الحساب المنشأ على هذا الجهاز أو الذي أضافته الإدارة. لا تشارك رقم تسجيلك وتاريخ ميلادك.",
+  "lg.note": "يُفتح الحساب المنشأ على هذا الجهاز من «الحسابات المحفوظة». لا تشارك كلمة المرور ولا رمز التفعيل.",
   "lg.ok": "تم الدخول.", "lg.noBirth": "لا يوجد تاريخ ميلاد محفوظ لهذا الحساب. أكمله عبر الاستمارة.",
 };
 

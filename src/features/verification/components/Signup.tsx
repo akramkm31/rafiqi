@@ -44,7 +44,7 @@ const UI = {
   contact: L("Pour te contacter", "To contact you", "للتواصل معك"),
   matHint: L("Recopie-le depuis ta carte ou ton certificat de scolarité.", "Copy it from your card or enrolment certificate.", "انقله من بطاقتك أو من شهادتك المدرسية."),
   matCheck: L("Vérifie :", "Check:", "تحقّق:"),
-  loginHint: L("Pour te connecter, il te faudra ton matricule et ta date de naissance.", "To log in you will need your student number and date of birth.", "للدخول ستحتاج إلى رقم تسجيلك وتاريخ ميلادك."),
+  loginHint: L("Ton compte reste sur cet appareil : après déconnexion, rouvre-le depuis « Se connecter ».", "Your account stays on this device: after logging out, reopen it from “Log in”.", "يبقى حسابك على هذا الجهاز: بعد تسجيل الخروج افتحه من «تسجيل الدخول»."),
 };
 
 export function Signup() {

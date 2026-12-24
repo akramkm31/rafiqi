@@ -2,8 +2,12 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { hashPassword } from "@/server/members/credentials";
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
+
+const PASSWORD = "long test password";
+const passwordHash = await hashPassword(PASSWORD);
 
 let dir: string;
 const members = ["owner", "ali", "sara", "omar", "lina"].map((id) => ({ id, matricule: `M-${id}`.toUpperCase(), birthDate: "2001-02-03" }));
@@ -20,7 +24,7 @@ async function server() {
     return { status: res.status, body: await res.json() };
   };
   const signIn = async (who: string, ip = "10.9.9.9") => {
-    const res = await login.POST(new Request("http://x.test/api/members", { method: "POST", body: JSON.stringify({ matricule: `M-${who}`, birthDate: "2001-02-03" }), headers: { "x-forwarded-for": ip } }));
+    const res = await login.POST(new Request("http://x.test/api/members", { method: "POST", body: JSON.stringify({ matricule: `M-${who}`, password: PASSWORD }), headers: { "x-forwarded-for": ip } }));
     expect(res.status).toBe(200);
     const set = res.headers.get("set-cookie")!;
     expect(set).toContain("HttpOnly"); expect(set).toContain("SameSite=Strict");
@@ -41,7 +45,7 @@ async function published() {
 beforeEach(async () => {
   dir = await mkdtemp(path.join(tmpdir(), "raf03-"));
   vi.stubEnv("RAFIQI_DATA_DIR", dir);
-  await writeFile(path.join(dir, "members.json"), JSON.stringify(members));
+  await writeFile(path.join(dir, "members.json"), JSON.stringify(members.map((m) => ({ ...m, passwordHash }))));
 });
 afterEach(async () => { vi.unstubAllEnvs(); await rm(dir, { recursive: true, force: true }); });
 

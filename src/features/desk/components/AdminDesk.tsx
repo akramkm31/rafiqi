@@ -8,9 +8,9 @@ import { isPartnerRequest, OFFER_CATEGORIES, type TicketStatus } from "@/feature
 import type { StoredOffer } from "@/server/desk/offers";
 import type { AdminTicket, Announcement } from "@/server/desk/store";
 import type { PublicRequest } from "@/server/friends/store";
-import type { Member } from "@/server/desk/members";
+import type { AdminMember } from "@/server/desk/members";
 
-type Data = { offers: StoredOffer[]; members: Member[]; tickets: AdminTicket[]; announcements: Announcement[]; requests: (PublicRequest & { reports: number; reviewed: boolean; hidden: boolean })[] };
+type Data = { offers: StoredOffer[]; members: AdminMember[]; tickets: AdminTicket[]; announcements: Announcement[]; requests: (PublicRequest & { reports: number; reviewed: boolean; hidden: boolean })[] };
 type Tab = "tickets" | "members" | "announcements" | "rafiq";
 type Act = (body: Record<string, unknown>) => Promise<boolean>;
 
@@ -134,7 +134,7 @@ function Dashboard({ data, reload }: { data: Data; reload: () => Promise<void> }
       </header>
       <main className="mx-auto max-w-[1280px] p-4 sm:p-6">
         {error && <p role="alert" className="mb-4 rounded-2xl bg-danger-100 px-4 py-3 text-sm font-semibold text-danger-600">{error}</p>}
-        {tab === "tickets" ? <Tickets tickets={data.tickets} offers={data.offers} act={act} /> : tab === "members" ? <Members items={data.members} act={act} /> : tab === "announcements" ? <News items={data.announcements} act={act} /> : <Rafiq items={data.requests} act={act} />}
+        {tab === "tickets" ? <Tickets tickets={data.tickets} offers={data.offers} act={act} /> : tab === "members" ? <Members items={data.members} act={act} reload={reload} /> : tab === "announcements" ? <News items={data.announcements} act={act} /> : <Rafiq items={data.requests} act={act} />}
       </main>
     </div>
   );
@@ -308,7 +308,7 @@ function News({ items, act }: { items: Announcement[]; act: Act }) {
   );
 }
 
-function Members({ items, act }: { items: Member[]; act: Act }) {
+function Members({ items, act, reload }: { items: AdminMember[]; act: Act; reload: () => Promise<void> }) {
   const empty = { matricule: "", birthDate: "", firstName: "", lastName: "" };
   const [form, setForm] = useState(empty);
   const field = (k: keyof typeof empty, label: string, type = "text") => (
@@ -318,11 +318,25 @@ function Members({ items, act }: { items: Member[]; act: Act }) {
     e.preventDefault();
     if (await act({ op: "memberAdd", ...form })) setForm(empty);
   };
+  /** Kept only while this screen is open: the server stores a hash and cannot show it again. */
+  const [issued, setIssued] = useState<{ id: string; code?: string } | null>(null);
+  const issue = async (m: AdminMember) => {
+    if (m.active && !window.confirm("Réinitialiser l'accès ? Le mot de passe actuel cessera de fonctionner. Vérifie d'abord l'identité de l'étudiant.")) return;
+    try {
+      const res = await fetch("/api/desk/admin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "memberCode", id: m.id }) });
+      if (!res.ok) throw new Error(`memberCode ${res.status}`);
+      setIssued({ id: m.id, code: ((await res.json()) as { code: string }).code });
+    } catch (e) {
+      console.error(e);
+      setIssued({ id: m.id });
+    }
+    await reload();
+  };
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
       <form onSubmit={add} className="space-y-4 rounded-[28px] bg-white p-5 shadow-e2">
         <h2 className="font-display text-xl font-semibold">Ajouter un étudiant</h2>
-        <p className="text-sm text-ink-700">Il pourra se connecter sur n&apos;importe quel appareil avec son matricule et sa date de naissance. Le même matricule met à jour la fiche.</p>
+        <p className="text-sm text-ink-700">Ajoute-le, puis remets-lui en main propre un code d&apos;activation, après avoir vérifié sa carte. Il choisit alors son mot de passe sur la page Connexion. Le même matricule met à jour la fiche.</p>
         {field("matricule", "Matricule")}
         {field("birthDate", "Date de naissance", "date")}
         {field("firstName", "Prénom (facultatif)")}
@@ -333,12 +347,19 @@ function Members({ items, act }: { items: Member[]; act: Act }) {
         <h2 className="font-display text-xl font-semibold">Étudiants ajoutés</h2>
         {items.length === 0 && <p className="text-sm text-ink-500">Aucun étudiant.</p>}
         {items.map((m) => (
-          <article key={m.id} className="flex items-center justify-between gap-3 rounded-2xl border border-ink-100 p-4">
+          <article key={m.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ink-100 p-4">
             <div className="min-w-0">
               <p className="font-semibold" dir="auto">{[m.firstName, m.lastName].filter(Boolean).join(" ") || "Sans nom"}</p>
               <p className="text-sm text-ink-700" dir="ltr">{m.matricule} · {m.birthDate.split("-").reverse().join("/")}</p>
+              <p className="text-xs font-bold text-ink-500">{m.active ? "Compte activé" : m.pending ? "Code remis, en attente d'activation" : "Pas encore de code"}</p>
             </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <button type="button" className={btnGhost} onClick={() => void issue(m)}>{m.active ? "Réinitialiser l'accès" : "Code d'activation"}</button>
             <button type="button" className={`${btnGhost} !text-danger-600`} onClick={() => { if (window.confirm("Retirer cet étudiant ?")) void act({ op: "memberRemove", id: m.id }); }}>Retirer</button>
+            </div>
+            {issued?.id === m.id && (issued.code
+              ? <p role="status" className="w-full rounded-xl bg-sun-100 px-3 py-2 text-sm font-semibold">Code : <span className="select-all font-mono text-lg tracking-widest" dir="ltr">{issued.code}</span>. Valable 14 jours, une seule fois. Note-le maintenant, il ne sera plus affiché.</p>
+              : <p role="alert" className="w-full text-sm font-semibold text-danger-600">Le code n&apos;a pas pu être créé. Réessaie.</p>)}
           </article>
         ))}
       </section>

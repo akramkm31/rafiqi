@@ -4,7 +4,7 @@ import { listStoredOffers, publishStoredOffer, unpublishStoredOffer } from "@/se
 import { TICKET_STATUSES, type TicketStatus } from "@/features/support/schema";
 import { checkLogin, clearCookie, endSession, isAdmin, isConfigured, logAdmin, sessionCookie } from "@/server/desk/auth";
 import { adminData, announce, DeskError, deleteTicket, setStatus, teamReply, unannounce } from "@/server/desk/store";
-import { addMember, listMembers, removeMember } from "@/server/desk/members";
+import { addMember, adminMembers, issueActivationCode, removeMember } from "@/server/desk/members";
 import { adminHideRequest, adminKeepRequest, adminListRequests, adminRemoveRequest } from "@/server/friends/store";
 import { releaseAdminTry, takeAdminTry } from "@/server/members/limits";
 
@@ -23,7 +23,7 @@ export async function GET(request: Request) {
   try {
     if (!(await isAdmin(request))) throw new DeskError("unauthorized", 401);
     await logAdmin(request, clientIp(request), "read");
-    return Response.json({ ...(await adminData()), requests: await adminListRequests(), members: await listMembers(), offers: await listStoredOffers() }, { headers });
+    return Response.json({ ...(await adminData()), requests: await adminListRequests(), members: await adminMembers(), offers: await listStoredOffers() }, { headers });
   } catch (e) {
     return failure(e);
   }
@@ -84,6 +84,7 @@ export async function POST(request: Request) {
       case "offerPublish": await publishStoredOffer(b); break;
       case "offerUnpublish": await unpublishStoredOffer(text(b.ticketId, 64)); break;
       case "memberAdd": await addMember(b); break;
+      case "memberCode": return Response.json({ ok: true, code: await issueActivationCode(text(b.id, 64)) }, { headers });
       case "memberRemove": await removeMember(text(b.id, 64)); break;
       default: throw new DeskError("validation", 400);
     }

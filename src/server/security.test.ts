@@ -113,11 +113,12 @@ it("AI budgets: one address cannot use the whole day, cards are counted apart", 
   expect(cardBudget.client("one")).toBe(true);
 });
 it("members: parallel guesses cannot pass the limit", async () => {
-  writeFileSync(file("members.json"), JSON.stringify([{ id: "1", matricule: "TEST1234", birthDate: "2005-03-04", firstName: "A" }]));
+  const { hashPassword } = await import("@/server/members/credentials");
+  writeFileSync(file("members.json"), JSON.stringify([{ id: "1", matricule: "TEST1234", birthDate: "2005-03-04", firstName: "A", passwordHash: await hashPassword("the right password") }]));
   const { POST } = await import("@/app/api/members/route");
-  const guess = (birthDate: string) => POST(new Request("http://x.test/", { method: "POST", body: JSON.stringify({ matricule: "TEST1234", birthDate }) }));
-  expect((await guess("2005-03-04")).status).toBe(200);
-  const all = await Promise.all(Array.from({ length: 100 }, () => guess("1999-01-01")));
+  const guess = (password: string) => POST(new Request("http://x.test/", { method: "POST", body: JSON.stringify({ matricule: "TEST1234", password }) }));
+  expect((await guess("the right password")).status).toBe(200);
+  const all = await Promise.all(Array.from({ length: 100 }, () => guess("a wrong password")));
   expect(all.filter((r) => r.status === 401)).toHaveLength(8);
 });
 it("card and chat: a refused request is never read, and junk does not use everyone's budget", async () => {

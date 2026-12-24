@@ -5,7 +5,7 @@ import path from "node:path";
 import { withLock } from "@/server/friends/lock";
 
 /**
- * Administration sign-in tries, kept on disk: a restart or a second server process does not reset them.
+ * Sign-in and activation tries, kept on disk: a restart or a second server process does not reset them.
  * A try is counted before the password is checked, under a lock, so parallel requests cannot slip past.
  */
 const MINUTE = 60_000, DAY = 1_440 * MINUTE;
@@ -14,7 +14,14 @@ const dir = () => path.join(process.env.RAFIQI_DATA_DIR || path.join(homedir(), 
 const file = () => path.join(dir(), "tries.json");
 const hash = (s: string) => createHash("sha256").update(s).digest("base64url");
 
-type Rule = { key: string; max: number; window: number };
+/** Per address (wide: a campus shares one), then per student number, short and long. */
+const rules = (address: string, matricule: string) => [
+  { key: hash(`a:${address}`), max: 30, window: 15 * MINUTE },
+  { key: hash(`s:${matricule}`), max: 8, window: 15 * MINUTE },
+  { key: hash(`d:${matricule}`), max: 24, window: DAY },
+];
+
+type Rule = ReturnType<typeof rules>[number];
 
 async function read(): Promise<Record<string, number[]>> {
   try {
@@ -60,3 +67,5 @@ function releaseAll(wanted: Rule[]) {
 
 export const takeAdminTry = (address: string, account: string, now = Date.now()) => takeAll(adminRules(address, account), now);
 export const releaseAdminTry = (address: string, account: string) => releaseAll(adminRules(address, account));
+export const takeTry = (address: string, matricule: string, now = Date.now()) => takeAll(rules(address, matricule), now);
+export const releaseTry = (address: string, matricule: string) => releaseAll(rules(address, matricule));
