@@ -24,8 +24,10 @@ Hostinger replaces the whole set of variables on each change: always send all of
 - The data folder must be on one disk shared by all processes, readable by the app's user only, and backed up.
 
 After any change of host, CDN or proxy, check the client address again:
-1. Send a request with a made-up `X-Forwarded-For`: the `ip` shown in Administration > Journal must be the real one.
-2. Sign in to the administration from two networks: two different addresses must appear.
+1. `npm run check:address -- https://SITE [ORIGIN_IP]`: every line must say `ok`. It sends forged headers through each CDN address (and straight to the origin) and compares what the app sees with this computer's public address.
+2. Open `/api/client-address` on a phone using mobile data: it must show another address. Limits are counted per address, so two addresses are two counters.
+
+If it fails, correct `TRUSTED_PROXY_HOPS` in `src/server/http.ts` before anything else: every limit per address depends on it.
 
 ## Limits
 
