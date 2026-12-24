@@ -5,16 +5,17 @@ import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
 import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
 import { tc } from "@/i18n/copyCare";
-import { useDemo } from "@/lib/store3";
+import { AskConsent } from "@/features/consent/Consent";
+import { useSafety } from "@/lib/store3";
 import type { Lang } from "@/lib/types";
 
 /**
  * "Card to show": the residence address in Arabic + a person to call, full screen, for a driver or a police officer.
- * Works without an account. The information is typed by the student and stays on the device.
+ * Works without an account. The information is typed by the student and stays on the device: for this tab, or for
+ * six months with the consents to save and to keep an address.
  */
 export function ShowCard({ lang }: { lang: Lang }) {
-  const [demo, update] = useDemo();
-  const s = demo.safety;
+  const [s, update] = useSafety();
   const [editing, setEditing] = useState(!s.addressAr);
   const [form, setForm] = useState({ addressAr: s.addressAr ?? "", contactName: s.contactName ?? "", contactPhone: s.contactPhone ?? "" });
   const [full, setFull] = useState(false);
@@ -22,7 +23,7 @@ export function ShowCard({ lang }: { lang: Lang }) {
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
-    update((d) => ({ ...d, safety: { addressAr: form.addressAr.trim() || undefined, contactName: form.contactName.trim() || undefined, contactPhone: form.contactPhone.trim() || undefined } }));
+    update(() => ({ addressAr: form.addressAr.trim() || undefined, contactName: form.contactName.trim() || undefined, contactPhone: form.contactPhone.trim() || undefined, savedAt: new Date().toISOString() }));
     setEditing(false);
   };
   const copy = async () => {
@@ -70,6 +71,8 @@ export function ShowCard({ lang }: { lang: Lang }) {
         <button type="button" className={btnSecondary} onClick={() => void copy()}>{copied ? tc(lang, "cm.copied") : tc(lang, "cm.copy")}</button>
         <button type="button" className={btnGhost} onClick={() => setEditing(true)}>{tc(lang, "cm.edit")}</button>
       </div>
+
+      <AskConsent lang={lang} purpose="location" className="mt-4" />
 
       <Modal open={full} onClose={() => setFull(false)} label={tc(lang, "cm.title")} variant="full" className="bg-white">
         <div className="flex min-h-full flex-col justify-center gap-8 p-6 text-center sm:p-10">

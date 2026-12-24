@@ -1,68 +1,64 @@
+import { SIGNED_OUT_KEY, wipeDevice } from "@/lib/keep";
+
 /**
- * Logging out on a device with no server accounts: everything that belongs to the person is moved
- * into a "saved account" on this device, and moved back when they log in again.
+ * Signing out: the server ends the session first, then this device forgets the person. Nothing is put aside to be
+ * reopened: coming back takes the student number and the password.
  */
-const VAULT_KEY = "rafiqi.saved.v1";
-/** Belongs to the device, not to whoever is logged in. */
-const DEVICE_KEYS = new Set([VAULT_KEY, "rafiqi.lang", "rafiqi.prefs.v1"]);
-const ACCOUNT = "rafiqi.account.v1";
-const FLOW = "rafiqi.flow.v1";
+const attempt = <T,>(fn: () => T): T | undefined => { try { return fn(); } catch { return undefined; } };
 
-export interface SavedAccount {
-  id: string;
-  name: string;
-  matricule?: string;
-  birthDate?: string;
-  data: Record<string, string>;
-}
-
-const parse = (raw: string | null | undefined): Record<string, unknown> | undefined => {
-  try { return raw ? (JSON.parse(raw) as Record<string, unknown>) : undefined; } catch { return undefined; }
-};
-const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
-const userKeys = (s: Storage) => Object.keys(s).filter((k) => k.startsWith("rafiqi.") && !DEVICE_KEYS.has(k));
-
-export function savedAccounts(): SavedAccount[] {
+/** True once the server says the session is over (or that there was none). */
+export async function endServerSession(): Promise<boolean> {
   try {
-    const v: unknown = JSON.parse(localStorage.getItem(VAULT_KEY) ?? "[]");
-    return Array.isArray(v) ? (v as SavedAccount[]).filter((a) => a && typeof a.id === "string" && typeof a.data === "object") : [];
-  } catch {
-    return [];
-  }
-}
-
-/** Puts the current person aside and empties the session. False when the device refused to store them: nothing is removed then. */
-export function logout(): boolean {
-  try {
-    const data: Record<string, string> = {};
-    for (const s of [sessionStorage, localStorage]) for (const k of userKeys(s)) data[k] = s.getItem(k)!;
-    const account = parse(data[ACCOUNT]);
-    const profile = parse(data[FLOW])?.profile as Record<string, unknown> | undefined;
-    if ((account && account.status !== "visitor") || profile) {
-      const name = [str(account?.firstName), str(account?.lastName)].filter(Boolean).join(" ") || str(profile?.name) || "My Rafiqi";
-      const entry: SavedAccount = { id: crypto.randomUUID?.() ?? String(Date.now()), name, matricule: str(account?.matricule), birthDate: str(account?.birthDate), data };
-      localStorage.setItem(VAULT_KEY, JSON.stringify([entry, ...savedAccounts()]));
-    }
-    for (const s of [sessionStorage, localStorage]) for (const k of userKeys(s)) s.removeItem(k);
+    const res = await fetch("/api/members", { method: "DELETE", signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) throw new Error(`sign-out ${res.status}`);
+    attempt(() => localStorage.removeItem(SIGNED_OUT_KEY));
     return true;
-  } catch {
+  } catch (e) {
+    console.error("session: server sign-out failed", e);
+    // The page cannot delete the cookie itself. This mark keeps the profile closed and is retried on every page.
+    attempt(() => localStorage.setItem(SIGNED_OUT_KEY, "1"));
     return false;
   }
 }
 
-/** Logs a saved person back in. Whoever is logged in right now is put aside first. */
-export function resume(id: string): boolean {
-  const entry = savedAccounts().find((a) => a.id === id);
-  if (!entry || !logout()) return false;
-  try {
-    for (const [k, v] of Object.entries(entry.data)) localStorage.setItem(k, v);
-    forget(id);
-    return true;
-  } catch {
-    return false;
-  }
+export const signOutPending = () => attempt(() => localStorage.getItem(SIGNED_OUT_KEY)) === "1";
+/** After a new sign-in: the old session was replaced. */
+export const signedInAgain = () => { attempt(() => localStorage.removeItem(SIGNED_OUT_KEY)); };
+
+/** The device is emptied even when the server cannot be reached. False: the session may still be open there. */
+export async function logout(): Promise<boolean> {
+  const closed = await endServerSession();
+  wipeDevice();
+  return closed;
 }
 
-export function forget(id: string) {
-  localStorage.setItem(VAULT_KEY, JSON.stringify(savedAccounts().filter((a) => a.id !== id)));
+export interface ServerMember { matricule: string; firstName?: string; lastName?: string; status: "verified" | "pending" }
+
+/** Who the server says is signed in. Undefined: nobody. Throws when it cannot be asked. */
+export async function currentMember(): Promise<ServerMember | undefined> {
+  if (signOutPending() && !(await endServerSession())) return undefined;
+  const res = await fetch("/api/members", { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+  if (res.status === 401) return undefined;
+  if (!res.ok) throw new Error(`members ${res.status}`);
+  return ((await res.json()) as { member: ServerMember }).member;
+}
+
+export type EraseResult = "done" | "password" | "session" | "limit" | "network";
+/**
+ * Erases what the person sent, and their account when asked. The device keeps its tokens until the server confirms:
+ * without them nothing could be erased any more.
+ */
+export async function eraseEverything(input: { account: boolean; password?: string; receipts: { id: string; token: string }[]; posts: { id: string; token: string }[] }): Promise<EraseResult> {
+  try {
+    const res = await fetch("/api/account", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "erase", ...input }), signal: AbortSignal.timeout(20_000) });
+    const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    if (res.ok && body?.ok === true) { wipeDevice(); return "done"; }
+    if (res.status === 429) return "limit";
+    if (body?.error === "password") return "password";
+    if (res.status === 401) return "session";
+    throw new Error(`erase ${res.status}`);
+  } catch (e) {
+    console.error("account: could not erase", e);
+    return "network";
+  }
 }

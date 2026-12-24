@@ -60,13 +60,6 @@ const fr = {
   "r.s2d": "Darija et ville contre anglais, expérience contre amitié : chacun donne et reçoit.",
   "r.s3t": "Tu décides",
   "r.s3d": "Tu peux accepter, changer de rafiq ou arrêter à tout moment.",
-  "r.shareTitle": "Ce que ton rafiq verra",
-  "r.shareSub": "Rien n'est partagé tant que le jumelage n'est pas ouvert. Tu règles déjà ce que tu autoriseras.",
-  "r.shareName": "Mon prénom",
-  "r.sharePlace": "Ma ville et mon université",
-  "r.shareField": "Ma filière",
-  "r.shareNeeds": "Mes besoins d'adaptation",
-  "r.shareNeedsNote": "Reste privé tant que tu ne l'actives pas toi-même.",
   "r.avail": "Aucun rafiq n'est disponible pour l'instant.",
 
   "s.title": "Un espace pour parler",
@@ -87,7 +80,6 @@ const fr = {
   "p.export": "Exporter mes données",
   "p.delete": "Supprimer mes données",
   "p.deleteConfirm": "Supprimer définitivement mes données ?",
-  "p.deleteText": "Ton profil, ton parcours et tes réglages seront effacés de cet appareil, ainsi que l'accès à tes demandes envoyées. Tes demandes d'amitié publiées seront retirées du site. Tes messages d'aide et tes réponses aux demandes des autres restent sur le serveur : pour les effacer, écris d'abord à l'équipe. Cette action est définitive.",
   "p.deleteYes": "Oui, tout supprimer",
   "p.cancel": "Annuler",
   "p.data": "Tes données",
@@ -132,9 +124,6 @@ const en: Dict = {
   "r.s1t": "We suggest a rafiq", "r.s1d": "A more experienced student whose skills match what you're looking for.",
   "r.s2t": "You exchange", "r.s2d": "Darija and the city for English, experience for friendship: everyone gives and receives.",
   "r.s3t": "You decide", "r.s3d": "You can accept, switch rafiq or stop at any time.",
-  "r.shareTitle": "What your rafiq will see", "r.shareSub": "Nothing is shared until matching opens. You already set what you'll allow.",
-  "r.shareName": "My first name", "r.sharePlace": "My city and university", "r.shareField": "My field of study",
-  "r.shareNeeds": "My adaptation needs", "r.shareNeedsNote": "Stays private unless you turn it on yourself.",
   "r.avail": "No rafiq is available yet.",
 
   "s.title": "A space to talk", "s.text": "Discrimination, harassment or just feeling uneasy: a confidential space, no account, nothing sent without your consent.",
@@ -148,7 +137,6 @@ const en: Dict = {
   "p.where": "Your profile stays on this device. Help messages and reports you send are kept on My Rafiqi's server.",
   "p.edit": "Edit with the assistant", "p.export": "Export my data", "p.delete": "Delete my data",
   "p.deleteConfirm": "Delete my data permanently?",
-  "p.deleteText": "Your profile, journey and settings will be erased from this device, along with access to the requests you sent. Your published friendship requests will be taken off the site. Your help messages and your replies to other people's requests stay on the server: to erase them, write to the team first. This can't be undone.",
   "p.deleteYes": "Yes, delete everything", "p.cancel": "Cancel", "p.data": "Your data",
 
   "x.noProfile": "Get to know the assistant first.", "x.noProfileText": "Your space is built from your answers. It takes two minutes.",
@@ -185,9 +173,6 @@ const ar: Dict = {
   "r.s1t": "نقترح عليك رفيقاً", "r.s1d": "طالب أقدم تتوافق خبرته مع ما تبحث عنه.",
   "r.s2t": "تتبادلان", "r.s2d": "الدارجة والمدينة مقابل الإنجليزية، والخبرة مقابل الصداقة: كلٌّ يعطي ويأخذ.",
   "r.s3t": "أنت تقرر", "r.s3d": "يمكنك القبول أو تغيير الرفيق أو التوقف في أي وقت.",
-  "r.shareTitle": "ما سيراه رفيقك", "r.shareSub": "لا يُشارَك شيء قبل فتح التوأمة. حدّد منذ الآن ما تسمح به.",
-  "r.shareName": "اسمي الأول", "r.sharePlace": "مدينتي وجامعتي", "r.shareField": "تخصصي",
-  "r.shareNeeds": "احتياجاتي للتهيئة", "r.shareNeedsNote": "يبقى خاصاً ما لم تفعّله بنفسك.",
   "r.avail": "لا يوجد رفيق متاح حالياً.",
 
   "s.title": "فضاء للحديث", "s.text": "تمييز أو مضايقة أو مجرد شعور بالضيق: فضاء سرّي دون حساب، ولا يُرسَل شيء دون موافقتك.",
@@ -201,7 +186,6 @@ const ar: Dict = {
   "p.where": "يبقى ملفك على هذا الجهاز. أما رسائل المساعدة والبلاغات التي ترسلها فتُحفظ على خادم رفيقي.",
   "p.edit": "التعديل مع المساعد", "p.export": "تصدير بياناتي", "p.delete": "حذف بياناتي",
   "p.deleteConfirm": "حذف بياناتي نهائياً؟",
-  "p.deleteText": "سيتم مسح ملفك ومسارك وإعداداتك من هذا الجهاز، ومعها الوصول إلى طلباتك المرسلة. ستُسحب طلبات الصداقة المنشورة من الموقع. تبقى رسائل المساعدة وردودك على طلبات الآخرين على الخادم: لمسحها راسل الفريق أولاً. لا يمكن التراجع.",
   "p.deleteYes": "نعم، احذف كل شيء", "p.cancel": "إلغاء", "p.data": "بياناتك",
 
   "x.noProfile": "تعرّف أولاً على المساعد.", "x.noProfileText": "يُبنى فضاؤك من إجاباتك. يستغرق ذلك دقيقتين.",

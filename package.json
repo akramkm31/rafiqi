@@ -16,7 +16,10 @@
     "test:db": "vitest run db.test --no-file-parallelism",
     "team:add": "node scripts/add-team-member.mjs",
     "admin:add": "node scripts/add-desk-admin.mjs",
-    "check:address": "node scripts/check-client-address.mjs"
+    "check:address": "node scripts/check-client-address.mjs",
+    "keys:new": "node scripts/new-keys.mjs",
+    "totp:renew": "node scripts/renew-totp.mjs",
+    "audit:check": "npm audit --audit-level=moderate"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
@@ -49,5 +52,10 @@
   },
   "engines": {
     "node": ">=20.9"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.12"
+    }
   }
 }

@@ -17,6 +17,9 @@ const cairo = Cairo({ preload: false, variable: "--font-cairo", subsets: ["arabi
 const plexAr = IBM_Plex_Sans_Arabic({ preload: false, variable: "--font-plex-ar", subsets: ["arabic", "latin"], weight: ["400", "600"] });
 const atkinson = Atkinson_Hyperlegible({ adjustFontFallback: false, preload: false, variable: "--font-atkinson", subsets: ["latin", "latin-ext"], weight: ["400", "700"] });
 
+/** Every page is made at request time: its scripts carry the nonce of this answer (src/proxy.ts), which a stored page cannot. */
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   openGraph: {

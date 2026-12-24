@@ -5,6 +5,8 @@ import { Refused, refusedResponse, withBudget } from "@/server/assistant/budget"
 import { takeClientQuota } from "@/server/assistant/rateLimit";
 import { BodyRefused, clientIp, readJson } from "@/server/http";
 import { admit, cardGate } from "@/server/intake";
+import { hasConsent } from "@/server/members/consent";
+import { getStudent } from "@/server/members/session";
 import { cardCall, readCardImage } from "@/server/card/claude";
 
 /** Public: GET /api/card says whether photos can be read by Claude, so the scanner only asks to send one when it can be. */
@@ -23,6 +25,8 @@ export async function POST(request: Request) {
   }
   const address = clientIp(request);
   if (!admit("card", address)) return Response.json({ error: "rate_limited" }, { status: 429 }); // spares the database
+  // The lasting consent about identity, on top of the yes given for this very photo (in the body).
+  if (!(await hasConsent(request, "identity", await getStudent(request)).catch(() => false))) return Response.json({ error: "consent" }, { status: 403 });
   let allowed: boolean;
   try {
     allowed = await takeClientQuota("card", request);
@@ -54,8 +58,8 @@ async function read(request: Request) {
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof Refused) return refusedResponse(error);
-    // Never log the photo or what was read from it.
-    const detail = error instanceof Anthropic.APIError ? `${error.status} ${error.message}` : error instanceof Error ? error.name : "unknown error";
+    // Never log the photo, what was read from it, nor the API's own text.
+    const detail = error instanceof Anthropic.APIError ? `${error.status ?? "network"} ${error.name}` : error instanceof Error ? error.name : "unknown error";
     console.error("card: Claude call failed:", detail);
     return Response.json({ error: "unavailable" }, { status: 502 });
   }

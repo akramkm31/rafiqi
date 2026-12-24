@@ -1,5 +1,6 @@
 "use client";
 
+import { readKept, writeKept } from "@/lib/keep";
 import { useState, useSyncExternalStore } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { btnGhost, btnPrimary, btnSecondary } from "@/components/ui";
@@ -24,8 +25,7 @@ let cacheRaw: string | null = null;
 let cache: Req[] = NONE;
 
 function snapshot(): Req[] {
-  let raw: string | null = null;
-  try { raw = localStorage.getItem(KEY); } catch { return cache; }
+  const raw = readKept(KEY);
   if (raw !== cacheRaw) {
     cacheRaw = raw;
     try {
@@ -41,7 +41,7 @@ function subscribe(cb: () => void) {
   return () => { window.removeEventListener(EVENT, cb); window.removeEventListener("storage", cb); };
 }
 function save(next: Req[]) {
-  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { return false; }
+  if (!writeKept(KEY, JSON.stringify(next))) return false;
   window.dispatchEvent(new Event(EVENT));
   return true;
 }
@@ -94,7 +94,7 @@ const lab = "flex flex-col gap-1.5 text-sm font-semibold";
 
 function profileSummary(): string {
   try {
-    const p = JSON.parse(localStorage.getItem("rafiqi.linkedin.profile") ?? "null") as Record<string, string> | null;
+    const p = JSON.parse(readKept("rafiqi.linkedin.profile") ?? "null") as Record<string, string> | null;
     return p ? [p.name, p.headline, p.uni, p.skills, p.url].filter(Boolean).join("\n") : "";
   } catch { return ""; }
 }

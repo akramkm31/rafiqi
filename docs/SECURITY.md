@@ -10,6 +10,13 @@ Rules live in the code and its tests; this page is what an operator needs. Repor
 | `RAFIQI_AUDIT_KEY` | recommended | the key that signs the administration log is kept next to it |
 | `RAFIQI_DATA_DIR` | no | data goes to `~/.rafiqi-data` |
 | `RAFIQI_ARRIVAL_TTL_HOURS` | no | arrival requests end 24 h after the arrival day |
+| `RAFIQI_DATA_KEYS` | **yes** | students' data is stored in clear; Administration > État and the server log say so |
+| `RAFIQI_TOTP_KEYS` | for `/equipe` | nobody can sign in to `/equipe` |
+| `RAFIQI_STORE` | no | data in files; `mysql` moves it to `DATABASE_URL` |
+| `RAFIQI_DATA_MAX_MB` | no | 500 MB for the data folder |
+| `RAFIQI_DATA_PLAINTEXT` | never in normal use | `rollback` rewrites the data in clear, to go back to an older version |
+| `RAFIQI_SOS` | no | no SOS alert is offered (`docs/sos.md`) |
+| `RAFIQI_CSP` | no | `report` makes the script policy report without blocking |
 | `DATABASE_URL` | for the external AI and `/equipe` | the AI is never called, the app answers locally |
 | `ANTHROPIC_API_KEY` | for the external AI | same |
 | `AI_*` | no | the defaults in `.env.example` |
@@ -37,6 +44,11 @@ If it fails, correct `TRUSTED_PROXY_HOPS` in `src/server/http.ts` before anythin
 | Administration sign-in | 10 per 15 min per address, 30 per account | disk |
 | Messages to the team / withdrawing a post | 30 / 20 per 15 min per address | disk |
 | Friendship requests | see `src/server/friends/limits.ts` | disk |
+| Stored requests | per student or address, by kind, per day and per 30 days (`src/server/storage/quota.ts`); urgent reports are counted apart | disk |
+| Storage | ordinary requests stop at 95 % of the space, urgent reports go on | disk |
+| Telegram | one message every 3 min, then every 15 after 20 in a day; several requests in one message | disk |
+| Map search | 60 per 5 min per student, 200 per address; new areas 20 / 60 per hour, 300 for everyone | disk |
+| Map servers | 6 requests at once, 20 s each, 4 MB; a server that failed 3 times rests 1 min; 300 saved areas or 40 MB, 30 days | memory, disk |
 | AI | per client, per day, money, calls at once (`AI_*`) | MySQL |
 | Any API route | 300 per 5 min per address | memory |
 | Body | 2 kB to 40 kB by route, 64 kB chat, 6 MB card photo, 100 kB forms, 30 s to send it | – |
@@ -53,7 +65,27 @@ If it fails, correct `TRUSTED_PROXY_HOPS` in `src/server/http.ts` before anythin
 
 **Remove a student.** Their sessions end, and their posts, replies and reports in Mon Rafiqi are erased.
 
+**Set the encryption keys (first time).** `npm run keys:new` on a trusted computer prints both. Put them in the server variables and in a password manager, never in a file next to the data or in a chat. **Without the key the data cannot be read again, by anyone.** The next start encrypts what exists. Check Administration > État, then delete older plain copies and backups.
+
+**Rotate the data key.** New key first, old one after a comma: `new:…,old:…`. Restart: everything is rewritten within the hour. Then remove the old key. Backups made before need the old key: keep it in the password manager as long as they exist.
+
+**Go back to a version from before encryption.** Set `RAFIQI_DATA_PLAINTEXT=rollback`, restart, check that the app works, deploy the older version. Remove the variable when you come forward again.
+
+**Move to MySQL.** `npm run db:migrate`, set `RAFIQI_STORE=mysql`, restart. The files are imported once, in a transaction. Then never remove the variable: the app refuses to start again from empty files.
+
+**Authenticator secrets of `/equipe`.** Those stored before encryption may have been read in a copy of the database: `npm run totp:renew` gives every account a new one, printed once. Those of `/administration` are in `RAFIQI_ADMINS`, not in the database: they are as safe as the hosting account.
+
+**Script policy (CSP).** To test a change of host or a new outside service: `RAFIQI_CSP=report`, use the app with the browser console open, add what is really needed to `src/lib/csp.ts`, then remove the variable. HSTS covers this name only: before adding `includeSubDomains`, check that every subdomain answers in HTTPS.
+
+## Consents
+
+Six, each off until a yes: keeping data on the device, identity, disability, health, location, AI (`src/lib/consents.ts`). The device obeys at once; the server checks identity, health, location and AI again on each request, so a direct call is refused. Proof kept: the answer, its date and the version of the text. Changing the texts in `src/features/consent/texts.ts` means changing `POLICY_VERSION`, and everyone is asked again.
+
+A verified status exists only on the server (Administration > Étudiants) and each change is in the log.
+
 ## External AI (Claude)
+
+- A chat message leaves only if the student agreed **and** every word of it is on a list of ordinary words (`src/features/assistant/allowed.ts`). In doubt it is answered on the device. No earlier message is sent along. The server repeats the check.
 
 - A card photo is sent only with consent given for that photo; the server refuses the request without it. My Rafiqi does not store the photo.
 - Messages about violence, discrimination, health or disability are refused by the server too.

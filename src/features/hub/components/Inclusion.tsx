@@ -1,5 +1,6 @@
 "use client";
 
+import { AskConsent } from "@/features/consent/Consent";
 import Link from "next/link";
 import { useState } from "react";
 import { btnGhost, btnPrimary, btnSecondary } from "@/components/ui";
@@ -200,9 +201,9 @@ const RIGHTS_H: L3[] = [
   L("Ton diagnostic est une donnée de santé. Ne le donne qu'à qui en a besoin pour traiter ta demande.", "Your diagnosis is health data. Only give it to someone who needs it to handle your request.", "تشخيصك معطى صحي. لا تقدمه إلا لمن يحتاجه لمعالجة طلبك."),
 ];
 
-export function DisabilityView({ lang, consent, prefs, setPrefs }: { lang: Lang; consent: boolean; prefs: Prefs; setPrefs: (p: Partial<Prefs>) => void }) {
+export function DisabilityView({ lang, prefs, setPrefs }: { lang: Lang; prefs: Prefs; setPrefs: (p: Partial<Prefs>) => void }) {
   const [id, setId] = useState<Need>("mobility");
-  const [done, setDone, failed] = useStored<number[]>("disability.file", [], consent);
+  const [done, setDone, failed] = useStored<number[]>("disability.file", [], "disability");
   const need = NEEDS.find((n) => n.id === id)!;
   return (
     <Page lang={lang} title={H.title[lang]} sub={H.sub[lang]}>
@@ -239,6 +240,7 @@ export function DisabilityView({ lang, consent, prefs, setPrefs }: { lang: Lang;
             <Check key={i} label={step[lang]} checked={done.includes(i)} onChange={(v) => setDone(v ? [...done, i] : done.filter((x) => x !== i))} />
           ))}
         </div>
+        {done.length > 0 && <AskConsent lang={lang} purpose="disability" className="mt-3" />}
         <Saved lang={lang} show={false} failed={failed} />
       </Section>
 

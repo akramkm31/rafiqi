@@ -7,11 +7,10 @@ import { Friendship } from "./Friendship";
 import { RafiqOptions } from "./RafiqRequests";
 import { Icon } from "@/components/ui/Icon";
 import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
-import type { Account } from "@/lib/account";
 import { tc, type CKey } from "@/i18n/copyCare";
 import { th } from "@/i18n/copyHub";
 import { fieldName } from "@/features/assistant/flow";
-import { DEMO_COMPANIONS, nowIso, uid, useDemo } from "@/lib/store3";
+import { DEMO_COMPANIONS, nowIso, useDemo } from "@/lib/store3";
 import type { Lang, Profile } from "@/lib/types";
 
 const card = "rounded-[28px] bg-white p-5 shadow-e2 sm:p-6";
@@ -22,13 +21,12 @@ function DemoBadge({ lang }: { lang: Lang }) {
   return <span className="rounded-full border border-sun-600 bg-sun-50 px-2.5 py-0.5 text-xs font-bold">{tc(lang, "rf.demoBadge")}</span>;
 }
 
-export function RafiqFlow({ lang, profile, account, sub, today }: { lang: Lang; profile: Profile; account?: Account; sub?: string; today: Date }) {
+export function RafiqFlow({ lang, profile, sub, today }: { lang: Lang; profile: Profile; sub?: string; today: Date }) {
   const [demo, update] = useDemo();
   const r = demo.rafiq;
   const companion = DEMO_COMPANIONS.find((c) => c.id === r.companionId);
-  // A validated card is enough to ask while matching is a demonstration. Real matching happens on the server,
-  // which still requires the university's confirmation (requireAccess("verified")).
-  const verified = account?.status === "verified" || account?.status === "pending";
+  // A demonstration with sample companions: nothing is sent, nobody is met, so no status is asked. What puts real
+  // students in touch (Friendship) is behind the server's sign-in.
 
   if (sub === "rapide" || sub === "amitie") return <Friendship key={sub} lang={lang} profile={profile} kind={sub} />;
 
@@ -37,7 +35,6 @@ export function RafiqFlow({ lang, profile, account, sub, today }: { lang: Lang; 
 
   /* ───────── request wizard ───────── */
   if (sub === "ask" && r.stage !== "matched") {
-    if (!verified) return <Gate lang={lang} />;
     return <Wizard lang={lang} profile={profile} onSend={(req) => update((d) => ({ ...d, rafiq: { ...d.rafiq, stage: "proposals", request: req } }))} />;
   }
 
@@ -51,14 +48,7 @@ export function RafiqFlow({ lang, profile, account, sub, today }: { lang: Lang; 
           <Dots size={64} className="mx-auto sm:mx-0" />
           <h2 className="mt-3 font-display text-2xl font-semibold">{tc(lang, "rf.noneT")}</h2>
           <p className="mt-1 max-w-2xl text-ink-700">{tc(lang, "rf.noneD")}</p>
-          {verified ? (
-            <Link href="#rafiq/ask" className={`${btnPrimary} mt-4`}>{tc(lang, "rf.ask")}</Link>
-          ) : (
-            <div className="mt-4 rounded-2xl border border-sun-300 bg-sun-50 p-4 text-start" role="note">
-              <p className="font-semibold">{tc(lang, "rf.gate")}</p>
-              <Link href="/inscription#scan" className={`${btnPrimary} mt-3`}>{tc(lang, "rf.gateBtn")}</Link>
-            </div>
-          )}
+          <Link href="#rafiq/ask" className={`${btnPrimary} mt-4`}>{tc(lang, "rf.ask")}</Link>
           <p className="mt-4 text-sm text-ink-500">{tc(lang, "rf.alone")}</p>
         </section>
       )}
@@ -94,15 +84,6 @@ export function RafiqFlow({ lang, profile, account, sub, today }: { lang: Lang; 
           <Checkins lang={lang} matchedAt={r.matchedAt!} done={r.checkins} today={today} onMark={(k) => update((d) => ({ ...d, rafiq: { ...d.rafiq, checkins: { ...d.rafiq.checkins, [k]: "done" } } }))} />
         </>
       )}
-    </div>
-  );
-}
-
-function Gate({ lang }: { lang: Lang }) {
-  return (
-    <div className="space-y-5">
-      <Link href="#rafiq" className={`${btnGhost} -ms-3`}><Icon name="back" size={16} />{tc(lang, "ch.back")}</Link>
-      <section className={card}><h1 className="font-display text-2xl font-semibold">{tc(lang, "rf.wTitle")}</h1><p className="mt-2">{tc(lang, "rf.gate")}</p><Link href="/inscription#scan" className={`${btnPrimary} mt-3`}>{tc(lang, "rf.gateBtn")}</Link></section>
     </div>
   );
 }
@@ -228,14 +209,13 @@ function Chat({ lang, name }: { lang: Lang; name: string }) {
     update((d) => ({ ...d, rafiq: { ...d.rafiq, messages: [...d.rafiq.messages, { from: "me", text: t, at: nowIso() }] } }));
     setText("");
   };
-  const report = () => update((d) => ({ ...d, tickets: [{ id: uid("t"), kind: "help", category: "safety", message: `Signalement d'une conversation avec le compagnon « ${name} »`, status: "sent", urgent: true, createdAt: nowIso(), thread: [] }, ...d.tickets] }));
   return (
     <div className="space-y-4">
       <Link href="#rafiq" className={`${btnGhost} -ms-3`}><Icon name="back" size={16} />{tc(lang, "ch.back")}</Link>
       <section className={`${card} flex min-h-[60vh] flex-col`}>
         <header className="flex items-center justify-between gap-3">
           <h1 className="font-display text-2xl font-semibold">{tc(lang, "ch.title")} · {name}</h1>
-          <button type="button" onClick={report} className={btnGhost}><Icon name="flag" size={16} />{tc(lang, "ch.report")}</button>
+          <a href="#aide" className={btnGhost}><Icon name="flag" size={16} />{tc(lang, "ch.report")}</a>
         </header>
         <p role="note" className="mt-2 rounded-2xl bg-sun-50 px-4 py-2 text-sm">{tc(lang, "ch.demo")}</p>
         <p className="mt-2 text-sm text-ink-500">{tc(lang, "ch.warn")}</p>

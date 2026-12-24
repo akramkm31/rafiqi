@@ -9,6 +9,9 @@ import { Combobox } from "@/features/assistant/components/Combobox";
 import { Icon } from "@/components/ui/Icon";
 import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
 import type { CopyKey } from "@/i18n/copy";
+import { CONSENTS } from "@/features/consent/texts";
+import type { Purpose } from "@/lib/consents";
+import { accessPurpose } from "@/lib/keep";
 
 type Accent = "brand" | "sun";
 
@@ -198,9 +201,12 @@ export function PlaceForm({ lang, onSubmit, initialUniversity = "" }: { lang: La
 /* ───────── Recap + explicit consent ───────── */
 export function Recap({
   profile, onConfirm, onEdit,
-}: { profile: Profile; onConfirm: (consent: boolean) => void; onEdit: (s: StepId) => void }) {
+}: { profile: Profile; onConfirm: (granted: Purpose[] | null) => void; onEdit: (s: StepId) => void }) {
   const lang = profile.language;
   const [consent, setConsent] = useState(false);
+  const [sensitive, setSensitive] = useState<Purpose[]>([]);
+  // Asked apart, and only about answers that were really given.
+  const asked = [...new Set(profile.access.map(accessPurpose).filter((p) => p !== undefined))];
   const uid = useId();
   const rows = summarize(profile).filter((r) => r.id !== "language");
   return (
@@ -238,10 +244,20 @@ export function Recap({
             <span className="mt-1 block text-sm text-ink-500">{t(lang, "rc.consentNote")}</span>
           </span>
         </label>
+        {asked.map((p) => (
+          <label key={p} htmlFor={`${uid}-${p}`} className="mt-4 flex cursor-pointer items-start gap-3">
+            <input
+              id={`${uid}-${p}`} type="checkbox" checked={sensitive.includes(p)} disabled={!consent}
+              onChange={(e) => setSensitive(e.target.checked ? [...sensitive, p] : sensitive.filter((x) => x !== p))}
+              className="mt-1 size-6 shrink-0 accent-brand-500"
+            />
+            <span className="text-base">{CONSENTS[p].title[lang]}<span className="mt-1 block text-sm text-ink-500">{CONSENTS[p].no[lang]}</span></span>
+          </label>
+        ))}
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="button" className={`${btnPrimary} !rounded-xl`} disabled={!consent} onClick={() => onConfirm(true)}>{t(lang, "rc.ok")}</button>
-        <button type="button" className={`${btnSecondary} !rounded-xl`} onClick={() => onConfirm(false)}>{t(lang, "rc.noSave")}</button>
+        <button type="button" className={`${btnPrimary} !rounded-xl`} disabled={!consent} onClick={() => onConfirm(["save", ...sensitive])}>{t(lang, "rc.ok")}</button>
+        <button type="button" className={`${btnSecondary} !rounded-xl`} onClick={() => onConfirm(null)}>{t(lang, "rc.noSave")}</button>
       </div>
       {!consent && <p className="mt-2 text-sm text-ink-500">{t(lang, "rc.needConsent")}</p>}
     </div>

@@ -29,7 +29,8 @@ export type NewTicket = z.input<typeof newTicketSchema>;
 export const receiptSchema = z.object({ id: z.uuid(), token: z.string().min(20).max(100) });
 export type Receipt = z.infer<typeof receiptSchema>;
 export const receiptsSchema = z.array(receiptSchema).max(50);
-export const replySchema = receiptSchema.extend({ message: z.string().trim().min(1).max(MESSAGE_MAX) });
+/** Without a token the request must belong to the signed-in student. */
+export const replySchema = receiptSchema.partial({ token: true }).extend({ message: z.string().trim().min(1).max(MESSAGE_MAX) });
 
 export interface TicketView {
   id: string;

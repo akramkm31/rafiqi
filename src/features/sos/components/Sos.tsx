@@ -5,7 +5,8 @@ import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
 import { btnSecondary } from "@/components/ui";
 import { tc } from "@/i18n/copyCare";
-import { useDemo } from "@/lib/store3";
+import { useSafety } from "@/lib/store3";
+import { SosAlert } from "./Alert";
 import type { Lang } from "@/lib/types";
 import { ShowCard } from "@/features/sos/components/ShowCard";
 
@@ -34,9 +35,8 @@ export function SosButton({ lang, className = "" }: { lang: Lang; className?: st
 }
 
 function SosPanel({ lang, onClose }: { lang: Lang; onClose: () => void }) {
-  const [demo] = useDemo();
   const [showCard, setShowCard] = useState(false);
-  const c = demo.safety;
+  const [c] = useSafety();
 
   const row = "flex min-h-16 w-full items-center gap-4 rounded-3xl border-2 p-4 text-start font-display text-xl font-semibold";
 
@@ -50,9 +50,7 @@ function SosPanel({ lang, onClose }: { lang: Lang; onClose: () => void }) {
         <button type="button" onClick={onClose} aria-label={tc(lang, "sos.close")} className="grid size-12 place-items-center rounded-full hover:bg-ink-50"><Icon name="x" size={26} /></button>
       </header>
 
-      {/* There is no "alert the team" button: nobody is on call to answer it. */}
-      <p role="note" className="rounded-2xl border border-sun-300 bg-sun-50 px-4 py-3 text-sm font-semibold">{tc(lang, "sos.note")}</p>
-
+      {/* First and always there, whatever happens to an alert below. */}
       <ul className="grid gap-3">
         {EMERGENCY.map((e) => (
           <li key={e.n}>
@@ -64,6 +62,8 @@ function SosPanel({ lang, onClose }: { lang: Lang; onClose: () => void }) {
           </li>
         ))}
       </ul>
+
+      <SosAlert lang={lang} />
 
       {c.contactPhone ? (
         <a href={`sms:${c.contactPhone}?body=${encodeURIComponent("SOS — j'ai besoin d'aide / I need help / أحتاج مساعدة")}`} className={`${row} border-ink-300 bg-white`}>

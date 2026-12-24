@@ -1,5 +1,7 @@
 "use client";
 
+import { AskConsent } from "@/features/consent/Consent";
+import { allows } from "@/lib/consents";
 import { useEffect, useMemo, useState } from "react";
 import { Icon, type IconId } from "@/components/ui/Icon";
 import { th, type HKey } from "@/i18n/copyHub";
@@ -146,7 +148,11 @@ export function MapView({ lang }: { lang: Lang; city?: string }) {
   const dirUrl = (t: Target) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(t.q)}&travelmode=${mode}`;
   const placeUrl = (t: Target) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.q)}`;
 
+  /** The position goes to Google with the map, so the consent comes before the browser is even asked. */
+  const [askPlace, setAskPlace] = useState(false);
   const locate = () => {
+    if (!allows("location")) { setAskPlace(true); return; }
+    setAskPlace(false);
     if (!navigator.geolocation) { setNote(th(lang, "map.unavailable")); return; }
     setNote(null);
     setLocating(true);
@@ -239,6 +245,7 @@ export function MapView({ lang }: { lang: Lang; city?: string }) {
             )}
           </div>
 
+        {askPlace && <AskConsent lang={lang} purpose="location" className="relative m-4" onAnswer={(yes) => { setAskPlace(false); if (yes) locate(); }} />}
           {note && <p role="status" className="m-4 mb-0 rounded-2xl bg-sun-50 px-4 py-3 text-sm">{note}</p>}
 
           <div className="min-h-0 flex-1 overflow-y-auto p-4">

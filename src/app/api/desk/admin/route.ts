@@ -7,9 +7,11 @@ import { adminLog, checkLogin, clearCookie, endSession, getSession, isConfigured
 import { can, canSeeTicket, isConfidential, permissionsOf, type DeskRole, type Permission } from "@/server/desk/permissions";
 import { adminData, announce, DeskError, deleteTicket, Hidden, setStatus, teamReply, unannounce, type AdminTicket } from "@/server/desk/store";
 import { releaseAdminTry, takeAdminTry } from "@/server/members/limits";
-import { addMember, adminMembers, issueActivationCode, removeMember } from "@/server/desk/members";
+import { addMember, adminMembers, issueActivationCode, removeMember, setVerified } from "@/server/desk/members";
 import { adminHideRequest, adminKeepRequest, adminListRequests, adminRemoveRequest, forgetStudent } from "@/server/friends/store";
 import { createLimiter } from "@/server/limit";
+import { acknowledge, adminAlerts, closeAlert } from "@/server/sos/store";
+import { health } from "@/server/storage/maintain";
 
 const headers = { "Cache-Control": "no-store" };
 
@@ -31,6 +33,9 @@ const OPERATIONS: Record<string, Permission> = {
   memberAdd: "members.manage",
   memberRemove: "members.manage",
   memberCode: "members.manage",
+  memberVerify: "members.manage",
+  sosAck: "tickets.confidential",
+  sosClose: "tickets.confidential",
 };
 
 async function session(request: Request, action: string) {
@@ -50,6 +55,8 @@ async function dataFor(role: DeskRole) {
     requests: can(role, "publications.moderate") ? await adminListRequests() : [],
     members: can(role, "members.manage") ? await adminMembers() : [],
     offers: can(role, "offers.manage") ? await listStoredOffers() : [],
+    alerts: can(role, "tickets.confidential") ? await adminAlerts() : [],
+    health: can(role, "audit.read") ? await health() : undefined,
   };
 }
 
@@ -138,7 +145,7 @@ export async function POST(request: Request) {
     let result: { code?: string } = {};
     try {
       if (op === "memberCode") result = { code: await issueActivationCode(text(b.id, 64)) };
-      else await run(op, b, (t) => canSeeTicket(who.role, t));
+      else await run(op, b, (t) => canSeeTicket(who.role, t), who.id);
     } catch (e) {
       await log(e instanceof Hidden ? "denied" : "failed");
       throw e;
@@ -150,7 +157,7 @@ export async function POST(request: Request) {
   }
 }
 
-async function run(op: string, b: Record<string, unknown>, maySee: (t: AdminTicket) => boolean) {
+async function run(op: string, b: Record<string, unknown>, maySee: (t: AdminTicket) => boolean, by: string) {
   switch (op) {
     case "reply": await teamReply(text(b.id, 64), text(b.message, 4000), maySee); break;
     case "status": {
@@ -172,6 +179,13 @@ async function run(op: string, b: Record<string, unknown>, maySee: (t: AdminTick
     case "keepRequest": if (!(await adminKeepRequest(text(b.id, 64)))) throw new DeskError("unknown", 404); break;
     case "offerPublish": await publishStoredOffer(b); break;
     case "offerUnpublish": await unpublishStoredOffer(text(b.ticketId, 64)); break;
+    case "sosAck": await acknowledge(text(b.id, 64), by); break;
+    case "sosClose": await closeAlert(text(b.id, 64), by); break;
+    case "memberVerify": {
+      if (typeof b.verified !== "boolean") throw new DeskError("validation", 400);
+      await setVerified(text(b.id, 64), b.verified, by);
+      break;
+    }
     case "memberAdd": await addMember(b); break;
     case "memberRemove": {
       const id = text(b.id, 64);

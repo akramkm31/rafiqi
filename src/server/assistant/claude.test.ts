@@ -21,7 +21,7 @@ describe("askClaude", () => {
       });
     }));
 
-    const result = await askClaude({ text: "Ibrahim, Sénégal, info à Oran", step: "name", lang: "fr", history: [] });
+    const result = await askClaude({ text: "Ibrahim, Sénégal, info à Oran", step: "name", lang: "fr" });
 
     expect(result.facts).toEqual(facts);
     expect(sent).toMatchObject({ model: "claude-opus-5-5", fallbacks: "default", output_config: { effort: "low", format: { type: "json_schema" } } });

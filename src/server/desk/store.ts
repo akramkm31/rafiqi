@@ -1,19 +1,18 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { readFile, rename, stat, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import path from "node:path";
-import type { NewTicket, Receipt, TicketKind, TicketStatus, TicketView } from "@/features/support/schema";
-import { withLock } from "@/server/friends/lock";
+import { isPartnerRequest, type NewTicket, type Receipt, type TicketKind, type TicketStatus, type TicketView } from "@/features/support/schema";
+import { checkDisk } from "@/server/storage/disk";
+import { createStore } from "@/server/storage/store";
 
 /**
- * Students' requests and complaints, and the team's announcements. One JSON file outside the app folder
- * (every deploy replaces the app folder). The host runs several Node processes at times, so every change takes
- * a lock on disk. Move to the database when the site has one.
+ * Students' requests and complaints, and the team's announcements. Stored encrypted, in files or in MySQL:
+ * see src/server/storage/store.ts. How long each kind is kept: docs/retention.md.
  */
 type Message = { fromTeam: boolean; body: string; at: string };
 interface StoredTicket {
   id: string;
   tokenHash: string;
+  /** Member id of a signed-in sender. Never set on a harassment or safety report. */
+  ownerId?: string;
   kind: TicketKind;
   category: string;
   status: TicketStatus;
@@ -25,58 +24,61 @@ interface StoredTicket {
   updatedAt: string;
   thread: Message[];
 }
-export type AdminTicket = Omit<StoredTicket, "tokenHash">;
+export type AdminTicket = Omit<StoredTicket, "tokenHash" | "ownerId">;
 export interface Announcement { id: string; title: string; body: string; at: string }
-interface Data { tickets: StoredTicket[]; announcements: Announcement[] }
+type Data = { tickets: StoredTicket[]; announcements: Announcement[] };
 
 export class DeskError extends Error {
-  constructor(public code: "validation" | "unknown" | "limit" | "full" | "unauthorized" | "forbidden", public status: number) { super(code); }
+  constructor(public code: "validation" | "unknown" | "limit" | "full" | "unauthorized" | "forbidden" | "wait" | "quota" | "consent", public status: number) { super(code); }
 }
 
-const dir = () => process.env.RAFIQI_DATA_DIR || path.join(homedir(), ".rafiqi-data");
-const file = () => path.join(dir(), "desk.json");
 const MAX_TICKETS = 20_000, MAX_THREAD = 200;
 /** Places only urgent requests may use, so ordinary ones can never fill the box for a harassment report. */
 const URGENT_RESERVE = 5_000;
+/** Messages a student may add before the team answers. */
+const MAX_WAITING = 10;
 
-let cached: { stamp: string; data: Data } | undefined;
-/** Parsed again only when the file has changed. Callers other than change() must not modify the result. */
-async function read(): Promise<Data> {
-  try {
-    const s = await stat(file());
-    const stamp = `${file()}:${s.ino}:${s.mtimeMs}:${s.size}`;
-    if (cached?.stamp !== stamp) cached = { stamp, data: JSON.parse(await readFile(file(), "utf8")) as Data };
-    return cached.data;
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return { tickets: [], announcements: [] };
-    throw e;
+const store = createStore<Data>({ name: "desk", lists: ["tickets", "announcements"], lock: "desk-lock" });
+const { read, change } = store;
+
+const DAY = 86_400_000;
+/** Days since the last event, by nature of the request. */
+export const RETENTION = { closedAnonymous: 90, closed: 180, abandoned: 365, urgentClosed: 730 } as const;
+
+/** Archives, then erases. An open urgent report is never erased by the clock: a person decides. */
+function expire(d: Data, now: number) {
+  const age = (t: StoredTicket) => (now - Date.parse(t.updatedAt)) / DAY; // NaN on an unreadable date: kept
+  d.tickets = d.tickets.filter((t) => {
+    if (t.urgent) return !(t.status === "closed" && age(t) > RETENTION.urgentClosed);
+    return !(age(t) > (t.status === "closed" ? RETENTION.closed : RETENTION.abandoned));
+  });
+  for (const t of d.tickets) {
+    if (t.urgent || t.status !== "closed" || isPartnerRequest(t.category) || !(age(t) > RETENTION.closedAnonymous)) continue;
+    delete t.name;
+    delete t.contact;
+    delete t.ownerId;
   }
 }
-
-/** One change at a time, also between server processes, written to a temporary file first so a crash can't leave half a file. */
-function change<T>(fn: (data: Data) => T): Promise<T> {
-  return withLock(path.join(dir(), "desk-lock"), async () => {
-    const data = await read();
-    cached = undefined; // fn edits this copy: never serve it unless it was written
-    const out = fn(data);
-    await writeFile(`${file()}.tmp`, JSON.stringify(data), { mode: 0o600 });
-    await rename(`${file()}.tmp`, file());
-    return out;
-  });
-}
+export const expireTickets = (now = Date.now()) => change((d) => expire(d, now));
 
 const sha = (s: string) => createHash("sha256").update(s).digest();
-const owns = (t: StoredTicket, token: string) => timingSafeEqual(sha(token), Buffer.from(t.tokenHash, "hex"));
+const holds = (t: StoredTicket, token: string) => timingSafeEqual(sha(token), Buffer.from(t.tokenHash, "hex"));
 const now = () => new Date().toISOString();
 
-export function createTicket(input: { kind: TicketKind; category: string; message: string; name?: string; contact?: string; lang: NewTicket["lang"] }): Promise<Receipt> {
+export const isUrgent = (t: { kind: TicketKind; category: string }) => t.kind === "harassment" || t.category === "safety";
+
+export async function createTicket(input: { kind: TicketKind; category: string; message: string; name?: string; contact?: string; lang: NewTicket["lang"] }, ownerId?: string): Promise<Receipt> {
   const token = randomBytes(32).toString("base64url");
+  const urgent = isUrgent(input);
+  // The last megabytes are for reports: an ordinary request is refused before the disk is really full.
+  if (!urgent && (await checkDisk()).level === "critical") throw new DeskError("full", 503);
   return change((d) => {
-    const urgent = input.kind === "harassment" || input.category === "safety";
-    if (d.tickets.length >= (urgent ? MAX_TICKETS : MAX_TICKETS - URGENT_RESERVE)) throw new DeskError("full", 503);
+    const max = urgent ? MAX_TICKETS : MAX_TICKETS - URGENT_RESERVE;
+    if (d.tickets.length >= max) expire(d, Date.now());
+    if (d.tickets.length >= max) throw new DeskError("full", 503);
     const at = now();
     const t: StoredTicket = {
-      id: randomUUID(), tokenHash: sha(token).toString("hex"), kind: input.kind, category: input.category,
+      id: randomUUID(), tokenHash: sha(token).toString("hex"), ownerId: urgent ? undefined : ownerId, kind: input.kind, category: input.category,
       status: "sent", urgent,
       name: input.name, contact: input.contact, lang: input.lang, createdAt: at, updatedAt: at,
       thread: [{ fromTeam: false, body: input.message, at }],
@@ -86,24 +88,40 @@ export function createTicket(input: { kind: TicketKind; category: string; messag
   });
 }
 
-/** Only the tickets whose token matches: an id alone reveals nothing. */
-export async function ticketsFor(receipts: Receipt[]): Promise<TicketView[]> {
-  if (!receipts.length) return [];
+/** Only the tickets whose token matches, or that this signed-in student sent: an id alone reveals nothing. */
+export async function ticketsFor(receipts: Receipt[], studentId?: string): Promise<TicketView[]> {
+  if (!receipts.length && !studentId) return [];
   const tokens = new Map(receipts.map((r) => [r.id, r.token]));
   return (await read()).tickets
-    .filter((t) => tokens.has(t.id) && owns(t, tokens.get(t.id)!))
+    .filter((t) => (studentId && t.ownerId === studentId) || (tokens.has(t.id) && holds(t, tokens.get(t.id)!)))
     .reverse()
+    .slice(0, 100)
     .map(({ id, kind, category, status, createdAt, thread }) => ({ id, kind, category, status, createdAt, thread }));
 }
 
-export function addStudentReply(receipt: Receipt, body: string): Promise<void> {
+type Proof = { id: string; token?: string };
+const owns = (t: StoredTicket, proof: Proof, studentId?: string) =>
+  (!!studentId && t.ownerId === studentId) || (!!proof.token && holds(t, proof.token));
+
+export function addStudentReply(proof: Proof, body: string, studentId?: string): Promise<void> {
   return change((d) => {
-    const t = d.tickets.find((x) => x.id === receipt.id);
-    if (!t || !owns(t, receipt.token)) throw new DeskError("unknown", 404);
+    const t = d.tickets.find((x) => x.id === proof.id);
+    if (!t || !owns(t, proof, studentId)) throw new DeskError("unknown", 404);
     if (t.thread.length >= MAX_THREAD) throw new DeskError("full", 409);
+    if (t.thread.length - 1 - t.thread.findLastIndex((m) => m.fromTeam) >= MAX_WAITING) throw new DeskError("wait", 409);
     t.thread.push({ fromTeam: false, body, at: now() });
     t.status = "sent";
     t.updatedAt = now();
+  });
+}
+
+/** Erases what this person sent, proven by the session or by each request's token. Returns the ids erased. */
+export function eraseSender(receipts: Receipt[], studentId?: string): Promise<string[]> {
+  const tokens = new Map(receipts.map((r) => [r.id, r.token]));
+  return change((d) => {
+    const gone = d.tickets.filter((t) => owns(t, { id: t.id, token: tokens.get(t.id) }, studentId)).map((t) => t.id);
+    d.tickets = d.tickets.filter((t) => !gone.includes(t.id));
+    return gone;
   });
 }
 

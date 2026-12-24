@@ -34,8 +34,8 @@ export const users = mysqlTable("users", {
   accountStatus: mysqlEnum("account_status", ACCOUNT_STATUSES).notNull().default("unverified"),
   activationCodeHash: varchar("activation_code_hash", { length: 200 }),
   suspendedAt: at("suspended_at"),
-  /** Team members only: authenticator secret, and the last time step accepted so a code works once. */
-  totpSecret: varchar("totp_secret", { length: 64 }),
+  /** Team members only: authenticator secret, always encrypted (auth/totp-vault.ts), and the last time step accepted so a code works once. */
+  totpSecret: varchar("totp_secret", { length: 255 }),
   totpLastStep: int("totp_last_step"),
   ...timestamps,
 });

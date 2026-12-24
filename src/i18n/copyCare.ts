@@ -53,7 +53,7 @@ const fr = {
   "cm.addr": "Mon adresse, en arabe", "cm.addrPh": "اكتب عنوان إقامتك", "cm.contact": "Personne à prévenir",
   "cm.name": "Nom", "cm.phone": "Téléphone", "cm.empty": "Ajoute ton adresse en arabe. Demande de l'aide à ton compagnon ou à la résidence.",
   "cm.edit": "Modifier", "cm.save": "Enregistrer", "cm.full": "Afficher en grand", "cm.close": "Fermer", "cm.copy": "Copier l'adresse", "cm.copied": "Copiée",
-  "cm.private": "Ces informations restent sur ton appareil.",
+  "cm.private": "Ces informations ne sont envoyées à personne. Sans ton accord, elles disparaissent quand tu fermes l'onglet.",
 
   /* étape */
   "et.title": "Ma prochaine étape", "et.why": "Pourquoi maintenant", "et.how": "Comment faire", "et.done": "C'est fait", "et.later": "Plus tard",
@@ -109,8 +109,8 @@ const fr = {
   /* connexion */
   "lg.title": "Connexion", "lg.sub": "Ton matricule et ton mot de passe.", "lg.mat": "Matricule", "lg.birth": "Date de naissance",
   "lg.go": "Se connecter", "lg.fail": "Matricule ou mot de passe incorrects.", "lg.locked": "Trop d'essais. Réessaie dans {m} min.",
-  "lg.none": "Aucun compte sur cet appareil.", "lg.create": "Créer mon compte", "lg.help": "Accès perdu ? Écris à l'équipe",
-  "lg.note": "Un compte créé sur cet appareil se rouvre depuis « Comptes enregistrés ». Ne partage ni ton mot de passe ni ton code d'activation.",
+  "lg.create": "Créer mon compte", "lg.help": "Accès perdu ? Écris à l'équipe",
+  "lg.note": "Après une déconnexion, il faut toujours se reconnecter ici. Ne partage ni ton mot de passe ni ton code d'activation.",
   "lg.ok": "Connecté.", "lg.noBirth": "Ce compte n'a pas de date de naissance enregistrée. Complète-la avec le formulaire.",
 } as const;
 
@@ -165,7 +165,7 @@ const en: Dict = {
   "cm.addr": "My address, in Arabic", "cm.addrPh": "اكتب عنوان إقامتك", "cm.contact": "Person to call",
   "cm.name": "Name", "cm.phone": "Phone", "cm.empty": "Add your address in Arabic. Ask your companion or the residence for help.",
   "cm.edit": "Edit", "cm.save": "Save", "cm.full": "Show full screen", "cm.close": "Close", "cm.copy": "Copy address", "cm.copied": "Copied",
-  "cm.private": "This information stays on your device.",
+  "cm.private": "This information is sent to nobody. Without your consent it disappears when you close the tab.",
 
   "et.title": "My next step", "et.why": "Why now", "et.how": "How to do it", "et.done": "Done", "et.later": "Later",
   "et.help": "I need help", "et.details": "See details", "et.current": "Current stage", "et.soon": "Soon",
@@ -215,8 +215,8 @@ const en: Dict = {
 
   "lg.title": "Log in", "lg.sub": "Your student number and your password.", "lg.mat": "Student number", "lg.birth": "Date of birth",
   "lg.go": "Log in", "lg.fail": "Incorrect student number or password.", "lg.locked": "Too many attempts. Try again in {m} min.",
-  "lg.none": "No account on this device.", "lg.create": "Create my account", "lg.help": "Lost access? Write to the team",
-  "lg.note": "An account created on this device reopens from “Saved accounts”. Never share your password or activation code.",
+  "lg.create": "Create my account", "lg.help": "Lost access? Write to the team",
+  "lg.note": "After logging out you always have to sign in again here. Never share your password or activation code.",
   "lg.ok": "Logged in.", "lg.noBirth": "This account has no date of birth saved. Complete it with the form.",
 };
 
@@ -268,7 +268,7 @@ const ar: Dict = {
   "cm.addr": "عنواني بالعربية", "cm.addrPh": "اكتب عنوان إقامتك", "cm.contact": "شخص للاتصال به",
   "cm.name": "الاسم", "cm.phone": "الهاتف", "cm.empty": "أضف عنوانك بالعربية. اطلب المساعدة من رفيقك أو من الإقامة.",
   "cm.edit": "تعديل", "cm.save": "حفظ", "cm.full": "عرض بملء الشاشة", "cm.close": "إغلاق", "cm.copy": "نسخ العنوان", "cm.copied": "تم النسخ",
-  "cm.private": "تبقى هذه المعلومات على جهازك.",
+  "cm.private": "لا تُرسل هذه المعلومات إلى أحد. من دون موافقتك تختفي عند إغلاق التبويب.",
 
   "et.title": "خطوتي التالية", "et.why": "لماذا الآن", "et.how": "كيف تفعل ذلك", "et.done": "تم", "et.later": "لاحقاً",
   "et.help": "أحتاج مساعدة", "et.details": "عرض التفاصيل", "et.current": "المرحلة الحالية", "et.soon": "قريباً",
@@ -318,8 +318,8 @@ const ar: Dict = {
 
   "lg.title": "تسجيل الدخول", "lg.sub": "رقم تسجيلك وكلمة المرور.", "lg.mat": "رقم التسجيل", "lg.birth": "تاريخ الميلاد",
   "lg.go": "دخول", "lg.fail": "رقم التسجيل أو كلمة المرور غير صحيحة.", "lg.locked": "محاولات كثيرة. أعد المحاولة بعد {m} د.",
-  "lg.none": "لا يوجد حساب على هذا الجهاز.", "lg.create": "إنشاء حسابي", "lg.help": "فقدت الوصول؟ راسل الفريق",
-  "lg.note": "يُفتح الحساب المنشأ على هذا الجهاز من «الحسابات المحفوظة». لا تشارك كلمة المرور ولا رمز التفعيل.",
+  "lg.create": "إنشاء حسابي", "lg.help": "فقدت الوصول؟ راسل الفريق",
+  "lg.note": "بعد تسجيل الخروج يلزم الدخول من جديد هنا. لا تشارك كلمة المرور ولا رمز التفعيل.",
   "lg.ok": "تم الدخول.", "lg.noBirth": "لا يوجد تاريخ ميلاد محفوظ لهذا الحساب. أكمله عبر الاستمارة.",
 };
 

@@ -5,6 +5,7 @@ import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
 import { FilterChips } from "@/components/shared";
 import { Switch } from "@/components/ui/Switch";
 import { SEND_ERRORS, trySend, useMyTickets, type SendError } from "@/features/support/client";
+import { AskConsent } from "@/features/consent/Consent";
 import type { Lang, Prefs } from "@/lib/types";
 import { c, Check, Empty, Field, L, Note, Page, Pill, Saved, Section, useStored, areaBase, type L3 } from "../kit";
 
@@ -27,15 +28,16 @@ const NEEDS: [string, L3][] = [
   ["speech", L("Parler", "Speaking", "الكلام")], ["invisible", L("Handicap invisible", "Invisible disability", "إعاقة غير ظاهرة")], ["chronic", L("Maladie chronique", "Chronic illness", "مرض مزمن")],
 ];
 
-export function AccessModeView({ lang, consent, prefs, setPrefs, openPanel }: { lang: Lang; consent: boolean; prefs: Prefs; setPrefs: (p: Partial<Prefs>) => void; openPanel: () => void }) {
-  const [needs, setNeeds, failed] = useStored<string[]>("needs", [], consent);
+export function AccessModeView({ lang, prefs, setPrefs, openPanel }: { lang: Lang; prefs: Prefs; setPrefs: (p: Partial<Prefs>) => void; openPanel: () => void }) {
+  const [needs, setNeeds, failed] = useStored<string[]>("needs", [], "disability");
   return (
     <Page lang={lang} title={M.title[lang]} sub={M.sub[lang]}>
       <Section title={M.needs[lang]}>
         <div className="grid sm:grid-cols-2">
           {NEEDS.map(([id, label]) => <Check key={id} label={label[lang]} checked={needs.includes(id)} onChange={(v) => setNeeds(v ? [...needs, id] : needs.filter((x) => x !== id))} />)}
         </div>
-        <Saved lang={lang} show={needs.length > 0} failed={failed} />
+        {needs.length > 0 && <AskConsent lang={lang} purpose="disability" className="mt-3" />}
+        <Saved lang={lang} show={false} failed={failed} />
       </Section>
       <Section title={M.display[lang]}>
         <div className="divide-y divide-ink-100">
@@ -117,8 +119,8 @@ const O = {
 };
 type OK = keyof typeof O.kinds;
 
-export function ObstacleView({ lang, consent }: { lang: Lang; consent: boolean }) {
-  const mine = useMyTickets(consent);
+export function ObstacleView({ lang }: { lang: Lang }) {
+  const mine = useMyTickets();
   const [where, setWhere] = useState("");
   const [what, setWhat] = useState<OK>("lift");
   const [busy, setBusy] = useState(false);
@@ -193,8 +195,8 @@ const AIDS: [string, L3][] = [
 ];
 interface Request { aids: string[]; detail: string; consent: boolean }
 
-export function AccommodationView({ lang, consent }: { lang: Lang; consent: boolean }) {
-  const [draft, setDraft, failed] = useStored<Request | null>("accommodation", null, consent);
+export function AccommodationView({ lang }: { lang: Lang }) {
+  const [draft, setDraft, failed] = useStored<Request | null>("accommodation", null, "disability");
   const [form, setForm] = useState<Request>(draft ?? { aids: [], detail: "", consent: false });
   const [copied, setCopied] = useState<"" | "ok" | "no">("");
   const text = draft ? [A.title[lang], ...AIDS.filter(([id]) => draft.aids.includes(id)).map(([, l]) => `- ${l[lang]}`), draft.detail].filter(Boolean).join("\n") : "";
@@ -213,6 +215,7 @@ export function AccommodationView({ lang, consent }: { lang: Lang; consent: bool
           <Saved lang={lang} show={false} failed={failed} />
         </form>
       </Section>
+      {draft && <AskConsent lang={lang} purpose="disability" />}
       {draft && (
         <Section title={A.draft[lang]}>
           <Pill tone="sun">{A.state[lang]}</Pill>

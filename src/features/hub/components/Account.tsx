@@ -4,7 +4,6 @@ import { useState } from "react";
 import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
 import { FilterChips } from "@/components/shared";
 import { Icon, type IconId } from "@/components/ui/Icon";
-import { Switch } from "@/components/ui/Switch";
 import { ShowCard } from "@/features/sos/components/ShowCard";
 import type { Lang } from "@/lib/types";
 import { areaBase, c, Check, Empty, Field, L, newId, Note, Page, Pill, Saved, Section, useStored, type L3 } from "../kit";
@@ -13,7 +12,7 @@ import { PAGE } from "../registry";
 /* ───────────────────────── Me ───────────────────────── */
 
 export function MeView({ lang, who, openSafe }: { lang: Lang; who?: string; openSafe: () => void }) {
-  const rows: [string, IconId][] = [["profile", "cap"], ["profil-pro", "user"], ["accessibilite", "access"], ["notifications", "flag"], ["contact-confiance", "shield"], ["faq", "chat"], ["aide", "hand"], ["legal", "doc"], ["partenaires", "plus"]];
+  const rows: [string, IconId][] = [["profile", "cap"], ["profil-pro", "user"], ["accessibilite", "access"], ["confidentialite", "lock"], ["notifications", "flag"], ["contact-confiance", "shield"], ["faq", "chat"], ["aide", "hand"], ["legal", "doc"], ["partenaires", "plus"]];
   const profile = L("Mes informations et ma langue", "My details and language", "معلوماتي ولغتي");
   return (
     <Page lang={lang} title={who ?? PAGE.moi.title[lang]} sub={PAGE.moi.sub[lang]} back={null}>
@@ -42,7 +41,7 @@ export function MeView({ lang, who, openSafe }: { lang: Lang; who?: string; open
 const P = {
   sub: L("Choisis, champ par champ, qui peut le voir.", "Choose, field by field, who can see it.", "اختر من يرى كل حقل."),
   never: L("Jamais affichés : handicap, bourse, santé, passeport, adresse, date de naissance complète.", "Never shown: disability, grant, health, passport, address, full birth date.", "لا يظهر أبداً: الإعاقة والمنحة والصحة وجواز السفر والعنوان وتاريخ الميلاد الكامل."),
-  demo: L("Ton profil n'est pas encore publié : il reste sur ton appareil.", "Your profile isn't published yet: it stays on your device.", "ملفك لم يُنشر بعد ويبقى على جهازك."),
+  demo: L("Aperçu : ton profil n'est publié nulle part et personne ne le voit encore. Ces choix ne servent qu'à l'aperçu ci-dessous.", "Preview: your profile isn't published anywhere and nobody sees it yet. These choices only drive the preview below.", "معاينة: ملفك غير منشور ولا يراه أحد بعد. هذه الاختيارات للمعاينة أدناه فقط."),
   who: L("Visible par", "Visible to", "مرئي لـ"),
   preview: L("Voir comme…", "See as…", "اعرض كأنك…"),
   nothing: L("Rien n'est visible pour ce public.", "Nothing is visible to this audience.", "لا شيء ظاهر لهذا الجمهور."),
@@ -58,8 +57,8 @@ const FIELDS: [string, L3][] = [
 ];
 type ProfilePro = Record<string, { v: string; aud: Aud }>;
 
-export function ProfileProView({ lang, consent }: { lang: Lang; consent: boolean }) {
-  const [saved, setSaved, failed] = useStored<ProfilePro>("profilePro", {}, consent);
+export function ProfileProView({ lang }: { lang: Lang }) {
+  const [saved, setSaved, failed] = useStored<ProfilePro>("profilePro", {});
   const [form, setForm] = useState<ProfilePro>(saved);
   const [as, setAs] = useState<Exclude<Aud, "private">>("students");
   const [done, setDone] = useState(false);
@@ -101,28 +100,16 @@ export function ProfileProView({ lang, consent }: { lang: Lang; consent: boolean
 /* ───────────────────────── Notifications, trusted contact ───────────────────────── */
 
 const NT = {
-  sub: L("Un rappel 7 jours avant une échéance, puis la veille.", "A reminder 7 days before a deadline, then the day before.", "تذكير قبل 7 أيام من الموعد ثم يوماً قبله."),
-  demo: L("Les notifications sur le téléphone ne sont pas encore envoyées. Tes choix sont gardés pour plus tard.", "Phone notifications aren't sent yet. Your choices are kept for later.", "لا تُرسل إشعارات الهاتف بعد. تُحفظ اختياراتك لاحقاً."),
-  quiet: L("Heures calmes (22 h – 7 h)", "Quiet hours (10 pm – 7 am)", "ساعات الهدوء (22:00 – 07:00)"),
+  sub: L("Les échéances arrivent dans la page Alertes et sur la cloche.", "Deadlines show on the Alerts page and on the bell.", "تظهر المواعيد في صفحة التنبيهات وعلى الجرس."),
+  none: L("My Rafiqi n'envoie pas encore de notification sur le téléphone, d'e-mail ni de SMS. Il n'y a donc rien à régler ici.", "My Rafiqi doesn't send phone notifications, e-mails or texts yet, so there is nothing to set here.", "لا يرسل رفيقي بعد إشعارات على الهاتف ولا بريداً ولا رسائل قصيرة، فلا شيء لضبطه هنا."),
 };
-const NTYPES: [string, L3][] = [
-  ["grant", L("Bourse", "Grant", "المنحة")], ["reg", L("Inscription et transfert", "Registration and transfer", "التسجيل والتحويل")], ["res", L("Résidence", "Residence", "الإقامة")],
-  ["events", L("Événements où je participe", "Events I joined", "الأنشطة التي أشارك فيها")], ["msg", L("Messages", "Messages", "الرسائل")],
-];
 
-export function NotificationsView({ lang, consent }: { lang: Lang; consent: boolean }) {
-  const [off, setOff, failed] = useStored<string[]>("notifOff", [], consent);
-  const [quiet, setQuiet] = useStored<boolean>("notifQuiet", true, consent);
+/** No switches until something is really sent: a choice without an effect would be a false one. */
+export function NotificationsView({ lang }: { lang: Lang }) {
   return (
     <Page lang={lang} title={PAGE.notifications.title[lang]} sub={NT.sub[lang]} back="moi">
-      <Note tone="warn">{NT.demo[lang]}</Note>
-      <Section>
-        <div className="divide-y divide-ink-100">
-          {NTYPES.map(([id, label]) => <Switch key={id} label={label[lang]} checked={!off.includes(id)} onChange={(v) => setOff(v ? off.filter((x) => x !== id) : [...off, id])} />)}
-          <Switch label={NT.quiet[lang]} checked={quiet} onChange={setQuiet} />
-        </div>
-        <Saved lang={lang} show={false} failed={failed} />
-      </Section>
+      <Note>{NT.none[lang]}</Note>
+      <a href="#alerts" className={btnPrimary}>{PAGE.alerts.title[lang]}</a>
     </Page>
   );
 }
@@ -178,8 +165,8 @@ const MK = {
 type MC = keyof typeof MK.cats;
 interface Listing { id: string; title: string; desc: string; cat: MC }
 
-export function MarketView({ lang, consent }: { lang: Lang; consent: boolean }) {
-  const [list, setList, failed] = useStored<Listing[]>("market", [], consent);
+export function MarketView({ lang }: { lang: Lang }) {
+  const [list, setList, failed] = useStored<Listing[]>("market", []);
   const [f, setF] = useState<Omit<Listing, "id">>({ title: "", desc: "", cat: "notes" });
   const [ok, setOk] = useState(false);
   const valid = ok && !!f.title.trim() && !!f.desc.trim();

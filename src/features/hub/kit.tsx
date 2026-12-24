@@ -1,6 +1,7 @@
 "use client";
 
-import { keeps } from "@/lib/storage";
+import { allows } from "@/lib/consents";
+import { prepareStorage, readKept, writeKept } from "@/lib/keep";
 import { useCallback, useState } from "react";
 import { Icon, type IconId } from "@/components/ui/Icon";
 import type { Lang } from "@/lib/types";
@@ -30,42 +31,34 @@ export const COMMON = {
 export type CK = keyof typeof COMMON;
 export const c = (lang: Lang, k: CK) => COMMON[k][lang];
 
-/* ───────── Storage: same privacy rule as the rest of the app ───────── */
+/* ───────── Storage: the rules are in lib/keep.ts ───────── */
 
-export const TOOLS_KEY = "rafiqi.tools.v1";
+/** Answers about disability live apart, so refusing or withdrawing that consent erases them and nothing else. */
+type Drawer = "disability" | "health";
+const keyOf = (drawer?: Drawer) => (drawer ? `rafiqi.tools.${drawer}.v1` : "rafiqi.tools.v1");
 
-function readAll(): Record<string, unknown> {
-  try {
-    return JSON.parse(localStorage.getItem(TOOLS_KEY) ?? sessionStorage.getItem(TOOLS_KEY) ?? "{}") as Record<string, unknown>;
-  } catch {
-    return {};
-  }
+function readAll(key: string): Record<string, unknown> {
+  prepareStorage();
+  try { return JSON.parse(readKept(key) ?? "{}") as Record<string, unknown>; } catch { return {}; }
 }
 
+export const readStored = <T,>(name: string, initial: T): T => (readAll(keyOf())[name] as T | undefined) ?? initial;
+
 /**
- * One value of the tools pages. Session storage until the student consented, local storage after.
- * `failed` is true when the browser refused to write, so the screen can say so instead of claiming "saved".
+ * One value of the tools pages. `failed` is true when the browser refused to write, so the screen can say so instead
+ * of claiming "saved".
  */
-export function useStored<T>(key: string, initial: T, consent: boolean): [T, (v: T) => void, boolean] {
+export function useStored<T>(name: string, initial: T, drawer?: Drawer): [T, (v: T) => void, boolean] {
+  const key = keyOf(drawer);
   const [value, setValue] = useState<T>(() => {
-    const v = readAll()[key];
+    const v = readAll(key)[name];
     return v === undefined ? initial : (v as T);
   });
   const [failed, setFailed] = useState(false);
-  const set = useCallback(
-    (v: T) => {
-      setValue(v);
-      try {
-        const raw = JSON.stringify({ ...readAll(), [key]: v });
-        (keeps(consent) ? localStorage : sessionStorage).setItem(TOOLS_KEY, raw);
-        (keeps(consent) ? sessionStorage : localStorage).removeItem(TOOLS_KEY);
-        setFailed(false);
-      } catch {
-        setFailed(true);
-      }
-    },
-    [key, consent],
-  );
+  const set = useCallback((v: T) => {
+    setValue(v);
+    setFailed(!writeKept(key, JSON.stringify({ ...readAll(key), [name]: v })));
+  }, [key, name]);
   return [value, set, failed];
 }
 
@@ -151,7 +144,7 @@ export function Saved({ lang, show, failed }: { lang: Lang; show: boolean; faile
     <p role="status" className={`text-sm font-semibold ${failed ? "text-danger-600" : "text-success-600"}`}>
       {failed
         ? L("Le navigateur a refusé l'enregistrement. Libère de l'espace ou quitte la navigation privée.", "The browser refused to save. Free some space or leave private browsing.", "رفض المتصفح الحفظ. أفرغ مساحة أو اخرج من التصفح الخاص.")[lang]
-        : show ? c(lang, "saved") : ""}
+        : show ? (allows("save") ? c(lang, "saved") : L("Gardé dans cet onglet seulement.", "Kept in this tab only.", "محفوظ في هذا التبويب فقط.")[lang]) : ""}
     </p>
   );
 }

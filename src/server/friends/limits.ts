@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { pseudonym } from "@/server/crypto/vault";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -19,7 +19,7 @@ export const LIMITS: Record<Action, { window: number; account: number; address: 
 
 const dir = () => process.env.RAFIQI_DATA_DIR || path.join(homedir(), ".rafiqi-data");
 const file = () => path.join(dir(), "amitie-limits.json");
-const key = (s: string) => createHash("sha256").update(s).digest("base64url");
+const key = pseudonym;
 
 async function read(): Promise<Record<string, number[]>> {
   try {

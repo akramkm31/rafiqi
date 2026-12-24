@@ -1,35 +1,19 @@
 import { randomUUID } from "node:crypto";
-import { readFile, rename, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import path from "node:path";
 import { OFFER_DAYS, publishOfferSchema, type OfferView } from "@/features/offers/schema";
 import { DeskError } from "@/server/desk/store";
-import { withLock } from "@/server/friends/lock";
+import { createStore } from "@/server/storage/store";
 
 /** Partner offers published from the administration. Same storage as the requests they come from. */
 export interface StoredOffer extends OfferView { ticketId: string; recheckAt: string }
 
-const dir = () => process.env.RAFIQI_DATA_DIR || path.join(homedir(), ".rafiqi-data");
-const file = () => path.join(dir(), "offers.json");
+const store = createStore<{ offers: StoredOffer[] }>({ name: "offers", lists: ["offers"], bare: true, lock: "offers-lock" });
 
-export async function listStoredOffers(): Promise<StoredOffer[]> {
-  try {
-    return JSON.parse(await readFile(file(), "utf8")) as StoredOffer[];
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw e;
-  }
-}
+export const listStoredOffers = async (): Promise<readonly StoredOffer[]> => (await store.read()).offers;
+const change = (fn: (all: StoredOffer[]) => void) => store.change((d) => fn(d.offers));
 
-/** One change at a time, also between server processes. */
-function change(fn: (all: StoredOffer[]) => void): Promise<void> {
-  return withLock(path.join(dir(), "offers-lock"), async () => {
-    const all = await listStoredOffers();
-    fn(all);
-    await writeFile(`${file()}.tmp`, JSON.stringify(all), { mode: 0o600 });
-    await rename(`${file()}.tmp`, file());
-  });
-}
+/** An offer nobody renewed is erased 90 days after it left the public list. */
+export const expireOffers = (now = Date.now()) =>
+  store.change((d) => { d.offers = d.offers.filter((o) => !(now - Date.parse(o.recheckAt) > 90 * 86_400_000)); });
 
 /** Publishes the offer of a request, or replaces and renews the one already made from it. */
 export async function publishStoredOffer(input: unknown, now = new Date()): Promise<void> {

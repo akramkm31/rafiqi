@@ -2,6 +2,7 @@
 
 import type { Lang, Prefs } from "@/lib/types";
 import { OffersView } from "@/features/offers/components/OffersView";
+import { ConsentView } from "@/features/consent/Consent";
 import { GUIDES } from "../guides";
 import { AccessModeView, AccommodationView, ObstacleView, RouteView } from "./Access";
 import { ContactView, FaqView, MarketView, MeView, MessagesView, NotificationsView, ProfileProView } from "./Account";
@@ -14,7 +15,6 @@ import { PAGES } from "../registry";
 export interface HubRouterProps {
   id: string;
   lang: Lang;
-  consent: boolean;
   visitor: boolean;
   who?: string;
   prefs: Prefs;
@@ -23,8 +23,8 @@ export interface HubRouterProps {
   openSafe: () => void;
 }
 
-export function HubRouter({ id, lang, consent, visitor, who, prefs, setPrefs, openA11y, openSafe }: HubRouterProps) {
-  const p = { lang, consent };
+export function HubRouter({ id, lang, visitor, who, prefs, setPrefs, openA11y, openSafe }: HubRouterProps) {
+  const p = { lang };
   if (GUIDES[id]) return <GuideView key={id} id={id} {...p} />;
   switch (id) {
     case "offres": return <OffersView lang={lang} />;
@@ -43,6 +43,7 @@ export function HubRouter({ id, lang, consent, visitor, who, prefs, setPrefs, op
     case "amenagement": return <AccommodationView {...p} />;
     case "moi": return <MeView lang={lang} who={who} openSafe={openSafe} />;
     case "profil-pro": return <ProfileProView {...p} />;
+    case "confidentialite": return <ConsentView lang={lang} />;
     case "notifications": return <NotificationsView {...p} />;
     case "contact-confiance": return <ContactView lang={lang} />;
     case "messages": return <MessagesView lang={lang} />;

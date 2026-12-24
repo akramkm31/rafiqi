@@ -4,7 +4,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { t } from "@/i18n/copy";
 import { ACCESS, ACCESS_HELP, ACCESS_NONE, LIVING, OFFERING, SEEKING, STUDY_LANG, optionsFor } from "@/features/assistant/data";
-import { aiHistory, askAssistant, staysOnDevice } from "@/features/assistant/ai";
+import { AskOnce } from "@/features/consent/Consent";
+import { allows } from "@/lib/consents";
+import { setConsent } from "@/lib/keep";
+import { askAssistant, assistantAvailable, staysOnDevice } from "@/features/assistant/ai";
 import { extractNext, extractOptions } from "@/features/assistant/extract";
 import { isReport } from "@/features/assistant/sensitive";
 import { dashboardRoute, filledCount, initialState, nextStep, prefillFromAccount, progress, reducer } from "@/features/assistant/flow";
@@ -32,6 +35,13 @@ export function App() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [a11yOpen, setA11yOpen] = useState(false);
   const [safeOpen, setSafeOpen] = useState(false);
+  // Without Claude on the server there is nothing to agree to, so nothing is asked.
+  const [aiOn, setAiOn] = useState(false);
+  useEffect(() => {
+    const check = new AbortController();
+    void assistantAvailable(check.signal).then(setAiOn);
+    return () => check.abort();
+  }, []);
   const composerRef = useRef<HTMLInputElement>(null);
   const [pendingText, setPendingText] = useState<string>();
   const pending = useRef<AbortController | null>(null);
@@ -47,7 +57,7 @@ export function App() {
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   }, [lang]);
 
-  // Persist progress (sessionStorage until the user consents, localStorage after).
+  // Kept for this tab, or on the device with the consent to save: lib/keep.ts.
   useEffect(() => {
     if (hydrated) saveFlow(state);
   }, [state, hydrated]);
@@ -105,12 +115,12 @@ export function App() {
   const sendText = async (text: string) => {
     if (step === "accessHelp") applyHelp(extractOptions(text, ACCESS_HELP));
     if (isReport(text) || (step === "next" && extractNext(text) === "safe")) setSafeOpen(true);
-    if (staysOnDevice(step, text)) return dispatch({ type: "TEXT", text });
+    if (!allows("assistant") || staysOnDevice(step, text)) return dispatch({ type: "TEXT", text });
 
     const request = new AbortController();
     pending.current = request;
     setPendingText(text);
-    const ai = await askAssistant({ text, step, lang, history: aiHistory(state.messages) }, request.signal);
+    const ai = await askAssistant({ text, step, lang }, request.signal);
     if (request.signal.aborted) return;
     setPendingText(undefined);
     if (step === "next" && ai?.facts.next === "safe") setSafeOpen(true);
@@ -189,7 +199,12 @@ export function App() {
       case "accessHelp":
         return <MultiChips lang={lang} options={ACCESS_HELP} label={t(lang, "a.askAccessHelp")} hint={t(lang, "ac.helpHint")} onSubmit={(ids) => choose("accessHelp", ids)} />;
       case "recap":
-        return <Recap profile={state.profile} onEdit={edit} onConfirm={(consent) => dispatch({ type: "CONSENT", consent })} />;
+        return <Recap profile={state.profile} onEdit={edit} onConfirm={(granted) => {
+          // "Without saving" is a refusal of the lasting copy: what an older visit kept is moved to this tab.
+          void setConsent("save", !!granted);
+          for (const p of granted ?? []) if (p !== "save") void setConsent(p, true);
+          dispatch({ type: "CONSENT", consent: !!granted });
+        }} />;
       case "next":
         return <NextCards lang={lang} onPick={(c) => choose("next", [c])} />;
       default:
@@ -255,6 +270,7 @@ export function App() {
                   pendingText={pendingText}
                 />
               </div>
+              {!finished && aiOn && <AskOnce lang={lang} purpose="assistant" className="mx-4 mb-2 sm:mx-6" />}
               {!finished && (
                 <Composer
                   lang={lang}

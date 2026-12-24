@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useId, useState } from "react";
 import { Dots } from "@/components/ui/Brand";
 import { Icon } from "@/components/ui/Icon";
-import { Modal } from "@/components/ui/Modal";
 import { Switch } from "@/components/ui/Switch";
 import { StatusBadge } from "@/features/verification/components/StatusBadge";
 import { HomeShortcuts } from "@/features/hub/components/Shortcuts";
@@ -13,8 +12,12 @@ import { ts } from "@/i18n/copySignup";
 import { btnGhost, btnPrimary, btnSecondary } from "@/components/ui";
 import { JOURNEY, PHRASES, td, type JourneyStep } from "@/i18n/copyDash";
 import { choiceLabel, summarize } from "@/features/assistant/flow";
-import { MINE_KEY, readyToErase } from "@/features/companion/withdraw";
-import { clearAll, exportAll, type DashState, type HubState } from "@/lib/storage";
+import { ConsentLink } from "@/features/consent/Consent";
+import { EraseModal } from "@/features/session/components/Erase";
+import { useConsents } from "@/hooks/useConsents";
+import { isGranted } from "@/lib/consents";
+import { exportDevice } from "@/lib/keep";
+import { type DashState, type HubState } from "@/lib/storage";
 import type { FlowState, Lang, Profile } from "@/lib/types";
 import { LANGS, t } from "@/i18n/copy";
 import { th } from "@/i18n/copyHub";
@@ -290,66 +293,6 @@ export function JourneyView(props: ViewProps) {
   );
 }
 
-/* ───────────────────────── RAFIQ ───────────────────────── */
-
-export function RafiqView({ lang, flow, dash, setDash }: ViewProps) {
-  const p = flow.profile;
-  const hasNeeds = p.access.some((a) => a !== "none" && a !== "private");
-  return (
-    <div className="space-y-5">
-      <header className={card}>
-        <h1 className="font-display text-3xl font-semibold">{td(lang, "r.title")}</h1>
-        <div className="mt-4 rounded-3xl bg-brand-50 p-4">
-          <p className="font-display text-lg font-semibold">{td(lang, "r.soonTitle")}</p>
-          <p className="mt-1 text-ink-700">{td(lang, "r.soonText")}</p>
-        </div>
-      </header>
-
-      <section aria-labelledby="ex-title" className={card}>
-        <h2 id="ex-title" className="font-display text-xl font-semibold">{td(lang, "r.exchange")}</h2>
-        <div className="mt-4 grid items-center gap-4 sm:grid-cols-[1fr_auto_1fr]">
-          <div className="rounded-3xl bg-brand-50 p-4">
-            <span aria-hidden="true" className="mb-2 block size-6 rounded-full bg-brand-500" />
-            <ExchangeLine lang={lang} label={td(lang, "r.youGet")} ids={p.seeking} step="seeking" tone="brand" />
-          </div>
-          <Icon name="send" size={28} className="mx-auto rotate-90 text-ink-300 sm:rotate-0" />
-          <div className="rounded-3xl bg-sun-50 p-4">
-            <span aria-hidden="true" className="mb-2 block size-6 rounded-full bg-sun-500" />
-            <ExchangeLine lang={lang} label={td(lang, "r.youGive")} ids={p.offering} step="offering" tone="sun" />
-          </div>
-        </div>
-        <Link href="/bienvenue" className={`${btnGhost} mt-3 -ms-3`}>{td(lang, "r.edit")}</Link>
-      </section>
-
-      <section aria-labelledby="how-title" className={card}>
-        <h2 id="how-title" className="font-display text-xl font-semibold">{td(lang, "r.how")}</h2>
-        <ol className="mt-3 grid gap-3 md:grid-cols-3">
-          {([["r.s1t", "r.s1d"], ["r.s2t", "r.s2d"], ["r.s3t", "r.s3d"]] as const).map(([a, b], i) => (
-            <li key={a} className="rounded-3xl border border-ink-100 p-4">
-              <span aria-hidden="true" className={`grid size-9 place-items-center rounded-full font-bold ${i === 1 ? "bg-sun-500 text-ink-900" : "bg-brand-500 text-white"}`}>{i + 1}</span>
-              <p className="mt-2 font-display text-lg font-semibold">{td(lang, a)}</p>
-              <p className="mt-1 text-sm text-ink-700">{td(lang, b)}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section aria-labelledby="share-title" className={card}>
-        <h2 id="share-title" className="font-display text-xl font-semibold">{td(lang, "r.shareTitle")}</h2>
-        <p className="mt-1 text-sm text-ink-700">{td(lang, "r.shareSub")}</p>
-        <div className="mt-2 divide-y divide-ink-100">
-          <Switch checked={dash.share.name} onChange={(v) => setDash({ share: { ...dash.share, name: v } })} label={td(lang, "r.shareName")} />
-          <Switch checked={dash.share.place} onChange={(v) => setDash({ share: { ...dash.share, place: v } })} label={td(lang, "r.sharePlace")} />
-          <Switch checked={dash.share.field} onChange={(v) => setDash({ share: { ...dash.share, field: v } })} label={td(lang, "r.shareField")} />
-          {hasNeeds && (
-            <Switch checked={dash.share.needs} onChange={(v) => setDash({ share: { ...dash.share, needs: v } })} label={td(lang, "r.shareNeeds")} note={td(lang, "r.shareNeedsNote")} />
-          )}
-        </div>
-      </section>
-    </div>
-  );
-}
-
 /* ───────────────────────── PROFILE ───────────────────────── */
 
 export function ProfileView({ lang, flow, hub, setHub, setLang, account }: ViewProps) {
@@ -358,7 +301,7 @@ export function ProfileView({ lang, flow, hub, setHub, setLang, account }: ViewP
   const uid = useId();
 
   const exportData = () => {
-    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), data: exportAll() }, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), data: exportDevice() }, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "rafiqi-mes-donnees.json";
@@ -366,13 +309,7 @@ export function ProfileView({ lang, flow, hub, setHub, setLang, account }: ViewP
     URL.revokeObjectURL(a.href);
   };
 
-  const [wiping, setWiping] = useState(false);
-  const wipe = async () => {
-    setWiping(true);
-    if (!(await readyToErase(lang, localStorage.getItem(MINE_KEY)))) return setWiping(false);
-    clearAll();
-    window.location.replace("/");
-  };
+  const saving = isGranted(useConsents(), "save");
 
   return (
     <div className="space-y-5">
@@ -431,9 +368,10 @@ export function ProfileView({ lang, flow, hub, setHub, setLang, account }: ViewP
 
       <section aria-labelledby={`${uid}-d`} className={card}>
         <h2 id={`${uid}-d`} className="font-display text-xl font-semibold">{td(lang, "p.data")}</h2>
-        <p className="mt-2 text-ink-700">{p.consent ? td(lang, "p.consentOn") : td(lang, "p.consentOff")}</p>
+        <p className="mt-2 text-ink-700">{saving ? td(lang, "p.consentOn") : td(lang, "p.consentOff")}</p>
         <p className="mt-1 text-sm text-ink-500">{td(lang, "p.where")}</p>
-        <div className="mt-4 flex flex-wrap gap-3">
+        <ConsentLink lang={lang} />
+        <div className="mt-2 flex flex-wrap gap-3">
           <button type="button" className={btnSecondary} onClick={exportData}>{td(lang, "p.export")}</button>
           <button type="button" onClick={() => setConfirm(true)} className="inline-flex min-h-12 items-center rounded-full border-2 border-danger-600 px-6 font-semibold text-danger-600 hover:bg-danger-100">
             {td(lang, "p.delete")}
@@ -441,18 +379,7 @@ export function ProfileView({ lang, flow, hub, setHub, setLang, account }: ViewP
         </div>
       </section>
 
-      <Modal open={confirm} onClose={() => setConfirm(false)} label={td(lang, "p.deleteConfirm")}>
-        <div className="p-6">
-          <h2 className="font-display text-xl font-semibold">{td(lang, "p.deleteConfirm")}</h2>
-          <p className="mt-2 text-ink-700">{td(lang, "p.deleteText")}</p>
-          <div className="mt-5 flex flex-wrap justify-end gap-3">
-            <button type="button" className={btnSecondary} onClick={() => setConfirm(false)}>{td(lang, "p.cancel")}</button>
-            <button type="button" disabled={wiping} onClick={() => void wipe()} className="inline-flex min-h-12 items-center rounded-full bg-danger-600 px-6 font-semibold text-white hover:opacity-90">
-              {td(lang, "p.deleteYes")}
-            </button>
-          </div>
-        </div>
-      </Modal>
+      <EraseModal lang={lang} open={confirm} onClose={() => setConfirm(false)} />
     </div>
   );
 }

@@ -7,12 +7,13 @@ import { Icon } from "@/components/ui/Icon";
 import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
 import { useHydrated } from "@/hooks/useHydrated";
 import { useLang } from "@/hooks/useLang";
-import { loadAccount, normalizeMatricule, saveAccount, type Account } from "@/lib/account";
+import { loadAccount, normalizeMatricule, saveAccount } from "@/lib/account";
 import { LANGS } from "@/i18n/copy";
 import { tc } from "@/i18n/copyCare";
 import { L } from "@/features/hub/kit";
-import { SavedAccounts } from "@/features/session/components/Session";
-import { logout, resume, savedAccounts } from "@/lib/session";
+import { choices, syncConsents } from "@/lib/consents";
+import { wipeDevice } from "@/lib/keep";
+import { endServerSession, signedInAgain, signOutPending, type ServerMember } from "@/lib/session";
 
 const NO_SERVER = L("Impossible de vérifier : connexion ou serveur indisponible. Réessaie.", "Could not check: no connection or the server is unavailable. Try again.", "تعذّر التحقق: لا اتصال أو الخادم غير متاح. حاول مجدداً.");
 const CHECKING = L("Vérification…", "Checking…", "جارٍ التحقق…");
@@ -27,13 +28,14 @@ const T = {
   activate: L("Activer mon compte", "Activate my account", "تفعيل حسابي"),
   badCode: L("Informations ou code non reconnus. Un code expire après 14 jours et ne sert qu'une fois.", "Details or code not recognised. A code expires after 14 days and works once.", "البيانات أو الرمز غير معروفة. ينتهي الرمز بعد 14 يوماً ويُستعمل مرة واحدة."),
   weak: L("Mot de passe trop court ou trop simple.", "Password too short or too simple.", "كلمة المرور قصيرة جداً أو بسيطة جداً."),
+  stillOpen: L("La dernière déconnexion n'a pas été confirmée par le serveur.", "The last log-out was not confirmed by the server.", "لم يؤكد الخادم آخر تسجيل خروج."),
+  retry: L("Réessayer", "Try again", "أعد المحاولة"),
   device: L("Impossible d'enregistrer le compte sur cet appareil.", "Could not save the account on this device.", "تعذّر حفظ الحساب على هذا الجهاز."),
 };
 
 /**
  * Login by student number + password, for students the administration added. First time (or forgotten password):
- * date of birth + the one-time code handed over in person. Accounts created on this device are reopened from
- * "Saved accounts" above the form.
+ * date of birth + the one-time code handed over in person. There is no other way in: nothing on this device reopens a profile.
  */
 export function Login() {
   const hydrated = useHydrated();
@@ -61,6 +63,25 @@ export function Login() {
   );
 }
 
+/** The last sign-out never reached the server: say so, and finish it. */
+function PendingSignOut({ lang }: { lang: ReturnType<typeof useLang>[0] }) {
+  const [pending, setPending] = useState(signOutPending);
+  const retry = async () => setPending(!(await endServerSession()));
+  useEffect(() => {
+    if (!signOutPending()) return;
+    let live = true;
+    void endServerSession().then((ok) => { if (live) setPending(!ok); });
+    return () => { live = false; };
+  }, []);
+  if (!pending) return null;
+  return (
+    <div role="alert" className="mb-5 rounded-2xl bg-danger-100 px-4 py-3 text-sm font-semibold text-danger-600">
+      <p>{T.stillOpen[lang]}</p>
+      <button type="button" className={btnGhost} onClick={() => void retry()}>{T.retry[lang]}</button>
+    </div>
+  );
+}
+
 type Failure = "no" | "weak" | "limit" | "network" | "device";
 
 function Form({ lang }: { lang: ReturnType<typeof useLang>[0] }) {
@@ -71,23 +92,23 @@ function Form({ lang }: { lang: ReturnType<typeof useLang>[0] }) {
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [failure, setFailure] = useState<Failure | null>(null);
-  const [account] = useState(() => loadAccount());
   const [busy, setBusy] = useState(false);
 
-  /** The server checks; then this device opens the student's saved account, or a new one with their name. */
+  /** The server checks; then this device starts from what the server knows. Another person's data here is erased first. */
   const signIn = async (): Promise<Failure | null> => {
     try {
       const res = await fetch("/api/members", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(activating ? { matricule: mat, birthDate: birth, code, password } : { matricule: mat, password }) });
       if (res.status === 429) return "limit";
       if (res.status >= 500) return "network";
       if (!res.ok) return ((await res.json()) as { error?: string }).error === "password" ? "weak" : "no";
-      const { member } = (await res.json()) as { member: Pick<Account, "matricule" | "firstName" | "lastName"> };
+      const { member } = (await res.json()) as { member: ServerMember };
       const same = (m?: string) => normalizeMatricule(m ?? "") === member.matricule;
-      if (same(loadAccount()?.matricule)) return null;
-      const mine = savedAccounts().find((a) => same(a.matricule));
-      if (mine) return resume(mine.id) ? null : "device";
-      if (!logout()) return "device";
-      saveAccount({ ...member, status: "unverified", createdAt: new Date().toISOString() });
+      signedInAgain();
+      const here = loadAccount();
+      if (here?.matricule && !same(here.matricule)) wipeDevice();
+      if (Object.keys(choices()).length) void syncConsents();
+      if (same(here?.matricule)) return null;
+      saveAccount({ ...member, createdAt: new Date().toISOString() });
       return same(loadAccount()?.matricule) ? null : "device";
     } catch (err) {
       console.error("login: member check failed", err);
@@ -122,10 +143,7 @@ function Form({ lang }: { lang: ReturnType<typeof useLang>[0] }) {
       </div>
       <div>
         <div className="rounded-2xl border border-ink-100 bg-white p-5 shadow-e2 sm:p-8">
-          <SavedAccounts lang={lang} />
-          {!account && savedAccounts().length === 0 && (
-            <p role="note" className="mb-5 rounded-2xl bg-sun-50 px-4 py-3 text-sm font-semibold">{tc(lang, "lg.none")}</p>
-          )}
+          <PendingSignOut lang={lang} />
           <form onSubmit={submit} className="space-y-4" noValidate>
             <div>
               <label htmlFor={`${uid}-m`} className="mb-1 block font-semibold">{tc(lang, "lg.mat")}</label>

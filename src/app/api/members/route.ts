@@ -1,10 +1,11 @@
 import { normalizeMatricule } from "@/lib/account";
-import { activate, checkActivation, listMembers, type Member } from "@/server/desk/members";
+import { connection } from "next/server";
+import { activate, checkActivation, listMembers, ownProfile, type Member } from "@/server/desk/members";
 import { BodyRefused, clientIp, readJson } from "@/server/http";
 import { admit } from "@/server/intake";
 import { acceptablePassword, hashPassword, PASSWORD_MAX, verifyPassword } from "@/server/members/credentials";
 import { releaseTry, takeTry } from "@/server/members/limits";
-import { clearStudentCookie, deviceCookie, endStudentSession, knownDevice, studentCookie } from "@/server/members/session";
+import { clearStudentCookie, deviceCookie, endStudentSession, getStudent, knownDevice, studentCookie } from "@/server/members/session";
 
 const headers = { "Cache-Control": "no-store" };
 const fail = (error: string, status: number) => Response.json({ error }, { status, headers });
@@ -39,10 +40,23 @@ export async function POST(request: Request) {
     } else if (await verifyPassword(password, found?.passwordHash)) m = found;
     if (!m) return fail("unauthorized", 401);
     await releaseTry(ip, matricule, device);
-    const response = Response.json({ member: { matricule: m.matricule, firstName: m.firstName, lastName: m.lastName } }, { headers });
+    const response = Response.json({ member: ownProfile(m) }, { headers });
     response.headers.append("Set-Cookie", await studentCookie(m));
     if (!device) response.headers.append("Set-Cookie", await deviceCookie(m));
     return response;
+  } catch (e) {
+    console.error("members:", e);
+    return fail("server", 500);
+  }
+}
+
+/** Who is signed in, from the session only. The one place a "verified" status is ever read from. */
+export async function GET(request: Request) {
+  await connection();
+  if (!admit("members-read", clientIp(request))) return fail("limit", 429);
+  try {
+    const m = await getStudent(request);
+    return m ? Response.json({ member: ownProfile(m) }, { headers }) : fail("unauthorized", 401);
   } catch (e) {
     console.error("members:", e);
     return fail("server", 500);

@@ -97,7 +97,8 @@ export const PAGES: PageDef[] = [
   /* ── me ── */
   P("rafiq", "me", "people", L("Mon Rafiqi", "My Rafiqi", "رفيقي"), L("Ton compagnon étudiant", "Your student companion", "رفيقك الطالب"), { student: true, keys: "compagnon mentor" }),
   P("moi", "me", "user", L("Moi", "Me", "أنا"), L("Compte et réglages", "Account and settings", "الحساب والإعدادات"), { student: true }),
-  P("notifications", "me", "flag", L("Notifications", "Notifications", "الإشعارات"), L("Quoi, et quand", "What, and when", "ماذا ومتى"), { student: true }),
+  P("confidentialite", "me", "lock", L("Mes accords", "My consents", "موافقاتي"), L("Ce que tu autorises, et ce que tu refuses", "What you allow, and what you refuse", "ما تسمح به وما ترفضه"), { keys: "consentement rgpd confidentialite privacy donnees cookies" }),
+  P("notifications", "me", "flag", L("Notifications", "Notifications", "الإشعارات"), L("Où voir les échéances", "Where to see deadlines", "أين ترى المواعيد"), { student: true }),
   P("contact-confiance", "me", "shield", L("Contact de confiance", "Trusted contact", "جهة اتصال موثوقة"), L("Qui prévenir", "Who to tell", "من نُعلم"), { student: true }),
   P("faq", "me", "chat", L("Questions fréquentes", "Frequent questions", "أسئلة شائعة"), L("Les réponses rapides", "Quick answers", "إجابات سريعة")),
   P("aide", "me", "hand", L("J'ai besoin d'aide", "I need help", "أحتاج مساعدة"), L("Écrire à l'équipe", "Write to the team", "راسل الفريق")),

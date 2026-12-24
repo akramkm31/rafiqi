@@ -9,6 +9,7 @@ import { useHydrated } from "@/hooks/useHydrated";
 import { useLang } from "@/hooks/useLang";
 import { LANGS } from "@/i18n/copy";
 import { tc } from "@/i18n/copyCare";
+import { SosAlert } from "@/features/sos/components/Alert";
 import { EMERGENCY } from "@/features/sos/components/Sos";
 import { ShowCard } from "@/features/sos/components/ShowCard";
 
@@ -54,6 +55,7 @@ export function Urgence() {
           ))}
         </ul>
         <p className="mt-3 text-sm text-ink-500">{tc(lang, "u.note")}</p>
+        {hydrated && <div className="mt-6"><SosAlert lang={lang} /></div>}
 
         <section className="mt-10" aria-labelledby="ug-card">
           <h2 id="ug-card" className="font-display text-2xl font-semibold">{tc(lang, "cm.title")}</h2>

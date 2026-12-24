@@ -4,23 +4,22 @@ import { useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { btnGhost, btnPrimary, btnSecondary } from "@/components/ui";
 import { L, type L3 } from "@/features/hub/kit";
+import { readKept, removeKept, writeKept } from "@/lib/keep";
 import type { Lang } from "@/lib/types";
 import { ReceivedRequests } from "./Actions";
 import { CITIES, type City, type Item, type Kind } from "./data";
 
-/* Everything here is kept in this browser only: the app has no server-side accounts for these yet. */
+/* Everything here stays in this browser (rules: lib/keep.ts): the app has no server-side accounts for these yet. */
 
 const KEYS = { pro: "rafiqi.pro.account", listings: "rafiqi.pro.listings", profile: "rafiqi.linkedin.profile" };
 
 function read<T>(key: string, fallback: T): T {
-  try { return (JSON.parse(localStorage.getItem(key) ?? "null") as T | null) ?? fallback; } catch { return fallback; }
+  try { return (JSON.parse(readKept(key) ?? "null") as T | null) ?? fallback; } catch { return fallback; }
 }
 function write(key: string, value: unknown) {
-  try {
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, JSON.stringify(value));
-    return true;
-  } catch { return false; }
+  if (value !== null) return writeKept(key, JSON.stringify(value));
+  removeKept(key);
+  return true;
 }
 
 export function loadListings(): Item[] {

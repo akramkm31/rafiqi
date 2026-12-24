@@ -16,7 +16,7 @@ describe("cost of a call", () => {
     expect(costOf({ model: "something-new", usage }).cost).toBe(4 * 10 + 10 * 10 + 50 * 10);
   });
   it("reserves more than the call can cost", () => {
-    const call = chatCall({ text: "Oran", step: "place", lang: "fr", history: [] });
+    const call = chatCall({ text: "Oran", step: "place", lang: "fr" });
     const worst = worstCost(call.model, call.inputTokens, call.maxTokens, 2);
     expect(worst).toBeGreaterThan(2 * costOf({ model: call.model, usage: { input_tokens: 3000, output_tokens: call.maxTokens } }).cost);
     expect(worst).toBeLessThan(1_000_000);
@@ -47,5 +47,5 @@ it("a spent budget sends the chat back to the local assistant", async () => {
   expect(res.status).toBe(503);
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(res));
   vi.spyOn(console, "error").mockImplementation(() => {});
-  expect(await askAssistant({ text: "Oran", step: "place", lang: "fr", history: [] }, new AbortController().signal)).toBeUndefined();
+  expect(await askAssistant({ text: "Oran", step: "place", lang: "fr" }, new AbortController().signal)).toBeUndefined();
 });

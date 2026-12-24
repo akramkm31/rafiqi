@@ -1,9 +1,11 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import type { z } from "zod";
 import type { newTicketSchema, Receipt, TicketKind, TicketStatus, TicketView } from "@/features/support/schema";
 import type { AdminRole, Viewer } from "../auth/access";
 import { newSessionToken, sha256 } from "../auth/codes";
+import { isSealed, ring, seal, unseal } from "../crypto/vault";
 import { db } from "../db/client";
 import { auditLog, ticketMessages, tickets } from "../db/schema";
 import { isConfidential } from "../desk/permissions";
@@ -20,20 +22,28 @@ export const readableKinds = (viewer: Viewer) =>
 /** Same rule as /administration: health, safety, harassment and discrimination stay with moderators. */
 const readsConfidential = (viewer: Viewer) => viewer.roles.some((r) => r === "super" || r === "moderator");
 
+/* Personal fields are encrypted with RAFIQI_DATA_KEYS, each tied to its request. Older rows in clear are still read. */
+const hide = <T extends string | undefined>(field: string, id: string, text: T) =>
+  (text && ring("RAFIQI_DATA_KEYS") ? seal("RAFIQI_DATA_KEYS", `support.${field}:${id}`, text) : text) as T;
+const show = <T extends string | null>(field: string, id: string, text: T) =>
+  (isSealed(text) ? unseal("RAFIQI_DATA_KEYS", `support.${field}:${id}`, text) : text) as T;
+const open = (t: Row): Row => ({ ...t, senderName: show("name", t.id, t.senderName), contact: show("contact", t.id, t.contact) });
+
 export async function createTicket(input: z.output<typeof newTicketSchema>): Promise<Receipt> {
-  const token = newSessionToken();
+  const token = newSessionToken(), id = randomUUID();
   return db().transaction(async (tx) => {
-    const [ticket] = await tx.insert(tickets).values({
+    await tx.insert(tickets).values({
+      id,
       kind: input.kind,
       category: input.category,
       urgent: input.kind === "harassment" || input.category === "safety",
-      senderName: input.name,
-      contact: input.contact,
+      senderName: hide("name", id, input.name),
+      contact: hide("contact", id, input.contact),
       lang: input.lang,
       accessTokenHash: sha256(token),
-    }).$returningId();
-    await tx.insert(ticketMessages).values({ ticketId: ticket.id, fromTeam: false, body: input.message });
-    return { id: ticket.id, token };
+    });
+    await tx.insert(ticketMessages).values({ ticketId: id, fromTeam: false, body: hide("body", id, input.message) });
+    return { id, token };
   });
 }
 
@@ -42,7 +52,7 @@ async function threads(ids: string[], from: Reader = db()) {
   const rows = ids.length
     ? await from.select().from(ticketMessages).where(inArray(ticketMessages.ticketId, ids)).orderBy(asc(ticketMessages.createdAt))
     : [];
-  return (id: string) => rows.filter((m) => m.ticketId === id).map((m) => ({ fromTeam: m.fromTeam, body: m.body, at: m.createdAt.toISOString() }));
+  return (id: string) => rows.filter((m) => m.ticketId === id).map((m) => ({ fromTeam: m.fromTeam, body: show("body", id, m.body), at: m.createdAt.toISOString() }));
 }
 
 /** Only the tickets whose token matches: an id alone reveals nothing. */
@@ -60,7 +70,7 @@ export async function addStudentReply(receipt: Receipt, body: string): Promise<b
     .where(and(eq(tickets.id, receipt.id), eq(tickets.accessTokenHash, sha256(receipt.token)))).limit(1);
   if (!ticket) return false;
   await db().transaction(async (tx) => {
-    await tx.insert(ticketMessages).values({ ticketId: ticket.id, fromTeam: false, body });
+    await tx.insert(ticketMessages).values({ ticketId: ticket.id, fromTeam: false, body: hide("body", ticket.id, body) });
     await tx.update(tickets).set({ status: "sent" }).where(eq(tickets.id, ticket.id));
   });
   return true;
@@ -71,10 +81,10 @@ export async function addStudentReply(receipt: Receipt, body: string): Promise<b
 export async function inbox(viewer: Viewer, showClosed: boolean) {
   const kinds = readableKinds(viewer);
   if (!kinds.length) return [];
-  const rows = await db().select().from(tickets)
+  const rows = (await db().select().from(tickets)
     .where(and(inArray(tickets.kind, kinds), showClosed ? eq(tickets.status, "closed") : ne(tickets.status, "closed")))
     .orderBy(desc(tickets.urgent), asc(tickets.createdAt))
-    .limit(200);
+    .limit(200)).map(open);
   if (readsConfidential(viewer)) return rows;
   const thread = await threads(rows.map((t) => t.id));
   return rows.filter((t) => !isConfidential({ ...t, thread: thread(t.id) }));
@@ -83,7 +93,7 @@ export async function inbox(viewer: Viewer, showClosed: boolean) {
 type Row = typeof tickets.$inferSelect;
 async function visible(viewer: Viewer, ticket: Row | undefined, from?: Reader) {
   if (!ticket || !readableKinds(viewer).includes(ticket.kind)) return undefined;
-  const full = { ...ticket, thread: (await threads([ticket.id], from))(ticket.id) };
+  const full = { ...open(ticket), thread: (await threads([ticket.id], from))(ticket.id) };
   return readsConfidential(viewer) || !isConfidential(full) ? full : undefined;
 }
 
@@ -119,6 +129,6 @@ export const setTeamStatus = (viewer: Viewer, id: string, status: TicketStatus) 
 
 export const addTeamReply = (viewer: Viewer, id: string, body: string) =>
   changeTicket(viewer, id, "ticket.answer", async (tx) => {
-    await tx.insert(ticketMessages).values({ ticketId: id, fromTeam: true, authorId: viewer.id, body });
+    await tx.insert(ticketMessages).values({ ticketId: id, fromTeam: true, authorId: viewer.id, body: hide("body", id, body) });
     await tx.update(tickets).set({ status: "answered" }).where(eq(tickets.id, id));
   });

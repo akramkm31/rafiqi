@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { appendFile, open, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { isSealed, ring, seal, unseal } from "../crypto/vault";
 import { withLock } from "../friends/lock";
 
 /**
@@ -9,6 +10,7 @@ import { withLock } from "../friends/lock";
  * file, so cutting the end of the log (or deleting it) is detected too, and stays visible after new entries.
  * Not detected: someone who also deletes that second file or puts back an older copy of both, or who holds the
  * signing key (set RAFIQI_AUDIT_KEY to keep the key off the disk).
+ * Addresses are encrypted when a data key is set; the signature covers the encrypted form.
  */
 export type Outcome = "allowed" | "ok" | "denied" | "failed";
 export interface LogEntry { at: string; ip: string; admin?: string; role?: string; session?: string; action: string; target?: string; outcome: Outcome; meta?: Record<string, number | string> }
@@ -46,11 +48,15 @@ async function lastLine(dir: string): Promise<Line> {
 /** A crash between the two writes leaves the second file one line behind: that is not tampering. */
 const matches = (head: string, last: Line) => !head || head === last.mac || head === last.prev;
 
+const hideIp = (ip: string) => (ring("RAFIQI_DATA_KEYS") ? seal("RAFIQI_DATA_KEYS", "audit.ip", ip) : ip);
+/** A key that is gone hides the address, not the whole log. */
+const showIp = (ip: string) => { try { return isSealed(ip) ? unseal("RAFIQI_DATA_KEYS", "audit.ip", ip) : ip; } catch { return "?"; } };
+
 export function appendEntry(dir: string, key: string, entry: LogEntry) {
   return withLock(path.join(dir, "desk-audit-lock"), async () => {
     const last = await lastLine(dir), head = await readHead(dir);
     // When lines are missing, the next one still points to the signature that is gone: the break stays in the log.
-    const line: Line = { ...entry, prev: matches(head, last) ? last.mac ?? "" : head };
+    const line: Line = { ...entry, ip: hideIp(entry.ip), prev: matches(head, last) ? last.mac ?? "" : head };
     const mac = macOf(key, line);
     await appendFile(file(dir), `${JSON.stringify({ ...line, mac })}\n`, { mode: 0o600 });
     await writeFile(`${headFile(dir)}.tmp`, mac, { mode: 0o600 });
@@ -77,7 +83,7 @@ export const readLog = (dir: string, key: string, limit = 200) => withLock(path.
     previous = mac ?? previous;
     const { prev, ...entry } = line;
     void prev;
-    entries.push(entry);
+    entries.push({ ...entry, ip: showIp(entry.ip) });
   }
   return { intact, entries: entries.slice(-limit).reverse() };
 });

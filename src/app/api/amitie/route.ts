@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { BodyRefused, clientIp, readJson } from "@/server/http";
 import { admit } from "@/server/intake";
-import { acceptancesFor, acceptRequest, countRequests, createRequest, deleteRequest, FriendsError, grantConsent, listRequests, ownRequest, reportRequest } from "@/server/friends/store";
+import { acceptancesFor, acceptRequest, countRequests, createRequest, deleteRequest, FriendsError, grantConsent, listRequests, ownPosts, ownRequest, reportRequest } from "@/server/friends/store";
 import { take, type Action } from "@/server/friends/limits";
 import { takeSendTry } from "@/server/members/limits";
 import { getStudent } from "@/server/members/session";
@@ -57,12 +57,13 @@ export async function POST(request: Request) {
       case "create": return Response.json(await createRequest(body, await student(request, "create", ip)), { headers });
       case "accept": await acceptRequest(body, await student(request, "accept", ip)); break;
       case "report": await reportRequest(body, await student(request, "report", ip)); break;
-      // These two are proven by the post's secret token, so an author can always read and withdraw.
+      case "mine": return Response.json({ mine: await ownPosts(await student(request, "list", ip)) }, { headers });
+      // Proven by the post's secret token or by the author's session, so an author can always read and withdraw.
       case "responses": {
-        const responses = await acceptancesFor(body, await getStudent(request));
-        return Response.json({ responses, ...(await ownRequest(body)) }, { headers });
+        const who = await getStudent(request);
+        return Response.json({ responses: await acceptancesFor(body, who), ...(await ownRequest(body, who)) }, { headers });
       }
-      case "delete": await limit(ip); await deleteRequest(body); break;
+      case "delete": await limit(ip); await deleteRequest(body, await getStudent(request)); break;
       // Publishing needs a known student as well as the token.
       case "consent": {
         await limit(ip);

@@ -23,6 +23,10 @@ async function secret() {
 /** The birth date and password are signed in: correcting the first or resetting the second ends the sessions. */
 const sign = async (value: string, m: Member) => createHmac("sha256", await secret()).update(`${value}.${m.birthDate}.${m.passwordHash}`).digest();
 
+/** Signs a text of ours that is not tied to a student (the consent cookie). */
+export const signText = async (value: string) => createHmac("sha256", await secret()).update(value).digest("hex");
+export const sameMac = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
 const attrs = () => `Path=/api; HttpOnly; SameSite=Strict${process.env.NODE_ENV === "production" ? "; Secure" : ""}`;
 
 export async function studentCookie(m: Member) {
@@ -32,7 +36,9 @@ export async function studentCookie(m: Member) {
 
 export const clearStudentCookie = () => `${COOKIE}=; Max-Age=0; ${attrs()}`;
 
-const cookieValue = (request: Request, name: string) =>
+export const cookieAttributes = attrs;
+
+export const cookieValue = (request: Request, name: string) =>
   request.headers.get("cookie")?.split(";").map((c) => c.trim()).find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1);
 
 /**

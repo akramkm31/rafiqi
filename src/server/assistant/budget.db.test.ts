@@ -1,5 +1,8 @@
 /* Runs against a real, disposable database: set TEST_DATABASE_URL (see README). Skipped otherwise.
    It empties the ai_counters and ai_calls tables. */
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/mysql2/migrator";
@@ -12,6 +15,9 @@ import { read } from "./store";
 
 const url = process.env.TEST_DATABASE_URL;
 if (url) process.env.DATABASE_URL = url;
+const dir = mkdtempSync(path.join(tmpdir(), "budget-"));
+process.env.RAFIQI_DATA_DIR = dir;
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 const call = { kind: "chat" as const, model: "claude-opus-5-5", inputTokens: 1000, maxTokens: 1000, timeoutMs: 1000 };
 const RESERVED = worstCost(call.model, call.inputTokens, call.maxTokens, 2); // 0.06 $
@@ -147,8 +153,10 @@ describe.skipIf(!url)("AI quotas and budget against a real database", () => {
     vi.resetModules();
     delete (globalThis as { rafiqiDb?: unknown }).rafiqiDb;
     const { POST } = await import("@/app/api/assistant/route");
+    const { consentCookie } = await import("@/server/members/consent");
+    const cookie = (await consentCookie({ granted: ["assistant"], refused: [] })).split(";")[0];
     const send = (ip: string) => POST(new Request("http://x.test/api/assistant", {
-      method: "POST", headers: { "x-forwarded-for": ip }, body: JSON.stringify({ text: "Oran", step: "place", lang: "fr", history: [] }),
+      method: "POST", headers: { "x-forwarded-for": ip, cookie }, body: JSON.stringify({ text: "Oran", step: "place", lang: "fr" }),
     }));
     const statuses = [];
     for (let i = 0; i < 6; i++) statuses.push((await send("4.4.4.4")).status);

@@ -1,9 +1,10 @@
 /* Creates a team account and prints its setup once. Run on a trusted machine:
      npm run team:add -- IDENTIFIER "First" "Last" [support|moderator|editor|super]
-   The personal code is stored only as a hash. */
+   The personal code is stored only as a hash, the authenticator key encrypted (RAFIQI_TOTP_KEYS). */
 import nextEnv from "@next/env";
 import { randomBytes, randomInt, randomUUID, scrypt } from "node:crypto";
 import mysql from "mysql2/promise";
+import { sealTotp } from "./lib-seal.mjs";
 
 nextEnv.loadEnvConfig(process.cwd());
 
@@ -33,7 +34,7 @@ try {
   const now = new Date();
   await db.execute(
     "INSERT INTO users (id, matricule, first_name, last_name, lang, account_status, activation_code_hash, totp_secret, created_at, updated_at) VALUES (?, ?, ?, ?, 'fr', 'verified', ?, ?, ?, ?)",
-    [id, identifier.toUpperCase(), firstName, lastName, `${salt.toString("hex")}:${key.toString("hex")}`, secret, now, now],
+    [id, identifier.toUpperCase(), firstName, lastName, `${salt.toString("hex")}:${key.toString("hex")}`, sealTotp(id, secret), now, now],
   );
   await db.execute("INSERT INTO user_roles (user_id, role, created_at, updated_at) VALUES (?, ?, ?, ?)", [id, role, now, now]);
   await db.commit();

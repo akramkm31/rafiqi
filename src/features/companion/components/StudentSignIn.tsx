@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { btnGhost, btnPrimary, inputBase } from "@/components/ui";
 import { Field, L, Note } from "@/features/hub/kit";
+import { choices, syncConsents } from "@/lib/consents";
+import { signedInAgain } from "@/lib/session";
 import type { Lang } from "@/lib/types";
 
 const T = {
@@ -30,7 +32,11 @@ export function StudentSignIn({ lang, onDone }: { lang: Lang; onDone?: () => voi
     try {
       const res = await fetch("/api/members", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ matricule, password }) });
       setState(res.ok ? "done" : res.status === 429 ? "limit" : res.status >= 500 ? "server" : "fail");
-      if (res.ok) onDone?.();
+      if (res.ok) {
+        signedInAgain();
+        if (Object.keys(choices()).length) void syncConsents();
+        onDone?.();
+      }
     } catch (e) {
       console.error("amitie: sign-in failed", e);
       setState("server");

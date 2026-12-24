@@ -34,9 +34,9 @@ const toMark = (s: string): number | undefined => {
   return Number.isFinite(n) && n >= 0 && n <= 20 ? n : undefined;
 };
 
-export function GradesView({ lang, consent }: { lang: Lang; consent: boolean }) {
-  const [mods, setMods, failed] = useStored<Module[]>("grades", [], consent);
-  const [weight, setWeight] = useStored<number>("gradeWeight", 60, consent);
+export function GradesView({ lang }: { lang: Lang }) {
+  const [mods, setMods, failed] = useStored<Module[]>("grades", []);
+  const [weight, setWeight] = useStored<number>("gradeWeight", 60);
   const [name, setName] = useState("");
   const total = overall(mods, weight / 100);
   const patch = (id: string, p: Partial<Module>) => setMods(mods.map((m) => (m.id === id ? { ...m, ...p } : m)));
@@ -121,8 +121,8 @@ const S = {
 type Kind = keyof typeof S.kind;
 export interface Skill { id: string; name: string; kind: Kind }
 
-export function SkillsView({ lang, consent }: { lang: Lang; consent: boolean }) {
-  const [skills, setSkills, failed] = useStored<Skill[]>("skills", [], consent);
+export function SkillsView({ lang }: { lang: Lang }) {
+  const [skills, setSkills, failed] = useStored<Skill[]>("skills", []);
   const [name, setName] = useState("");
   const [kind, setKind] = useState<Kind>("soft");
 

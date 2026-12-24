@@ -26,8 +26,8 @@ const B = {
 
 interface Line { id: string; label: string; amount: number; income: boolean }
 
-export function BudgetView({ lang, consent }: { lang: Lang; consent: boolean }) {
-  const [lines, setLines, failed] = useStored<Line[]>("budget", [], consent);
+export function BudgetView({ lang }: { lang: Lang }) {
+  const [lines, setLines, failed] = useStored<Line[]>("budget", []);
   const [label, setLabel] = useState("");
   const [amount, setAmount] = useState("");
   const [income, setIncome] = useState(false);
@@ -175,8 +175,8 @@ const V = {
 
 interface Hours { id: string; what: string; hours: number }
 
-export function VolunteerView({ lang, consent }: { lang: Lang; consent: boolean }) {
-  const [log, setLog, failed] = useStored<Hours[]>("volunteer", [], consent);
+export function VolunteerView({ lang }: { lang: Lang }) {
+  const [log, setLog, failed] = useStored<Hours[]>("volunteer", []);
   const [what, setWhat] = useState("");
   const [hours, setHours] = useState("");
   const h = Number(hours);
@@ -220,8 +220,8 @@ const CL = {
   kinds: { sci: L("Sciences", "Science", "علوم"), sport: L("Sport", "Sport", "رياضة"), culture: L("Culture", "Culture", "ثقافة") },
 };
 
-export function ClubsView({ lang, consent }: { lang: Lang; consent: boolean }) {
-  const [likes, setLikes] = useStored<string[]>("clubs", [], consent);
+export function ClubsView({ lang }: { lang: Lang }) {
+  const [likes, setLikes] = useStored<string[]>("clubs", []);
   return (
     <Page lang={lang} title={CL.title[lang]} sub={CL.sub[lang]}>
       <Section title={CL.interest[lang]}>
@@ -246,8 +246,8 @@ const CO = {
   noneText: L("Professeur, horaires et places restantes seront affichés ici avec leur source. Enregistre ta langue pour la retrouver.", "Teacher, times and remaining places will be shown here with their source. Save your language choice.", "سيظهر هنا الأستاذ والمواعيد والأماكن المتبقية مع المصدر. احفظ اختيارك."),
 };
 
-export function CoursesView({ lang, consent }: { lang: Lang; consent: boolean }) {
-  const [pref, setPref, failed] = useStored<"" | "fr" | "en">("courseLang", "", consent);
+export function CoursesView({ lang }: { lang: Lang }) {
+  const [pref, setPref, failed] = useStored<"" | "fr" | "en">("courseLang", "");
   return (
     <Page lang={lang} title={CO.title[lang]} sub={CO.sub[lang]}>
       <Section title={CO.lang[lang]}>

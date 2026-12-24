@@ -30,6 +30,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
 const url = process.env.TEST_DATABASE_URL;
 if (url) process.env.DATABASE_URL = url;
+process.env.RAFIQI_TOTP_KEYS = `t:${Buffer.alloc(32, 9).toString("base64")}`; // a test key
 
 const run = Date.now().toString(36);
 next.ip = `test-${run}`;

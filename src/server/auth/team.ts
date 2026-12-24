@@ -7,6 +7,7 @@ import { hashCode, sha256, verifyCode } from "./codes";
 import { IP_LIMIT, PAIR_LIMIT } from "./lockout";
 import { loginStore } from "./store";
 import { matchStep } from "./totp";
+import { openTotp } from "./totp-vault";
 
 export interface TeamCredentials { identifier: string; code: string; otp: string }
 export type TeamLoginResult = { ok: true; userId: string } | { ok: false; code: "invalid" | "locked" };
@@ -29,7 +30,9 @@ export async function checkTeamCredentials(input: TeamCredentials, ip: string): 
     .limit(1);
 
   const codeMatches = await verifyCode(input.code, user?.hash ?? (await decoy));
-  const step = user?.secret ? matchStep(user.secret, input.otp, user.lastStep) : undefined;
+  // Opened after the personal code is right, and never kept.
+  const secret = user?.secret && codeMatches ? openTotp(user.id, user.secret) : undefined;
+  const step = user && secret ? matchStep(secret, input.otp, user.lastStep) : undefined;
   if (!user?.hash || !codeMatches || step === undefined) return { ok: false, code: "invalid" };
 
   // Claim the step atomically: two requests with the same code cannot both pass.

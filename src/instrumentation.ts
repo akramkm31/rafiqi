@@ -1,10 +1,9 @@
-/** Runs once when the server starts: erases expired friendship and arrival requests every hour. */
+/** Runs once when the server starts, then every hour: expiry, encryption of older data, disk space, waiting alerts. */
 export async function register() {
   // Written as a positive test so the edge build drops the Node-only import.
   if (process.env.NEXT_RUNTIME === "nodejs") {
-    const { sweep } = await import("@/server/friends/store");
-    const run = () => void sweep().catch((e) => console.error("amitie: cleanup failed", e));
-    run();
-    setInterval(run, 3_600_000).unref();
+    const { maintain } = await import("@/server/storage/maintain");
+    void maintain();
+    setInterval(() => void maintain(), 3_600_000).unref();
   }
 }

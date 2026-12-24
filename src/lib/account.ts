@@ -1,10 +1,13 @@
+import { prepareStorage, readKept, writeKept } from "@/lib/keep";
+
 /**
- * Local account for this version (no backend, no password, e-mail not verified).
+ * What the person typed or scanned about themselves, on this device.
  * status:
- *  - verified   → the university confirmed the card (see cardVerify.ts)
- *  - pending    → a card QR was read, university confirmation not available / not received yet
+ *  - verified   → a person of the team checked the card. Only ever said by the server (GET /api/members), never stored
+ *  - pending    → a card was read here, or the server knows the student but the card is not checked yet
  *  - unverified → created with the form, no card
- *  - visitor    → no account, limited access (kept for this tab only)
+ *  - visitor    → no account, limited access
+ * The status opens nothing by itself: what needs a real student is checked by the server on each request.
  */
 export type AccountStatus = "verified" | "pending" | "unverified" | "visitor";
 
@@ -22,9 +25,6 @@ export interface Account {
   firstNameAr?: string;
   branch?: string;
   cardHost?: string;
-  verifiedAt?: string;
-  /** Reviewer note (e.g. refusal reason). */
-  reviewNote?: string;
   createdAt: string;
 }
 
@@ -34,40 +34,32 @@ const safe = <T,>(fn: () => T): T | undefined => {
   try { return fn(); } catch { return undefined; }
 };
 
-/** The place of birth is never kept: drop it from older accounts and from anything a verifier sends back. */
-function withoutBirthPlace(a: Account & { birthPlace?: unknown }): Account {
+/**
+ * What may be written or read back. The place of birth is never kept. "verified" in storage proves nothing, anyone
+ * can type it there: it becomes "pending" both ways.
+ */
+function honest(a: Account & { birthPlace?: unknown; verifiedAt?: unknown; reviewNote?: unknown }): Account {
   const kept = { ...a };
   delete kept.birthPlace;
+  delete kept.verifiedAt;
+  delete kept.reviewNote;
+  if (kept.status === "verified") kept.status = "pending";
   return kept;
 }
 
 export function loadAccount(): Account | undefined {
   if (typeof window === "undefined") return undefined;
+  prepareStorage();
   return safe(() => {
-    const raw = localStorage.getItem(ACCOUNT_KEY) ?? sessionStorage.getItem(ACCOUNT_KEY);
+    const raw = readKept(ACCOUNT_KEY);
     if (!raw) return undefined;
-    const stored = JSON.parse(raw) as Account;
-    const account = withoutBirthPlace(stored);
-    if ("birthPlace" in stored) saveAccount(account);
+    const account = honest(JSON.parse(raw) as Account);
+    if (JSON.stringify(account) !== raw) saveAccount(account);
     return account;
   });
 }
 
-export function saveAccount(a: Account) {
-  safe(() => {
-    const raw = JSON.stringify(withoutBirthPlace(a));
-    if (a.status === "visitor") { sessionStorage.setItem(ACCOUNT_KEY, raw); localStorage.removeItem(ACCOUNT_KEY); }
-    else {
-      localStorage.setItem(ACCOUNT_KEY, raw);
-      sessionStorage.removeItem(ACCOUNT_KEY);
-      // With an account the session lasts until logout, including what was filled in before signing up.
-      for (const k of ["rafiqi.flow.v1", "rafiqi.dash.v1", "rafiqi.hub.v1", "rafiqi.tools.v1"]) {
-        const v = sessionStorage.getItem(k);
-        if (v !== null) { localStorage.setItem(k, v); sessionStorage.removeItem(k); }
-      }
-    }
-  });
-}
+export const saveAccount = (a: Account) => writeKept(ACCOUNT_KEY, JSON.stringify(honest(a)));
 
 export const displayName = (a?: Account) => [a?.firstName, a?.lastName].filter(Boolean).join(" ");
 

@@ -94,10 +94,10 @@ export function RelatedPages({ lang, id, allowed }: { lang: Lang; id: string; al
   );
 }
 
-export function GuideView({ lang, id, consent }: { lang: Lang; id: string; consent: boolean }) {
+export function GuideView({ lang, id }: { lang: Lang; id: string }) {
   const page = PAGE[id];
   const g = GUIDES[id];
-  const [ticked, setTicked] = useStored<Record<string, boolean>>(`guide.${id}`, {}, consent);
+  const [ticked, setTicked] = useStored<Record<string, boolean>>(`guide.${id}`, {});
 
   return (
     <Page lang={lang} title={page.title[lang]} sub={g.intro[lang]}>

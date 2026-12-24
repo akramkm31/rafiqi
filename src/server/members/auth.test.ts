@@ -60,7 +60,7 @@ describe("RAF-06 student authentication", { timeout: 30_000 }, () => {
 
     const res = await s.post(s.activation(code));
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ member: { matricule: "UNIV2024", firstName: "Test" } });
+    expect(res.body).toEqual({ member: { matricule: "UNIV2024", firstName: "Test", status: "pending" } });
     expect(res.cache).toBe("no-store");
     for (const flag of ["HttpOnly", "SameSite=Strict"]) expect(res.set).toContain(flag);
     const m = await stored();

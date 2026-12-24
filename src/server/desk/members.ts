@@ -1,51 +1,37 @@
 import { createHash, randomUUID } from "node:crypto";
-import { readFile, rename, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import path from "node:path";
 import { normalizeMatricule } from "@/lib/account";
+import type { Choices } from "@/lib/consents";
 import { DeskError } from "@/server/desk/store";
-import { withLock } from "@/server/friends/lock";
+import { createStore } from "@/server/storage/store";
 import { newActivationCode, normalizeCode, verifyCode, hashCode } from "@/server/auth/codes";
 
-/** Students the administration has allowed to log in. Personal data: kept in the server's data folder, never in the code. */
+/** Students the administration has allowed to log in. Personal data: stored encrypted, never in the code. */
 export interface Member {
   id: string; matricule: string; birthDate: string; firstName?: string; lastName?: string;
   /** Set by the student at activation. Without it there is no sign-in. */
   passwordHash?: string;
   /** One-time code handed over by the administration, stored hashed. */
   activationHash?: string; activationExpires?: number;
+  /** When a person of the team checked the student card, and who. The only place a "verified" status comes from. */
+  verifiedAt?: string; verifiedBy?: string;
+  /** The student's own dated answers: src/server/members/consent.ts. */
+  consents?: Choices;
 }
 /** What the administration screen gets: never a hash. */
-export type AdminMember = Pick<Member, "id" | "matricule" | "birthDate" | "firstName" | "lastName"> & { active: boolean; pending: boolean };
+export type AdminMember = Pick<Member, "id" | "matricule" | "birthDate" | "firstName" | "lastName"> & { active: boolean; pending: boolean; verified: boolean };
 
 export const CODE_DAYS = 14;
 
-const dir = () => process.env.RAFIQI_DATA_DIR || path.join(homedir(), ".rafiqi-data");
-const file = () => path.join(dir(), "members.json");
+const store = createStore<{ members: Member[] }>({ name: "members", lists: ["members"], bare: true, lock: "members-lock" });
 
-export async function listMembers(): Promise<Member[]> {
-  try {
-    return JSON.parse(await readFile(file(), "utf8")) as Member[];
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw e;
-  }
-}
+export const listMembers = async (): Promise<readonly Member[]> => (await store.read()).members;
+
+/** One change at a time, also between server processes. Nothing is written when `fn` throws or changes nothing. */
+const change = (fn: (all: Member[]) => boolean | void) => store.change((d) => fn(d.members) !== false);
 
 export const adminMembers = async (): Promise<AdminMember[]> =>
-  (await listMembers()).map(({ id, matricule, birthDate, firstName, lastName, passwordHash, activationExpires }) =>
-    ({ id, matricule, birthDate, firstName, lastName, active: !!passwordHash, pending: (activationExpires ?? 0) > Date.now() }));
-
-/** One change at a time, also between server processes. Nothing is written when `fn` throws or returns false. */
-function change(fn: (all: Member[]) => boolean | void): Promise<boolean> {
-  return withLock(path.join(dir(), "members-lock"), async () => {
-    const all = await listMembers();
-    if (fn(all) === false) return false;
-    await writeFile(`${file()}.tmp`, JSON.stringify(all), { mode: 0o600 });
-    await rename(`${file()}.tmp`, file());
-    return true;
-  });
-}
+  (await listMembers()).map(({ id, matricule, birthDate, firstName, lastName, passwordHash, activationExpires, verifiedAt }) =>
+    ({ id, matricule, birthDate, firstName, lastName, active: !!passwordHash, pending: (activationExpires ?? 0) > Date.now(), verified: !!verifiedAt }));
 
 const validDate = (s: string) => /^(19|20)\d\d-\d\d-\d\d$/.test(s) && new Date(`${s}T00:00:00Z`).toJSON()?.startsWith(s);
 const name = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 80) : "") || undefined;
@@ -58,7 +44,8 @@ export function addMember(input: Record<string, unknown>) {
     const member = { matricule, birthDate, firstName: name(input.firstName), lastName: name(input.lastName) };
     const i = all.findIndex((m) => m.matricule === matricule);
     if (i < 0) all.push({ id: randomUUID(), ...member });
-    else all[i] = { ...all[i], ...member };
+    // Another birth date is another card: it has to be checked again.
+    else all[i] = { ...all[i], ...member, ...(all[i].birthDate === birthDate ? {} : { verifiedAt: undefined, verifiedBy: undefined }) };
   });
 }
 
@@ -102,6 +89,26 @@ export async function activate(checked: Member, passwordHash: string): Promise<M
   });
   return done;
 }
+
+/** The decision of a person who saw the card. The route records it in the administration log. */
+export function setVerified(id: string, verified: boolean, by: string) {
+  return change((all) => {
+    const m = all.find((x) => x.id === id);
+    if (!m) throw new DeskError("unknown", 404);
+    m.verifiedAt = verified ? new Date().toISOString() : undefined;
+    m.verifiedBy = verified ? by : undefined;
+  });
+}
+
+export const setConsents = (id: string, consents: Choices) => change((all) => {
+  const m = all.find((x) => x.id === id);
+  if (!m || JSON.stringify(m.consents ?? {}) === JSON.stringify(consents)) return false;
+  m.consents = consents;
+});
+
+/** What the student's own device may know. Never a hash, never the birth date. */
+export const ownProfile = (m: Member) =>
+  ({ matricule: m.matricule, firstName: m.firstName, lastName: m.lastName, status: m.verifiedAt ? "verified" as const : "pending" as const });
 
 export function removeMember(id: string) {
   return change((all) => {

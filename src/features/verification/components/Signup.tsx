@@ -8,7 +8,9 @@ import { Icon, type IconId } from "@/components/ui/Icon";
 import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
 import { displayName, loadAccount, normalizeMatricule, saveAccount, type Account } from "@/lib/account";
 import { hasIdentity, parseCard, type CardFields, type ParsedCard } from "@/features/verification/cardParse";
-import { verifyCard } from "@/features/verification/cardVerify";
+import { AskConsent, AskOnce } from "@/features/consent/Consent";
+import { useConsents } from "@/hooks/useConsents";
+import { isGranted } from "@/lib/consents";
 import { LANGS } from "@/i18n/copy";
 import { ts, type SKey } from "@/i18n/copySignup";
 import { detectLang, loadFlow } from "@/lib/storage";
@@ -17,7 +19,7 @@ import type { Lang } from "@/lib/types";
 import { QrScanner } from "@/features/verification/components/QrScanner";
 import { StatusBadge } from "@/features/verification/components/StatusBadge";
 
-type Step = "choose" | "scan" | "review" | "checking" | "form" | "done";
+type Step = "choose" | "scan" | "review" | "form" | "done";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MATRICULE = /^[A-Za-z0-9/-]{4,20}$/;
@@ -34,7 +36,7 @@ const UI = {
     lastNameAr: L("Nom (en arabe)", "Last name (in Arabic)", "اللقب (بالعربية)"),
     firstNameAr: L("Prénom (en arabe)", "First name (in Arabic)", "الاسم (بالعربية)"),
   },
-  keptAll: L("My Rafiqi garde ces champs sur cet appareil. La photo n'est pas conservée.", "My Rafiqi keeps these fields on this device. The photo is not kept.", "يحتفظ رفيقي بهذه الحقول على هذا الجهاز ولا يحتفظ بالصورة."),
+  keptAll: L("My Rafiqi n'utilise que ces champs, sur cet appareil. La photo n'est pas conservée.", "My Rafiqi only uses these fields, on this device. The photo is not kept.", "يستعمل رفيقي هذه الحقول فقط على هذا الجهاز ولا يحتفظ بالصورة."),
   recommended: L("Recommandé", "Recommended", "موصى به"),
   steps: [L("Choisir", "Choose", "الاختيار"), L("Mes informations", "My details", "معلوماتي"), L("Terminé", "Done", "تم")],
   unread: L("Les cases en orange n'ont pas pu être lues. Remplis-les, ou reprends la photo avec la caméra, plus près. Une photo envoyée par WhatsApp est souvent trop réduite : utilise l'originale.", "The orange boxes could not be read. Fill them in, or take the photo again with the camera, closer. A photo sent over WhatsApp is often too small: use the original.", "تعذّرت قراءة الخانات البرتقالية. املأها أو أعد التقاط الصورة بالكاميرا من مسافة أقرب. الصورة المرسلة عبر واتساب غالباً صغيرة جداً: استعمل الأصلية."),
@@ -44,7 +46,7 @@ const UI = {
   contact: L("Pour te contacter", "To contact you", "للتواصل معك"),
   matHint: L("Recopie-le depuis ta carte ou ton certificat de scolarité.", "Copy it from your card or enrolment certificate.", "انقله من بطاقتك أو من شهادتك المدرسية."),
   matCheck: L("Vérifie :", "Check:", "تحقّق:"),
-  loginHint: L("Ton compte reste sur cet appareil : après déconnexion, rouvre-le depuis « Se connecter ».", "Your account stays on this device: after logging out, reopen it from “Log in”.", "يبقى حسابك على هذا الجهاز: بعد تسجيل الخروج افتحه من «تسجيل الدخول»."),
+  loginHint: L("La même que sur ta carte.", "The same as on your card.", "نفس التاريخ الموجود على بطاقتك."),
 };
 
 export function Signup() {
@@ -60,7 +62,8 @@ function Flow() {
   const [step, setStep] = useState<Step>(upgrading ? "scan" : "choose");
   const [card, setCard] = useState<ParsedCard | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
-  const [notice, setNotice] = useState<SKey | null>(null);
+  // Nothing about their identity is read or typed before they agreed to it.
+  const identity = isGranted(useConsents(), "identity");
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -86,28 +89,15 @@ function Flow() {
     setStep("review");
   };
 
-  /** Confirmed card → ask the university. Never claim "verified" unless the university said so. */
-  const confirmCard = async (edited: CardFields) => {
+  /** A card read here proves nothing: the account stays "pending" until a person of the team has seen the card. */
+  const confirmCard = (f: CardFields) => {
     if (!card) return;
-    const read = parseCard(card.raw).fields;
-    setCard({ ...card, fields: edited });
-    setStep("checking");
-    setNotice(null);
-    const base: Account = { ...(existing ?? { createdAt: new Date().toISOString() }), status: "pending", createdAt: existing?.createdAt ?? new Date().toISOString(), cardHost: card.host };
-    const f: CardFields = edited;
-    const merged: Account = { ...base, lastName: f.lastName ?? base.lastName, firstName: f.firstName ?? base.firstName, matricule: f.matricule ?? base.matricule, university: f.university ?? base.university, field: f.field ?? base.field, level: f.level ?? base.level, lastNameAr: f.lastNameAr ?? base.lastNameAr, firstNameAr: f.firstNameAr ?? base.firstNameAr, branch: f.branch ?? base.branch, birthDate: f.birthDate ?? base.birthDate };
-    const res = await verifyCard(card);
-    if (res.state === "verified") {
-      const s = res.student ?? {};
-      // Hand corrections are not covered by the university's answer: a verified account keeps what the card said.
-      finish({ ...merged, ...Object.fromEntries(Object.entries(read).filter(([, v]) => v)), ...Object.fromEntries(Object.entries(s).filter(([, v]) => v)), status: "verified", verifiedAt: new Date().toISOString() });
-    } else if (res.state === "rejected") {
-      setNotice("vf.rejected");
-      setStep("scan");
-    } else {
-      setNotice(res.reason === "unreachable" ? "vf.unreachable" : null);
-      finish({ ...merged, status: "pending" });
-    }
+    const base: Partial<Account> = existing ?? {};
+    setCard({ ...card, fields: f });
+    finish({
+      ...base, status: "pending", createdAt: existing?.createdAt ?? new Date().toISOString(), cardHost: card.host,
+      lastName: f.lastName ?? base.lastName, firstName: f.firstName ?? base.firstName, matricule: f.matricule ?? base.matricule, university: f.university ?? base.university, field: f.field ?? base.field, level: f.level ?? base.level, lastNameAr: f.lastNameAr ?? base.lastNameAr, firstNameAr: f.firstNameAr ?? base.firstNameAr, branch: f.branch ?? base.branch, birthDate: f.birthDate ?? base.birthDate,
+    });
   };
 
   const visitor = () => {
@@ -134,28 +124,27 @@ function Flow() {
         <Steps lang={lang} current={step === "choose" ? 0 : step === "done" ? 2 : 1} />
         {step === "choose" && <Choose lang={lang} onCard={() => setStep("scan")} onForm={() => { setCard(null); setStep("form"); }} onVisitor={visitor} />}
 
-        {step === "scan" && (
+        {(step === "scan" || step === "form") && !identity && (
+          <Panel lang={lang} title={ts(lang, step === "scan" ? "sc.title" : "fm.title")} onBack={() => setStep("choose")}>
+            <AskConsent lang={lang} purpose="identity" onAnswer={(yes) => { if (!yes) setStep("choose"); }} />
+          </Panel>
+        )}
+
+        {step === "scan" && identity && (
           <Panel lang={lang} title={ts(lang, "sc.title")} onBack={() => setStep(upgrading ? "choose" : "choose")}>
-            {notice && <p role="alert" className="mb-4 rounded-2xl bg-danger-100 px-4 py-3 text-sm font-semibold text-danger-600">{ts(lang, notice)}</p>}
             <QrScanner lang={lang} onResult={onScan} onUseForm={() => { setCard(null); setStep("form"); }} />
           </Panel>
         )}
 
         {step === "review" && card && (
-          <Review lang={lang} card={card} onConfirm={(f) => void confirmCard(f)} onRetry={() => setStep("scan")} onForm={() => setStep("form")} />
+          <Review lang={lang} card={card} onConfirm={confirmCard} onRetry={() => setStep("scan")} onForm={() => setStep("form")} />
         )}
 
-        {step === "checking" && (
-          <Panel lang={lang} title={ts(lang, "vf.checking")}>
-            <p role="status" className="text-ink-700">{ts(lang, "vf.checking")}</p>
-          </Panel>
-        )}
-
-        {step === "form" && (
+        {step === "form" && identity && (
           <FormStep lang={lang} fromCard={card} existing={existing} onBack={() => setStep("choose")} onDone={finish} />
         )}
 
-        {step === "done" && account && <Done lang={lang} account={account} notice={notice} />}
+        {step === "done" && account && <Done lang={lang} account={account} />}
       </main>
     </div>
   );
@@ -306,7 +295,7 @@ function FormStep({ lang, fromCard, existing, onBack, onDone }: { lang: Lang; fr
     }
     onDone({
       ...(existing ?? {}),
-      status: fromCard ? "pending" : existing?.status === "pending" || existing?.status === "verified" ? existing.status : "unverified",
+      status: fromCard ? "pending" : existing?.status === "pending" ? "pending" : "unverified",
       lastName: v.lastName.trim(), firstName: v.firstName.trim(), matricule: normalizeMatricule(v.matricule),
       email: v.email.trim(), birthDate: v.birthDate,
       lastNameAr: v.lastNameAr.trim() || undefined, firstNameAr: v.firstNameAr.trim() || undefined,
@@ -379,15 +368,15 @@ function FormStep({ lang, fromCard, existing, onBack, onDone }: { lang: Lang; fr
 
 /* ───────────────────────── Done ───────────────────────── */
 
-function Done({ lang, account, notice }: { lang: Lang; account: Account; notice: SKey | null }) {
+function Done({ lang, account }: { lang: Lang; account: Account }) {
   return (
     <Panel lang={lang} title={ts(lang, "dn.title")}>
       <p className="text-sm font-bold uppercase tracking-wide text-ink-500">{ts(lang, "dn.status")}</p>
       <div className="mt-1"><StatusBadge lang={lang} status={account.status} /></div>
       {displayName(account) && <p className="mt-3 font-display text-xl font-semibold" dir="auto">{displayName(account)}</p>}
-      {notice && <p role="status" className="mt-3 rounded-2xl bg-sun-50 px-4 py-3 text-sm">{ts(lang, notice)}</p>}
       {account.status === "unverified" && <p className="mt-3 text-sm text-ink-700">{ts(lang, "up.text")}</p>}
       <p className="mt-3 text-sm text-ink-500">{ts(lang, "su.local")}</p>
+      <AskOnce lang={lang} purpose="save" className="mt-4" />
       <div className="mt-6 flex flex-wrap gap-3">
         <Link href="/bienvenue?chat=1" className={`${btnPrimary} !rounded-xl`}>{ts(lang, "dn.assistant")}</Link>
         <Link href="/bienvenue?skip=1" className={`${btnSecondary} !rounded-xl`}>{ts(lang, "dn.space")}</Link>

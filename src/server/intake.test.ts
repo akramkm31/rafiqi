@@ -16,6 +16,9 @@ const dir = mkdtempSync(path.join(tmpdir(), "raf10-"));
 process.env.RAFIQI_DATA_DIR = dir;
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
+/** The signed answers of a visitor who said yes to the assistant and to reading their card. */
+const agreed = async () => (await (await import("./members/consent")).consentCookie({ granted: ["identity", "assistant"], refused: [] })).split(";")[0];
+
 /** A request whose body is `chunks`, then ends, or stays open when `stall` is set. */
 function upload(chunks: string[], { stall = false, ip = "41.0.0.1", headers = {} } = {}) {
   const state = { pulled: 0, cancelled: false };
@@ -87,7 +90,7 @@ describe("routes", () => {
   it.each(Object.keys(routes) as (keyof typeof routes)[])("%s: an oversized body is answered 413, nothing is sent to Claude", async (name) => {
     vi.stubEnv("ANTHROPIC_API_KEY", "test-only");
     const { POST } = await routes[name]();
-    const { request } = upload(["{}"], { ip: "41.0.0.2", headers: { "content-length": "7000000" } });
+    const { request } = upload(["{}"], { ip: "41.0.0.2", headers: { "content-length": "7000000", cookie: await agreed() } });
     expect((await POST(request)).status).toBe(413);
     expect(claude.card).not.toHaveBeenCalled();
     expect(claude.chat).not.toHaveBeenCalled();
@@ -107,13 +110,13 @@ describe("routes", () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "test-only");
     const { POST } = await routes.card();
     const held = ["1", "2", "3", "4"].map((who) => cardGate(who)!);
-    const { request } = upload(["{}"], { ip: "41.0.0.4" });
+    const { request } = upload(["{}"], { ip: "41.0.0.4", headers: { cookie: await agreed() } });
     const res = await POST(request);
     expect(res.status).toBe(429);
     expect(res.headers.get("retry-after")).toBe("10");
     expect(request.bodyUsed).toBe(false);
     held.forEach((release) => release());
-    for (let i = 0; i < 6; i++) expect((await POST(upload(["junk"], { ip: "41.0.0.5" }).request)).status).toBe(400);
+    for (let i = 0; i < 6; i++) expect((await POST(upload(["junk"], { ip: "41.0.0.5", headers: { cookie: await agreed() } }).request)).status).toBe(400);
     expect(claude.card).not.toHaveBeenCalled();
     vi.unstubAllEnvs();
   });

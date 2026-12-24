@@ -11,7 +11,7 @@ npm run dev
 ## Assistant (Claude API)
 The welcome chat (`/bienvenue`) sends free-text messages to Claude, which picks out the facts and answers questions. The flow engine still decides which question comes next. Set `ANTHROPIC_API_KEY` in `.env.local` (and on the host). Without it, or if the call fails, the chat uses the local parser and the server logs why.
 
-- Accessibility answers and discrimination reports are never sent.
+- Only with the student's consent, and only messages made wholly of ordinary words: `docs/SECURITY.md`.
 - Quotas and budget are kept in MySQL, shared by every instance: `npm run db:migrate` creates `ai_counters` and `ai_calls`. Without `DATABASE_URL`, or if the database is down, Claude is not called and the chat uses the local parser. Settings are the `AI_*` variables in `.env.example`.
 - The worst cost of a call is reserved before it is made, then replaced by the real one. Past the daily or monthly budget the chat answers without external AI. Alerts at 70, 90 and 100 % go to the server log and, if `TEAM_ALERT_TELEGRAM_*` are set, to Telegram.
 - Spending: `SELECT DATE(created_at), kind, COUNT(*), SUM(input_tokens), SUM(output_tokens), SUM(COALESCE(cost_micro_usd, reserved_micro_usd))/1e6 AS usd FROM ai_calls GROUP BY 1, 2;` Prices are in `src/server/assistant/budget.ts`. Also set a spend limit in the Claude Console: it is the only limit that holds if the code or the price table is wrong.
@@ -40,7 +40,7 @@ The command prints a personal code and an authenticator key once. Add the key to
 
 - Roles: `support` and `editor` see help and obstacles (not harassment), `moderator` also sees confidential reports, `super` sees everything.
 - Every read, reply and closing is written to `audit_log`.
-- There is no e-mail or push alert yet: someone has to open the inbox. The SOS screen only offers calls, an SMS to a trusted person and the card to show: it alerts nobody on the team.
+- There is no e-mail or push alert yet: someone has to open the inbox. The SOS screen alerts the team only when `RAFIQI_SOS` is set: `docs/sos.md`.
 - Airport pickup is off (`src/features/companion/pickup.ts`) until people on both sides are verified.
 
 ## Administration (`/administration`)
@@ -77,6 +77,7 @@ In PowerShell set `$env:TEST_DATABASE_URL` first.
 npm run typecheck
 npm run lint
 npm test
+npm run audit:check
 npm run build
 ```
 
@@ -89,8 +90,7 @@ npm run build
 Protected page or action: start with `await requireAccess(level)` from `@/server/guard`.
 
 ## Not done yet
-- The existing screens still use browser storage and demo data. Students sign in through `/api/members` (number and password, after activation).
-- `/admin` is still the browser-only demo. The real team inbox is `/equipe` (above).
+- Some screens still use demo data (Mon rafiq matching, marketplace). Students sign in through `/api/members` (number and password, after activation).
 - Tables for later modules are added together with their module.
 
 ## Map data

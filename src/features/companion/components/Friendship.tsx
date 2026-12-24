@@ -7,13 +7,8 @@ import { areaBase, Field, L, Note, Page, Section, type L3 } from "@/features/hub
 import type { Acceptance, Kind, PublicRequest } from "@/server/friends/store";
 import type { Lang, Profile } from "@/lib/types";
 import { PICKUP_ENABLED } from "../pickup";
-import { MINE_KEY as KEY } from "../withdraw";
+import { loadMine, saveMine, type Mine } from "../mine";
 import { StudentSignIn } from "./StudentSignIn";
-
-type Mine = { id: string; token: string; kind?: Kind };
-const loadMine = (): Mine[] => {
-  try { return (JSON.parse(localStorage.getItem(KEY) ?? "[]") as Mine[]); } catch { return []; }
-};
 
 const T = {
   paused: L("L'accueil à l'aéroport est en pause : nous ne vérifions pas encore l'identité des personnes qui proposent de venir. Demande plutôt à ton université ou à ta résidence.", "Airport pickup is paused: we don't yet check the identity of people who offer to come. Ask your university or residence instead.", "الاستقبال في المطار متوقف مؤقتاً: لا نتحقق بعد من هوية من يعرضون المجيء. اطلب ذلك من جامعتك أو إقامتك."),
@@ -171,9 +166,20 @@ export function Friendship({ lang, profile, kind }: { lang: Lang; profile?: Prof
     return () => ctl.abort();
   }, [kind, version]);
 
+  // Signed in: the server knows which posts are theirs, on any device.
+  const signedIn = requests !== undefined;
+  useEffect(() => {
+    if (!signedIn) return;
+    let live = true;
+    post<{ mine: Mine[] }>({ op: "mine" }).then(
+      (d) => { if (live) setMine((cur) => [...cur, ...d.mine.filter((m) => !cur.some((x) => x.id === m.id))]); },
+      (e) => console.error("amitie: could not list own posts", e));
+    return () => { live = false; };
+  }, [signedIn, version]);
+
   const keep = (next: Mine[]) => {
     setMine(next);
-    try { localStorage.setItem(KEY, JSON.stringify(next)); } catch (e) { console.error("amitie: could not save", e); }
+    if (!saveMine(next)) console.error("amitie: could not save");
   };
 
   const mineHere = mine.filter((m) => (m.kind ?? "amitie") === kind);

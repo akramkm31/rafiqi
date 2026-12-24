@@ -5,6 +5,7 @@ import { id, ref, timestamps } from "./common";
 /**
  * Help requests and reports. A sender has no account: the device keeps a random token and only its
  * hash is stored here, so a leaked database does not let anyone post as the sender.
+ * Name, contact and messages are encrypted (server/support/store.ts).
  */
 export const tickets = mysqlTable("tickets", {
   id: id(),
@@ -12,8 +13,8 @@ export const tickets = mysqlTable("tickets", {
   category: varchar("category", { length: 24 }).notNull(),
   status: mysqlEnum("status", TICKET_STATUSES).notNull().default("sent"),
   urgent: boolean("urgent").notNull().default(false),
-  senderName: varchar("sender_name", { length: 80 }),
-  contact: varchar("contact", { length: 120 }),
+  senderName: varchar("sender_name", { length: 600 }),
+  contact: varchar("contact", { length: 800 }),
   lang: mysqlEnum("lang", ["fr", "ar", "en"]).notNull(),
   accessTokenHash: char("access_token_hash", { length: 64 }).notNull(),
   ...timestamps,

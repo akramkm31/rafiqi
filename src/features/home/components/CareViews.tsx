@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
 import { GoogleMapCard, type MapPreset } from "@/features/map/components/GoogleMapCard";
@@ -11,7 +11,7 @@ import { JOURNEY } from "@/i18n/copyDash";
 import { tc, type CKey } from "@/i18n/copyCare";
 import { norm } from "@/features/assistant/extract";
 import type { DashState } from "@/lib/storage";
-import { nowIso, uid, useDemo, type BoPlace, type Ticket } from "@/lib/store3";
+import { SEND_ERRORS, trySend, useMyTickets, type SendError } from "@/features/support/client";
 import type { Lang, Profile } from "@/lib/types";
 
 const card = "rounded-[28px] bg-white p-5 shadow-e2 sm:p-6";
@@ -148,47 +148,27 @@ const TOPIC_MAP: Record<string, Omit<MapPreset, "title">> = {
 };
 const SHOW_ON_MAP = L("Voir sur la carte et y aller", "Show on the map and go", "اعرض على الخريطة واذهب");
 
-const STALE_DAYS = 90;
-
-export function PlaceResult({ lang, p, today }: { lang: Lang; p: BoPlace; today: Date }) {
-  const age = Math.round((today.getTime() - new Date(p.verifiedAt).getTime()) / 86_400_000);
-  const row = (label: CKey, v: string) => v ? <div><dt className="text-xs font-bold uppercase tracking-wide text-ink-500">{tc(lang, label)}</dt><dd className="font-semibold" dir="auto">{v}</dd></div> : null;
-  return (
-    <article className={card} data-card>
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="font-display text-xl font-semibold" dir="auto">{p.name}</h3>
-        <span className="inline-flex items-center gap-1 rounded-full bg-success-100 px-2.5 py-0.5 text-xs font-bold text-success-600"><Icon name="check" size={12} />{tc(lang, "ow.verified")}</span>
-      </div>
-      <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-        {row("ow.where", p.addressAr)}{row("ow.hours", p.hours)}{row("ow.docs", p.docs)}{row("ow.access", p.accessibility)}{row("ow.langs", p.languages)}
-      </dl>
-      <p className={`mt-3 inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold ${age > STALE_DAYS ? "bg-sun-100 text-ink-900" : "bg-ink-50 text-ink-700"}`}>
-        {age > STALE_DAYS && <Icon name="clock" size={14} />}
-        {age > STALE_DAYS ? "À revérifier · " : ""}Source : {p.source} · {p.verifiedAt}
-      </p>
-    </article>
-  );
-}
-
-export function WhereView({ lang, who, today, onAsk }: { lang: Lang; who?: string; today: Date; onAsk?: () => void }) {
+export function WhereView({ lang, who }: { lang: Lang; who?: string }) {
   /** Free-text search the person asked to see on the map (topics open it by themselves). */
   const [mapQuery, setMapQuery] = useState("");
-  const [demo, update] = useDemo();
+  const mine = useMyTickets();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<SendError>();
   const [q, setQ] = useState("");
   const [asked, setAsked] = useState(false);
   const nq = norm(q);
   const topic = TOPICS.find((t) => t.keys.some((k) => norm(k).length > 2 && nq.includes(norm(k))));
-  const places = useMemo(() => {
-    if (!nq) return [];
-    return demo.places.filter((p) => p.published && (norm(`${p.name} ${p.category} ${p.docs}`).includes(nq) || (!!topic && norm(`${p.name} ${p.category}`).includes(norm(topic.keys[0])))));
-  }, [demo.places, nq, topic]);
   const step = topic ? JOURNEY.find((s) => s.id === topic.step) : undefined;
 
-  const ask = () => {
-    const t: Ticket = { id: uid("t"), kind: "help", category: "procedure", message: `Où aller : ${q}`, status: "sent", urgent: false, createdAt: nowIso(), who, thread: [] };
-    update((d) => ({ ...d, tickets: [t, ...d.tickets] }));
+  /** Says "sent" only once the team's inbox has it. */
+  const ask = async () => {
+    setBusy(true);
+    setError(undefined);
+    const res = await trySend({ kind: "help", category: "procedure", message: `Où aller : ${q}`.slice(0, 2000), name: who?.slice(0, 80), lang });
+    setBusy(false);
+    if ("error" in res) return setError(res.error);
+    mine.add(res.receipt, "help");
     setAsked(true);
-    onAsk?.();
   };
 
   return (
@@ -216,11 +196,11 @@ export function WhereView({ lang, who, today, onAsk }: { lang: Lang; who?: strin
       {!topic && nq.length > 2 && (mapQuery === q.trim()
         ? <GoogleMapCard key={mapQuery} lang={lang} preset={{ title: mapQuery, query: L(mapQuery, mapQuery, mapQuery) }} />
         : <button type="button" className={btnPrimary} onClick={() => setMapQuery(q.trim())}><Icon name="map" size={18} />{SHOW_ON_MAP[lang]}</button>)}
-      {nq && places.map((p) => <PlaceResult key={p.id} lang={lang} p={p} today={today} />)}
-      {nq && places.length === 0 && (
+      {nq && (
         <section className={card} aria-live="polite">
           <p className="font-display text-xl font-semibold">{tc(lang, "ow.noInfo")}</p>
-          {asked ? <p role="status" className="mt-3 font-semibold text-success-600">{tc(lang, "ow.asked")}</p> : <button type="button" onClick={ask} className={`${btnPrimary} mt-3`}>{tc(lang, "ow.ask")}</button>}
+          {asked ? <p role="status" className="mt-3 font-semibold text-success-600">{tc(lang, "ow.asked")}</p> : <button type="button" disabled={busy} onClick={() => void ask()} className={`${btnPrimary} mt-3`}>{tc(lang, "ow.ask")}</button>}
+          {error && <p role="alert" className="mt-2 text-sm font-semibold text-danger-600">{SEND_ERRORS[error][lang]}</p>}
           {step && (
             <div className="mt-5 rounded-2xl bg-brand-50 p-4">
               <p className="text-sm font-bold uppercase tracking-wide text-brand-700">{tc(lang, "ow.meanwhile")}</p>

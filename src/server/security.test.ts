@@ -11,6 +11,7 @@ const json = (n: string) => JSON.parse(readFileSync(file(n), "utf8"));
 const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
 const input = (x = {}) => ({ kind: "amitie", consent: true, skills: ["x"], languages: [], ...x });
 
+const agreed = async () => (await (await import("@/server/members/consent")).consentCookie({ granted: ["identity", "assistant"], refused: [] })).split(";")[0];
 const student = (id: string) => ({ id, matricule: id, birthDate: "2001-02-03" });
 
 it("friends: privacy and expiry", async () => {
@@ -123,7 +124,7 @@ it("card and chat: over the quota, or without the quota database, nothing is rea
     const { POST } = path === "card" ? await import("@/app/api/card/route") : await import("@/app/api/assistant/route");
     for (const [answer, status] of [[() => Promise.resolve(false), 429], [() => Promise.reject(new Error("no database")), 503]] as const) {
       quota.mockImplementation(answer);
-      const refused = new Request(`http://localhost/api/${path}`, { method: "POST", headers: { "x-forwarded-for": "9.9.9.9" }, body: "junk" });
+      const refused = new Request(`http://localhost/api/${path}`, { method: "POST", headers: { "x-forwarded-for": "9.9.9.9", cookie: await agreed() }, body: "junk" });
       expect((await POST(refused)).status).toBe(status);
       expect(refused.bodyUsed).toBe(false);
     }
@@ -140,18 +141,25 @@ it("card: no photo reaches Claude without the student's consent", async () => {
   const { POST } = await import("@/app/api/card/route");
   const image = "/9j/" + "A".repeat(200);
   for (const [i, consent] of [undefined, false, "true", 1].entries()) {
-    const res = await POST(new Request("http://localhost/api/card", { method: "POST", headers: { "x-forwarded-for": `7.7.7.${i}` }, body: JSON.stringify({ consent, image }) }));
+    const res = await POST(new Request("http://localhost/api/card", { method: "POST", headers: { "x-forwarded-for": `7.7.7.${i}`, cookie: await agreed() }, body: JSON.stringify({ consent, image }) }));
     expect(res.status).toBe(400);
   }
   expect(read).not.toHaveBeenCalled();
   read.mockRestore();
   vi.unstubAllEnvs();
 });
-it("chat: an earlier sensitive message sent as context is refused too", async () => {
+it("chat: a direct call with a sensitive or doubtful message, or without the consent, never reaches Claude", async () => {
   vi.stubEnv("ANTHROPIC_API_KEY", "test-only");
   vi.spyOn(await import("@/server/assistant/rateLimit"), "takeClientQuota").mockResolvedValue(true);
+  const ask = vi.spyOn(await import("@/server/assistant/claude"), "askClaude").mockRejectedValue(new Error("must not be called"));
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const { POST } = await import("@/app/api/assistant/route");
-  const body = { text: "Oran", step: "place", lang: "fr", history: [{ student: "mon rafiq me harcèle", assistant: "" }] };
-  expect((await POST(new Request("http://localhost/api/assistant", { method: "POST", headers: { "x-forwarded-for": "8.8.4.4" }, body: JSON.stringify(body) }))).status).toBe(400);
+  const send = (body: object, cookie: string) => POST(new Request("http://localhost/api/assistant", { method: "POST", headers: { "x-forwarded-for": "8.8.4.4", cookie }, body: JSON.stringify({ step: "place", lang: "fr", ...body }) }));
+  for (const text of ["mon rafiq me harcèle", "je ne vais pas bien", "Oran, 0550 00 00 00", "3endi mochkil m3a wahed"]) expect((await send({ text }, await agreed())).status).toBe(400);
+  expect((await send({ text: "Oran" }, "")).status).toBe(403);
+  expect((await send({ text: "Oran" }, "rafiqi_consent=2026-12.assistant..1.forged")).status).toBe(403);
+  expect(ask).not.toHaveBeenCalled();
+  expect(JSON.stringify(log.mock.calls)).not.toMatch(/harc|0550|mochkil/);
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { readKept, writeKept } from "@/lib/keep";
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
@@ -80,13 +81,13 @@ const SAVED_KEY = "rafiqi.marketplace.saved";
 function useSaved() {
   const [saved, setSaved] = useState<string[]>(() => {
     try {
-      const v: unknown = JSON.parse(localStorage.getItem(SAVED_KEY) ?? "[]");
+      const v: unknown = JSON.parse(readKept(SAVED_KEY) ?? "[]");
       return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
     } catch { return []; }
   });
   const toggle = (id: string) => setSaved((cur) => {
     const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
-    try { localStorage.setItem(SAVED_KEY, JSON.stringify(next)); } catch { /* storage blocked: kept for this visit */ }
+    writeKept(SAVED_KEY, JSON.stringify(next));
     return next;
   });
   return { saved, toggle };

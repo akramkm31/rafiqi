@@ -1,16 +1,13 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { readFile, rename, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import path from "node:path";
 import { PICKUP_ENABLED } from "@/features/companion/pickup";
 import type { Member } from "@/server/desk/members";
-import { withLock } from "./lock";
+import { checkDisk } from "@/server/storage/disk";
+import { createStore } from "@/server/storage/store";
 import { leaks } from "./privacy";
 
 /**
- * Friendship requests, shown to signed-in students only, under a pseudonym. Kept in one JSON file
- * outside the app folder (every deploy replaces the app folder). Retention: docs/retention-amitie.md.
- * Fits a single Node process and a few thousand requests; move to the database when the site has one.
+ * Friendship requests, shown to signed-in students only, under a pseudonym. Stored
+ * encrypted, in files or in MySQL: src/server/storage/store.ts. Retention: docs/retention.md.
  */
 /** "rapide": be picked up on arrival. "amitie": swap skills and discover the city together. */
 export type Kind = "rapide" | "amitie";
@@ -48,9 +45,7 @@ export class FriendsError extends Error {
   constructor(public code: "invalid" | "consent" | "contact_in_public" | "not_found" | "full" | "limit" | "unauthorized" | "own" | "already", public status: number) { super(code); }
 }
 
-const dir = () => process.env.RAFIQI_DATA_DIR || path.join(homedir(), ".rafiqi-data");
-const file = () => path.join(dir(), "amitie.json");
-const MAX_REQUESTS = 2000, MAX_ACCEPTANCES = 50, MAX_LISTED = 50;
+const MAX_REQUESTS = 2000, MAX_ACTIVE = 5, MAX_ACCEPTANCES = 50, MAX_LISTED = 50;
 const HOUR = 3_600_000, DAY = 24 * HOUR, KEEP_FRIENDSHIP = 180 * DAY;
 /** A pick-up request ends this long after the arrival day is over (24 h unless configured). */
 const arrivalTtl = () => {
@@ -72,37 +67,11 @@ function minimize(r: Stored & { name?: string; country?: string; university?: st
   return r;
 }
 
-async function raw() {
-  try {
-    return await readFile(file(), "utf8");
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-    throw e;
-  }
-}
-
-/**
- * One change at a time, written to a temporary file first so a crash can't leave half a file.
- * Every pass also erases expired posts, with their replies, and migrates old ones.
- */
-function change<T>(fn: (all: Stored[]) => T): Promise<T> {
-  return withLock(dir(), async () => {
-    const before = await raw();
-    const all = (JSON.parse(before ?? "[]") as Stored[]).filter((r) => isCurrent(r)).map(minimize);
-    let out: T;
-    try {
-      out = fn(all);
-    } finally {
-      // Also when `fn` refuses: the cleanup above must not wait for a successful request.
-      const after = JSON.stringify(all);
-      if (after !== (before ?? "[]")) {
-        await writeFile(`${file()}.tmp`, after, { mode: 0o600 });
-        await rename(`${file()}.tmp`, file());
-      }
-    }
-    return out;
-  });
-}
+/** Every change first erases expired posts, with their replies, and migrates old ones. */
+const store = createStore<{ requests: Stored[] }>({ name: "amitie", lists: ["requests"], bare: true, lock: "amitie-lock" }, (d) => {
+  d.requests = d.requests.filter((r) => isCurrent(r)).map(minimize);
+});
+const change = <T>(fn: (all: Stored[]) => T) => store.change((d) => fn(d.requests));
 
 /** Erases what has expired and returns what is left. Also run every hour: src/instrumentation.ts. */
 export const sweep = () => change((all) => all);
@@ -118,8 +87,9 @@ const list = (v: unknown) => {
   if (!Array.isArray(v) || v.length > 20) throw new FriendsError("invalid", 400);
   return [...new Set(v.map((x) => text(x, 50, true)))];
 };
-const owns = (r: Stored, token: unknown) =>
-  typeof token === "string" && timingSafeEqual(Buffer.from(hash(token)), Buffer.from(r.tokenHash));
+/** Proven by the post's secret token, or by the session of the student who published it. */
+const owns = (r: Stored, token: unknown, student?: Member) =>
+  (!!student && r.ownerId === student.id) || (typeof token === "string" && timingSafeEqual(Buffer.from(hash(token)), Buffer.from(r.tokenHash)));
 const find = (all: Stored[], reqId: unknown) => {
   const r = all.find((x) => x.id === reqId);
   if (!r) throw new FriendsError("not_found", 404);
@@ -176,7 +146,7 @@ export function adminRemoveRequest(reqId: string) {
   });
 }
 
-export function createRequest(b: Record<string, unknown>, student: Member) {
+export async function createRequest(b: Record<string, unknown>, student: Member) {
   // Only these fields are kept: a name or a university sent anyway is dropped.
   const data = {
     city: text(b.city, 40), skills: list(b.skills), languages: list(b.languages), want: text(b.want, 500), about: text(b.about, 800),
@@ -194,8 +164,10 @@ export function createRequest(b: Record<string, unknown>, student: Member) {
     if (!(day > Date.now() - 2 * DAY && day < Date.now() + 366 * DAY)) throw new FriendsError("invalid", 400);
   }
   const token = randomBytes(24).toString("base64url");
+  if ((await checkDisk()).level === "critical") throw new FriendsError("full", 503);
   return change((all) => {
     if (all.length >= MAX_REQUESTS) throw new FriendsError("full", 503);
+    if (all.filter((r) => r.ownerId === student.id).length >= MAX_ACTIVE) throw new FriendsError("limit", 429);
     const now = new Date().toISOString();
     const r: Stored = { id: id(), createdAt: now, consentAt: now, kind, date, alias: alias(), ...data, tokenHash: hash(token), ownerId: student.id, reports: [], acceptances: [] };
     all.push(r);
@@ -203,7 +175,7 @@ export function createRequest(b: Record<string, unknown>, student: Member) {
   });
 }
 
-/** A student removed by the administration: their posts, replies and reports go too. */
+/** A student who leaves, or whom the administration removed: their posts, replies and reports go too. */
 export function forgetStudent(studentId: string) {
   return change((all) => {
     for (const r of all) {
@@ -248,27 +220,38 @@ export function acceptRequest(b: Record<string, unknown>, student: Member) {
 }
 
 /** The author's own post, as others see it, and whether it still waits for their consent. */
-export async function ownRequest(b: Record<string, unknown>) {
+export async function ownRequest(b: Record<string, unknown>, student?: Member) {
   const r = find(await sweep(), b.id);
-  if (!owns(r, b.token)) throw new FriendsError("not_found", 404);
+  if (!owns(r, b.token, student)) throw new FriendsError("not_found", 404);
   return { request: toPublic(r), needsConsent: !r.consentAt };
 }
 
-/** Only the holder of the post's token. A signed-in holder of an older post is recorded as its owner. */
+/** The posts of a signed-in student, on any device. */
+export const ownPosts = async (student: Member) => (await sweep()).filter((r) => r.ownerId === student.id).map(({ id, kind }) => ({ id, kind })).reverse();
+
+/** Only the holder of the post's token, or its author signed in. A signed-in holder of an older post is recorded as its owner. */
 export async function acceptancesFor(b: Record<string, unknown>, student?: Member): Promise<Acceptance[]> {
   const r = find(await sweep(), b.id);
-  if (!owns(r, b.token)) throw new FriendsError("not_found", 404);
+  if (!owns(r, b.token, student)) throw new FriendsError("not_found", 404);
   if (student && !r.ownerId) await change((all) => { const x = find(all, r.id); x.ownerId ??= student.id; });
   // While pickup is off, nobody is put in touch with a person who offered to meet them: neither side was checked.
   if (r.kind === "rapide" && !PICKUP_ENABLED) return [];
   return r.acceptances.map(({ id, at, name, whatsapp, message, by }) => ({ id, at, name, whatsapp, message, student: !!by }));
 }
 
-export function deleteRequest(b: Record<string, unknown>) {
+export function deleteRequest(b: Record<string, unknown>, student?: Member) {
   return change((all) => {
     const r = find(all, b.id);
-    if (!owns(r, b.token)) throw new FriendsError("not_found", 404);
+    if (!owns(r, b.token, student)) throw new FriendsError("not_found", 404);
     all.splice(all.indexOf(r), 1);
+  });
+}
+
+/** Erases every post whose token matches. Others are passed over: the answer says nothing about them. */
+export function erasePosts(posts: { id: string; token: string }[]) {
+  return change((all) => {
+    const gone = new Set(posts.filter((p) => all.some((r) => r.id === p.id && owns(r, p.token))).map((p) => p.id));
+    all.splice(0, all.length, ...all.filter((r) => !gone.has(r.id)));
   });
 }
 

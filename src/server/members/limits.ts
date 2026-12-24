@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { pseudonym } from "@/server/crypto/vault";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -13,7 +13,7 @@ const MINUTE = 60_000, DAY = 1_440 * MINUTE;
 
 const dir = () => path.join(process.env.RAFIQI_DATA_DIR || path.join(homedir(), ".rafiqi-data"), "member-limits");
 const file = () => path.join(dir(), "tries.json");
-const hash = (s: string) => createHash("sha256").update(s).digest("base64url");
+const hash = pseudonym;
 
 /**
  * Per address (wide: a campus shares one), then per student number, short and long. A device where this student
@@ -75,7 +75,7 @@ function releaseAll(wanted: Rule[]) {
 export const takeTry = (address: string, matricule: string, device?: string, now = Date.now()) => takeAll(rules(address, matricule, device), now);
 export const releaseTry = (address: string, matricule: string, device?: string) => releaseAll(rules(address, matricule, device));
 /** Messages sent without an account, per address. */
-const SENDS = { desk: 30, amitie: 20 } as const;
+const SENDS = { desk: 30, amitie: 20, urgent: 30, erase: 10 } as const; // "urgent" apart: ordinary requests never use up a report's turn
 export const takeSendTry = (route: keyof typeof SENDS, address: string, now = Date.now()) =>
   takeAll([{ key: hash(`send-${route}:${address}`), max: SENDS[route], window: 15 * MINUTE }], now);
 export const takeAdminTry = (address: string, account: string, now = Date.now()) => takeAll(adminRules(address, account), now);

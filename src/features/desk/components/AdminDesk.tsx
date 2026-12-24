@@ -5,16 +5,19 @@ import { Wordmark } from "@/components/ui/Brand";
 import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
 import { OFFER_DAYS } from "@/features/offers/schema";
 import { isPartnerRequest, OFFER_CATEGORIES, type TicketStatus } from "@/features/support/schema";
+import type { SosStatus } from "@/features/sos/schema";
 import type { StoredOffer } from "@/server/desk/offers";
 import type { AdminTicket, Announcement } from "@/server/desk/store";
 import type { PublicRequest } from "@/server/friends/store";
 import type { AdminMember } from "@/server/desk/members";
 import type { LogEntry } from "@/server/desk/audit-log";
+import type { AdminAlert } from "@/server/sos/store";
+import type { Health } from "@/server/storage/maintain";
 import type { DeskRole, Permission } from "@/server/desk/permissions";
 
 type Me = { id: string; role: DeskRole; permissions: Permission[] };
-type Data = { me: Me; offers: StoredOffer[]; members: AdminMember[]; tickets: AdminTicket[]; announcements: Announcement[]; requests: (PublicRequest & { date: string; visible: boolean; reports: number; reviewed: boolean; hidden: boolean })[] };
-type Tab = "tickets" | "members" | "announcements" | "rafiq" | "journal";
+type Data = { me: Me; alerts: AdminAlert[]; health?: Health; offers: StoredOffer[]; members: AdminMember[]; tickets: AdminTicket[]; announcements: Announcement[]; requests: (PublicRequest & { date: string; visible: boolean; reports: number; reviewed: boolean; hidden: boolean })[] };
+type Tab = "sos" | "state" | "tickets" | "members" | "announcements" | "rafiq" | "journal";
 const ROLE: Record<DeskRole, string> = { super_admin: "Super admin", moderator: "Modération", support: "Support" };
 type Act = (body: Record<string, unknown>) => Promise<boolean>;
 
@@ -104,7 +107,7 @@ function Lock({ onOpen }: { onOpen: () => Promise<void> }) {
 }
 
 function Dashboard({ data, reload }: { data: Data; reload: () => Promise<void> }) {
-  const [tab, setTab] = useState<Tab>("tickets");
+  const [tab, setTab] = useState<Tab>(data.alerts.some((a) => a.status !== "closed") ? "sos" : "tickets");
   const [error, setError] = useState("");
   const act = useCallback<Act>(async (body) => {
     setError("");
@@ -117,11 +120,13 @@ function Dashboard({ data, reload }: { data: Data; reload: () => Promise<void> }
   // The server already sends only what the role may see; this only avoids showing empty or refused screens.
   const may = (p: Permission) => data.me.permissions.includes(p);
   const all: { id: Tab; label: string; n?: number; needs: Permission }[] = [
+    { id: "sos", label: "Alertes SOS", n: data.alerts.filter((a) => a.status !== "closed").length, needs: "tickets.confidential" },
     { id: "tickets", label: "Réclamations et demandes", n: fresh, needs: "tickets.read" },
     { id: "members", label: "Étudiants", n: data.members.length, needs: "members.manage" },
     { id: "announcements", label: "Annonces", n: data.announcements.length, needs: "announcements.manage" },
     { id: "rafiq", label: "Mon Rafiqi", n: data.requests.length, needs: "publications.moderate" },
     { id: "journal", label: "Journal", needs: "audit.read" },
+    { id: "state", label: "État", needs: "audit.read" },
   ];
   const tabs = all.filter((t) => may(t.needs));
   return (
@@ -142,7 +147,7 @@ function Dashboard({ data, reload }: { data: Data; reload: () => Promise<void> }
       </header>
       <main className="mx-auto max-w-[1280px] p-4 sm:p-6">
         {error && <p role="alert" className="mb-4 rounded-2xl bg-danger-100 px-4 py-3 text-sm font-semibold text-danger-600">{error}</p>}
-        {tab === "tickets" ? <Tickets tickets={data.tickets} offers={data.offers} act={act} may={may} /> : tab === "members" ? <Members items={data.members} act={act} reload={reload} /> : tab === "announcements" ? <News items={data.announcements} act={act} /> : tab === "rafiq" ? <Rafiq items={data.requests} act={act} canDelete={may("records.delete")} /> : <Journal />}
+        {tab === "sos" ? <Sos items={data.alerts} act={act} /> : tab === "state" ? <State health={data.health} /> : tab === "tickets" ? <Tickets tickets={data.tickets} offers={data.offers} act={act} may={may} /> : tab === "members" ? <Members items={data.members} act={act} reload={reload} /> : tab === "announcements" ? <News items={data.announcements} act={act} /> : tab === "rafiq" ? <Rafiq items={data.requests} act={act} canDelete={may("records.delete")} /> : <Journal />}
       </main>
     </div>
   );
@@ -361,9 +366,11 @@ function Members({ items, act, reload }: { items: AdminMember[]; act: Act; reloa
             <div className="min-w-0">
               <p className="font-semibold" dir="auto">{[m.firstName, m.lastName].filter(Boolean).join(" ") || "Sans nom"}</p>
               <p className="text-sm text-ink-700" dir="ltr">{m.matricule} · {m.birthDate.split("-").reverse().join("/")}</p>
+              <p className={`text-xs font-bold ${m.verified ? "text-success-600" : "text-ink-500"}`}>{m.verified ? "Carte vérifiée" : "Carte non vérifiée"}</p>
               <p className="text-xs font-bold text-ink-500">{m.active ? "Compte activé" : m.pending ? "Code remis, en attente d'activation" : "Pas encore de code"}</p>
             </div>
             <div className="flex flex-wrap items-center gap-1">
+              <button type="button" className={btnGhost} onClick={() => { if (window.confirm(m.verified ? "Retirer la vérification ?" : "As-tu vu toi-même la carte de cet étudiant ? Ta décision est inscrite au journal.")) void act({ op: "memberVerify", id: m.id, verified: !m.verified }); }}>{m.verified ? "Retirer la vérification" : "Marquer la carte vérifiée"}</button>
               <button type="button" className={btnGhost} onClick={() => void issue(m)}>{m.active ? "Réinitialiser l'accès" : "Code d'activation"}</button>
             <button type="button" className={`${btnGhost} !text-danger-600`} onClick={() => { if (window.confirm("Retirer cet étudiant ? Ses demandes et réponses dans Mon Rafiqi seront aussi supprimées.")) void act({ op: "memberRemove", id: m.id }); }}>Retirer</button>
             </div>
@@ -395,6 +402,49 @@ function Rafiq({ items, act, canDelete }: { items: Data["requests"]; act: Act; c
         </li>
       ))}
     </ul>
+  );
+}
+
+const SOS: Record<SosStatus, string> = { failed: "Non transmise", transmitted: "En attente", unanswered: "SANS RÉPONSE", acknowledged: "Prise en charge", closed: "Clôturée" };
+
+function Sos({ items, act }: { items: AdminAlert[]; act: Act }) {
+  if (items.length === 0) return <p className="rounded-[28px] bg-white p-10 text-center text-ink-500 shadow-e2">Aucune alerte.</p>;
+  return (
+    <ul className="space-y-4">
+      {items.map((a) => (
+        <li key={a.id} className={`rounded-[28px] bg-white p-5 shadow-e2 ${a.acknowledgedAt ? "" : "ring-2 ring-danger-600"}`}>
+          <p className="text-xs font-bold uppercase tracking-wide text-ink-500">{a.id.slice(0, 4)} · {when(a.createdAt)} · {SOS[a.status]}{a.acknowledgedBy ? ` par ${a.acknowledgedBy}` : ""}</p>
+          <p className="mt-1 font-display text-2xl font-semibold"><a href={`tel:${a.phone}`} dir="ltr" className="underline">{a.phone}</a></p>
+          {a.message && <p className="mt-1 whitespace-pre-wrap" dir="auto">{a.message}</p>}
+          {a.position && <a className="mt-1 inline-block font-semibold text-brand-700 underline" target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${a.position.lat},${a.position.lon}`}>Voir la position</a>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {!a.acknowledgedAt && <button type="button" className={btnPrimary} onClick={() => void act({ op: "sosAck", id: a.id })}>Je la prends en charge</button>}
+            {!a.closedAt && <button type="button" className={btnSecondary} onClick={() => { if (window.confirm("Clôturer cette alerte ?")) void act({ op: "sosClose", id: a.id }); }}>Clôturer</button>}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** What protects the data, as the server sees it now. */
+function State({ health: h }: { health?: Health }) {
+  if (!h) return null;
+  const rows: [string, boolean, string][] = [
+    ["Chiffrement des données", h.encrypted, h.encrypted ? `Actif, ${h.keyCount} clé(s)` : "Inactif : RAFIQI_DATA_KEYS n'est pas réglée, les données sont en clair"],
+    ["Espace disque", h.disk.level === "ok", `${h.disk.level === "ok" ? "Suffisant" : h.disk.level === "low" ? "Bientôt plein" : "Presque plein, seuls les signalements urgents passent"} · données : ${h.disk.usedMb} Mo sur ${h.disk.maxMb} Mo`],
+    ["Alertes Telegram", h.alerts, h.alerts ? "Actives" : "Non réglées : personne n'est prévenu d'une nouvelle demande"],
+    ["Service SOS", h.sos, h.sos ? "Actif" : "Désactivé : l'application affiche seulement les numéros d'urgence"],
+    ["Clé des codes à 6 chiffres (/equipe)", h.totpKey, h.totpKey ? "Réglée" : "Non réglée : /equipe est fermé"],
+    ["Stockage", true, h.store === "mysql" ? "MySQL" : "Fichiers"],
+  ];
+  return (
+    <section className="rounded-[28px] bg-white p-5 shadow-e2">
+      <h2 className="font-display text-xl font-semibold">État du service</h2>
+      <dl className="mt-3 divide-y divide-ink-100">
+        {rows.map(([label, ok, text]) => <div key={label} className="flex flex-wrap justify-between gap-2 py-3"><dt className="font-semibold">{label}</dt><dd className={`text-sm font-semibold ${ok ? "text-ink-700" : "text-danger-600"}`}>{text}</dd></div>)}
+      </dl>
+    </section>
   );
 }
 

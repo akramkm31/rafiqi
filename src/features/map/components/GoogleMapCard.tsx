@@ -1,5 +1,7 @@
 "use client";
 
+import { AskConsent } from "@/features/consent/Consent";
+import { allows } from "@/lib/consents";
 import { useEffect, useMemo, useState } from "react";
 import { Icon, type IconId } from "@/components/ui/Icon";
 import { th, type HKey } from "@/i18n/copyHub";
@@ -122,7 +124,11 @@ export function GoogleMapCard({ lang, preset }: { lang: Lang; city?: string; pre
     setDest({ label: q, q: /,\s*alg/i.test(q) ? q : `${q}, ${cityName}, Algérie` });
   };
 
+  /** The position goes to Google with the map, so the consent comes before the browser is even asked. */
+  const [askPlace, setAskPlace] = useState(false);
   const locate = () => {
+    if (!allows("location")) { setAskPlace(true); return; }
+    setAskPlace(false);
     if (!navigator.geolocation) { setNote("map.unavailable"); return; }
     setNote(null);
     setLocating(true);
@@ -186,6 +192,7 @@ export function GoogleMapCard({ lang, preset }: { lang: Lang; city?: string; pre
             <Icon name="cap" size={18} />USTO-MB
           </button>
         </div>
+        {askPlace && <AskConsent lang={lang} purpose="location" className="relative m-4" onAnswer={(yes) => { setAskPlace(false); if (yes) locate(); }} />}
         {note && <p role="status" className="relative mt-3 rounded-2xl bg-sun-50 px-4 py-3 text-sm text-ink-900">{th(lang, note)}</p>}
       </div>
 

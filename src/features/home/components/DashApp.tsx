@@ -24,6 +24,9 @@ import { th, type HKey } from "@/i18n/copyHub";
 import { ts } from "@/i18n/copySignup";
 import { summarize } from "@/features/assistant/flow";
 import { detectLang, loadDash, loadFlow, loadHub, saveDash, saveFlow, saveHub, saveLang, type DashState, type HubState } from "@/lib/storage";
+import { needsSync, syncConsents } from "@/lib/consents";
+import { currentMember, type ServerMember } from "@/lib/session";
+import { AskOnce } from "@/features/consent/Consent";
 import type { FlowState, Lang } from "@/lib/types";
 import { HomeView, JourneyView, ProfileView, type ViewProps } from "@/features/home/components/views";
 import { JourneyDetail, StepView, WhereView } from "@/features/home/components/CareViews";
@@ -101,7 +104,17 @@ function Dash() {
   const [flow, setFlow] = useState<FlowState | undefined>(() => loadFlow());
   const [dash, setDashState] = useState<DashState>(() => loadDash());
   const [hub, setHubState] = useState<HubState>(() => loadHub());
-  const [account] = useState<Account | undefined>(() => loadAccount());
+  const [local] = useState<Account | undefined>(() => loadAccount());
+  // Who is signed in, and whether their card was checked, is what the server says; this device only fills the gaps.
+  const [member, setMember] = useState<ServerMember>();
+  useEffect(() => {
+    let live = true;
+    currentMember().then((m) => { if (live) setMember(m); }, (e) => console.error("session: could not read the account", e));
+    if (needsSync()) void syncConsents();
+    return () => { live = false; };
+  }, []);
+  const account = useMemo<Account | undefined>(() => (member
+    ? { ...(local?.matricule === member.matricule ? local : { createdAt: "" }), ...member } : local), [local, member]);
   const [fallbackLang, setFallbackLang] = useState<Lang>(() => detectLang());
   const [today] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); });
   const [a11yOpen, setA11yOpen] = useState(false);
@@ -119,7 +132,6 @@ function Dash() {
 
   const lang = flow?.profile.language ?? fallbackLang;
   const view: ViewId = allowedViews.includes(requested) ? requested : visitor ? "news" : "home";
-  const consent = !!flow?.profile.consent;
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -156,12 +168,12 @@ function Dash() {
   };
 
   const setDash = useCallback(
-    (patch: Partial<DashState>) => setDashState((cur) => { const next = { ...cur, ...patch }; saveDash(next, consent); return next; }),
-    [consent],
+    (patch: Partial<DashState>) => setDashState((cur) => { const next = { ...cur, ...patch }; saveDash(next); return next; }),
+    [],
   );
   const setHub = useCallback(
-    (patch: Partial<HubState>) => setHubState((cur) => { const next = { ...cur, ...patch }; saveHub(next, consent); return next; }),
-    [consent],
+    (patch: Partial<HubState>) => setHubState((cur) => { const next = { ...cur, ...patch }; saveHub(next); return next; }),
+    [],
   );
 
   const alerts = useMemo(() => buildAlerts(hub, today, lang), [hub, today, lang]);
@@ -175,10 +187,11 @@ function Dash() {
     ? { lang, flow, dash, setDash, openSafe: () => setSafeOpen(true), hub, setHub, setLang, today, account }
     : undefined;
 
+  const signedIn = !!account && account.status !== "visitor";
   const who = displayName(account) || flow?.profile.name || undefined;
 
   const hubPage = (
-    <HubRouter id={view} lang={lang} consent={consent} visitor={visitor} who={who} prefs={prefs} setPrefs={setPrefs}
+    <HubRouter id={view} lang={lang} visitor={visitor} who={who} prefs={prefs} setPrefs={setPrefs}
       openA11y={() => setA11yOpen(true)} openSafe={() => setSafeOpen(true)} />
   );
 
@@ -189,8 +202,8 @@ function Dash() {
     body = <MarketplaceView lang={lang} page={view} sub={hashParam} />;
   } else if (view === "aide" || view === "ou-aller" || view === "carte-a-montrer") {
     // Safety and orientation pages are open to everyone, with or without an account.
-    body = view === "aide" ? <HelpView lang={lang} who={who} ticketId={hashParam} consent={consent} />
-      : view === "ou-aller" ? <WhereView lang={lang} who={who} today={today} />
+    body = view === "aide" ? <HelpView lang={lang} who={who} ticketId={hashParam} />
+      : view === "ou-aller" ? <WhereView lang={lang} who={who} />
       : (
         <div className="space-y-5">
           <header className="px-1"><h1 className="font-display text-3xl font-semibold">{tc(lang, "cm.title")}</h1><p className="mt-1 text-ink-700">{tc(lang, "cm.sub")}</p></header>
@@ -221,7 +234,12 @@ function Dash() {
     body = hubPage;
   } else if (!props) {
     gated = true;
-    body = <Gate lang={lang} title={td(lang, "x.noProfile")} text={td(lang, "x.noProfileText")} />;
+    body = (
+      <Gate lang={lang} title={td(lang, "x.noProfile")} text={td(lang, "x.noProfileText")}>
+        {/* Signed in but without a profile on this device: they must still be able to leave a shared computer. */}
+        {signedIn && <LogoutButton lang={lang} className="mt-4" />}
+      </Gate>
+    );
   } else if (flow!.profile.role === "rafiq") {
     gated = true;
     body = (
@@ -230,6 +248,7 @@ function Dash() {
           {PICKUP_ENABLED && <a href="#rafiq/rapide" className={btnPrimary}>{L("Demandes d'accueil à l'aéroport", "Airport pickup requests", "طلبات الاستقبال في المطار")[lang]}</a>}
           <a href="#rafiq/amitie" className={btnPrimary}>{L("Demandes d'amitié", "Friendship requests", "طلبات الصداقة")[lang]}</a>
         </div>
+        {signedIn && <LogoutButton lang={lang} className="mt-4" />}
         <dl className="mt-4 divide-y divide-ink-100 text-start">
           {summarize(flow!.profile).filter((r) => r.value).map((r) => (
             <div key={r.id} className="py-2"><dt className="text-xs font-bold uppercase text-ink-500">{t(lang, r.label)}</dt><dd className="font-semibold">{r.value}</dd></div>
@@ -241,7 +260,7 @@ function Dash() {
     switch (view) {
       case "etape": body = <StepView lang={lang} profile={flow!.profile} dash={dash} setDash={setDash} />; break;
       case "journey": body = hashParam ? <JourneyDetail lang={lang} id={hashParam} dash={dash} setDash={setDash} /> : <JourneyView {...props} />; break;
-      case "rafiq": body = <RafiqFlow lang={lang} profile={flow!.profile} account={account} sub={hashParam} today={today} />; break;
+      case "rafiq": body = <RafiqFlow lang={lang} profile={flow!.profile} sub={hashParam} today={today} />; break;
       case "map": body = <MapView lang={lang} />; break;
       case "calendar": body = <CalendarView lang={lang} hub={hub} setHub={setHub} today={today} />; break;
       case "activities": body = <div className="space-y-5"><ActivityGroups lang={lang} /><ActivitiesView lang={lang} hub={hub} setHub={setHub} today={today} /></div>; break;
@@ -287,7 +306,7 @@ function Dash() {
     );
   }
 
-  const loggedIn = !visitor && (!!flow?.started || (!!account && account.status !== "visitor"));
+  const loggedIn = !visitor && (!!flow?.started || signedIn);
   const onNav = (id: NavId) => { if (id === "safe") setSafeOpen(true); };
   const tabs = visitor ? VISITOR_TABS : TABS;
   // A page reached through "Services" keeps that tab lit.
@@ -321,6 +340,7 @@ function Dash() {
 
         <main id="view" className={`mx-auto w-full max-w-[1080px] p-4 sm:p-6 lg:p-8 ${student || visitor ? "pb-28 md:pb-8" : ""}`}>
           {(view === "home" || view === "news") && !hashParam && <div className="mb-5 empty:hidden"><Announcements lang={lang} /></div>}
+          {loggedIn && (view === "home" || view === "moi") && <AskOnce lang={lang} purpose="save" className="mb-5" />}
           {body}
           {(view === "moi" || view === "profile" || view === "services" || view === "home") && (
             <div className="mt-5 space-y-2 md:hidden">

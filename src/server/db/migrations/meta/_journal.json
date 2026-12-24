@@ -36,6 +36,13 @@
       "when": 1798113014514,
       "tag": "0004_message_time_ms",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1798114711817,
+      "tag": "0005_encrypted_storage",
+      "breakpoints": true
     }
   ]
 }

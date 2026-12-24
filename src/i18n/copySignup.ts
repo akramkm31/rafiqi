@@ -3,11 +3,11 @@ import type { Lang } from "@/lib/types";
 const fr = {
   "su.title": "Rejoindre My Rafiqi",
   "su.sub": "Choisis comment tu veux entrer. Tu pourras changer plus tard.",
-  "su.o1": "Avec ma carte d'étudiant", "su.o1d": "Scanne le QR Code de ta carte : tes informations sont lues, sans rien saisir.", "su.o1b": "Compte vérifié",
+  "su.o1": "Avec ma carte d'étudiant", "su.o1d": "Scanne le QR Code de ta carte : tes informations sont lues, sans rien saisir.", "su.o1b": "Carte à faire vérifier",
   "su.o2": "Sans carte pour l'instant", "su.o2d": "Remplis un court formulaire. Tu scanneras ta carte plus tard, depuis ton profil.", "su.o2b": "Compte non vérifié",
   "su.o3": "Je visite", "su.o3d": "Découvre l'application sans compte, avec un accès limité.", "su.o3b": "Visiteur",
   "su.back": "Retour", "su.cancel": "Annuler",
-  "su.local": "Pour l'instant, ton compte reste sur cet appareil : pas de mot de passe, e-mail non vérifié.",
+  "su.local": "Ce compte n'existe que sur cet appareil : pas de mot de passe, e-mail non vérifié. Il est effacé à la déconnexion.",
   "su.promise": "My Rafiqi ne déduit jamais ton origine, ta communauté ou ta religion à partir de ta carte.",
 
   "sc.title": "Scanne ta carte d'étudiant",
@@ -40,10 +40,6 @@ const fr = {
   "rv.useForm": "Compléter avec le formulaire",
   "rv.edit": "Vérifie chaque champ et corrige-le si besoin.", "rv.raw": "Voir le contenu du QR Code",
 
-  "vf.checking": "Vérification auprès de l'université…",
-  "vf.unreachable": "L'université n'a pas répondu. Ton compte est créé, la vérification sera retentée.",
-  "vf.rejected": "Cette carte n'a pas été reconnue par l'université. Vérifie ton QR Code ou utilise le formulaire.",
-
   "fm.title": "Créer mon compte sans carte",
   "fm.sub": "Quelques informations suffisent. Tu pourras vérifier ton compte plus tard avec ta carte.",
   "fm.lastName": "Nom", "fm.firstName": "Prénom", "fm.matricule": "Matricule universitaire", "fm.email": "Adresse e-mail", "fm.birth": "Date de naissance",
@@ -55,7 +51,7 @@ const fr = {
 
   "dn.title": "Ton compte est créé", "dn.status": "Statut du compte",
   "dn.assistant": "Continuer avec l'assistant", "dn.space": "Aller à mon espace",
-  "st.verified": "Étudiant vérifié", "st.pending": "Carte validée", "st.unverified": "Étudiant non vérifié", "st.visitor": "Visiteur",
+  "st.verified": "Étudiant vérifié", "st.pending": "Carte non vérifiée", "st.unverified": "Étudiant non vérifié", "st.visitor": "Visiteur",
 
   "up.title": "Vérifier mon compte avec ma carte",
   "up.text": "Scanne le QR Code de ta carte pour compléter la vérification.",
@@ -74,11 +70,11 @@ type Dict = Record<SKey, string>;
 
 const en: Dict = {
   "su.title": "Join My Rafiqi", "su.sub": "Choose how you want to come in. You can change it later.",
-  "su.o1": "With my student card", "su.o1d": "Scan your card's QR code: your details are read, nothing to type.", "su.o1b": "Verified account",
+  "su.o1": "With my student card", "su.o1d": "Scan your card's QR code: your details are read, nothing to type.", "su.o1b": "Card to be checked",
   "su.o2": "Without a card for now", "su.o2d": "Fill in a short form. You'll scan your card later from your profile.", "su.o2b": "Unverified account",
   "su.o3": "I'm just visiting", "su.o3d": "Explore the app without an account, with limited access.", "su.o3b": "Visitor",
   "su.back": "Back", "su.cancel": "Cancel",
-  "su.local": "For now your account stays on this device: no password, e-mail not verified.",
+  "su.local": "This account only exists on this device: no password, e-mail not verified. Logging out erases it.",
   "su.promise": "My Rafiqi never infers your origin, community or religion from your card.",
 
   "sc.title": "Scan your student card", "sc.help": "Put the whole card in the frame, flat, sharp and without glare.",
@@ -109,10 +105,6 @@ const en: Dict = {
   "rv.useForm": "Complete with the form",
   "rv.edit": "Check each field and correct it if needed.", "rv.raw": "Show the QR code content",
 
-  "vf.checking": "Checking with the university…",
-  "vf.unreachable": "The university didn't answer. Your account is created and verification will be retried.",
-  "vf.rejected": "This card wasn't recognised by the university. Check your QR code or use the form.",
-
   "fm.title": "Create my account without a card", "fm.sub": "A few details are enough. You can verify your account later with your card.",
   "fm.lastName": "Last name", "fm.firstName": "First name", "fm.matricule": "Student number", "fm.email": "E-mail address", "fm.birth": "Date of birth",
   "fm.submit": "Create my account", "fm.why": "Why these details?",
@@ -122,7 +114,7 @@ const en: Dict = {
 
   "dn.title": "Your account is created", "dn.status": "Account status",
   "dn.assistant": "Continue with the assistant", "dn.space": "Go to my space",
-  "st.verified": "Verified student", "st.pending": "Card validated", "st.unverified": "Unverified student", "st.visitor": "Visitor",
+  "st.verified": "Verified student", "st.pending": "Card not checked yet", "st.unverified": "Unverified student", "st.visitor": "Visitor",
 
   "up.title": "Verify my account with my card", "up.text": "Scan your card's QR code to complete verification.", "up.btn": "Scan my card", "up.account": "Account",
 
@@ -134,11 +126,11 @@ const en: Dict = {
 
 const ar: Dict = {
   "su.title": "انضم إلى رفيقي", "su.sub": "اختر كيف تريد الدخول. يمكنك التغيير لاحقاً.",
-  "su.o1": "ببطاقة الطالب", "su.o1d": "امسح رمز QR الموجود على بطاقتك: تُقرأ معلوماتك دون أن تكتب شيئاً.", "su.o1b": "حساب موثَّق",
+  "su.o1": "ببطاقة الطالب", "su.o1d": "امسح رمز QR الموجود على بطاقتك: تُقرأ معلوماتك دون أن تكتب شيئاً.", "su.o1b": "بطاقة قيد التحقق",
   "su.o2": "بدون بطاقة حالياً", "su.o2d": "املأ استمارة قصيرة. ستمسح بطاقتك لاحقاً من ملفك الشخصي.", "su.o2b": "حساب غير موثَّق",
   "su.o3": "أزور فقط", "su.o3d": "اكتشف التطبيق دون حساب مع وصول محدود.", "su.o3b": "زائر",
   "su.back": "رجوع", "su.cancel": "إلغاء",
-  "su.local": "حالياً يبقى حسابك على هذا الجهاز: بلا كلمة مرور، والبريد غير مؤكَّد.",
+  "su.local": "هذا الحساب موجود على هذا الجهاز فقط: بلا كلمة مرور، والبريد غير مؤكَّد. يُمحى عند تسجيل الخروج.",
   "su.promise": "لا تستنتج رفيقي أبداً أصلك أو انتماءك أو دينك من بطاقتك.",
 
   "sc.title": "امسح بطاقة الطالب", "sc.help": "ضع البطاقة كاملة داخل الإطار، مسطّحة وواضحة وبلا انعكاس.",
@@ -169,10 +161,6 @@ const ar: Dict = {
   "rv.useForm": "الإكمال بالاستمارة",
   "rv.edit": "تحقق من كل حقل وصحّحه عند الحاجة.", "rv.raw": "عرض محتوى الرمز",
 
-  "vf.checking": "جارٍ التحقق لدى الجامعة…",
-  "vf.unreachable": "لم تردّ الجامعة. تم إنشاء حسابك وسيُعاد التحقق لاحقاً.",
-  "vf.rejected": "لم تتعرّف الجامعة على هذه البطاقة. تحقق من الرمز أو استعمل الاستمارة.",
-
   "fm.title": "إنشاء حسابي بدون بطاقة", "fm.sub": "بضع معلومات تكفي. يمكنك توثيق حسابك لاحقاً ببطاقتك.",
   "fm.lastName": "اللقب", "fm.firstName": "الاسم", "fm.matricule": "رقم التسجيل الجامعي", "fm.email": "البريد الإلكتروني", "fm.birth": "تاريخ الميلاد",
   "fm.submit": "إنشاء حسابي", "fm.why": "لماذا هذه المعلومات؟",
@@ -182,7 +170,7 @@ const ar: Dict = {
 
   "dn.title": "تم إنشاء حسابك", "dn.status": "حالة الحساب",
   "dn.assistant": "المتابعة مع المساعد", "dn.space": "الذهاب إلى فضائي",
-  "st.verified": "طالب موثَّق", "st.pending": "بطاقة مقبولة", "st.unverified": "طالب غير موثَّق", "st.visitor": "زائر",
+  "st.verified": "طالب موثَّق", "st.pending": "بطاقة غير موثّقة بعد", "st.unverified": "طالب غير موثَّق", "st.visitor": "زائر",
 
   "up.title": "توثيق حسابي ببطاقتي", "up.text": "امسح رمز QR الخاص ببطاقتك لإتمام التوثيق.", "up.btn": "امسح بطاقتي", "up.account": "الحساب",
 

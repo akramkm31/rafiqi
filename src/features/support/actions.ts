@@ -31,6 +31,7 @@ export async function replyToTicket(input: unknown): Promise<{ ok: true } | { ok
   const parsed = replySchema.safeParse(input);
   if (!parsed.success) return { ok: false, code: "validation" };
   if (!(await allowSend())) return { ok: false, code: "limit" };
-  const { message, ...receipt } = parsed.data;
-  return (await addStudentReply(receipt, message)) ? { ok: true } : { ok: false, code: "unknown" };
+  const { message, id, token } = parsed.data;
+  if (!token) return { ok: false, code: "validation" };
+  return (await addStudentReply({ id, token }, message)) ? { ok: true } : { ok: false, code: "unknown" };
 }

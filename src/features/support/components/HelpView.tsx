@@ -5,6 +5,9 @@ import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
 import { Icon, type IconId } from "@/components/ui/Icon";
 import { areaBase, card, Field, L, Note } from "@/features/hub/kit";
 import { tc, type CKey } from "@/i18n/copyCare";
+import { AskConsent } from "@/features/consent/Consent";
+import { useConsents } from "@/hooks/useConsents";
+import { isGranted } from "@/lib/consents";
 import type { Lang } from "@/lib/types";
 import { replyToTicket, SEND_ERRORS, trySend, useMyTickets, type SendError } from "../client";
 import { HELP_CATEGORIES, MESSAGE_MAX, type TicketView } from "../schema";
@@ -34,9 +37,11 @@ const fmt = (lang: Lang, iso: string) =>
 const title = (lang: Lang, t: TicketView) =>
   t.kind === "obstacle" ? T.obstacle[lang] : tc(lang, `ai.c.${t.category}` as CKey);
 
-export function HelpView({ lang, who, ticketId, consent }: { lang: Lang; who?: string; ticketId?: string; consent: boolean }) {
-  const mine = useMyTickets(consent);
+export function HelpView({ lang, who, ticketId }: { lang: Lang; who?: string; ticketId?: string }) {
+  const mine = useMyTickets();
+  const answers = useConsents();
   const [cat, setCat] = useState<(typeof HELP_CATEGORIES)[number]>("procedure");
+  const askHealth = cat === "health" && !isGranted(answers, "health");
   const [msg, setMsg] = useState("");
   const [name, setName] = useState(who ?? "");
   const [reply, setReply] = useState("");
@@ -60,11 +65,10 @@ export function HelpView({ lang, who, ticketId, consent }: { lang: Lang; who?: s
 
   const sendReply = async (e: React.FormEvent) => {
     e.preventDefault();
-    const receipt = mine.receipts.find((r) => r.id === ticketId);
-    if (!receipt || !reply.trim()) return;
+    if (!ticketId || !reply.trim()) return;
     setBusy(true);
     setError(undefined);
-    const failure = await replyToTicket({ id: receipt.id, token: receipt.token, message: reply });
+    const failure = await replyToTicket({ id: ticketId, token: mine.receipts.find((r) => r.id === ticketId)?.token, message: reply });
     if (failure) setError(failure);
     else { setReply(""); mine.refresh(); }
     setBusy(false);
@@ -77,7 +81,7 @@ export function HelpView({ lang, who, ticketId, consent }: { lang: Lang; who?: s
 
   const open = ticketId ? mine.tickets?.find((t) => t.id === ticketId) : undefined;
   // A link to a request that was just sent, or still loading: show the loading state, not the form.
-  if (ticketId && mine.receipts.some((r) => r.id === ticketId)) {
+  if (ticketId && (open || mine.receipts.some((r) => r.id === ticketId))) {
     return (
       <div className="space-y-5">
         <a href="#aide" className={`${btnGhost} -ms-3`}><Icon name="back" size={16} />{tc(lang, "ai.back")}</a>
@@ -135,6 +139,7 @@ export function HelpView({ lang, who, ticketId, consent }: { lang: Lang; who?: s
         <Field label={T.name[lang]} hint={T.nameHint[lang]}>
           <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className={inputBase} dir="auto" />
         </Field>
+        {askHealth && <AskConsent lang={lang} purpose="health" />}
         {errorNote}
         {error === "network" && msg.trim() && (
           <div className="rounded-2xl bg-ink-50 p-4">
@@ -145,8 +150,8 @@ export function HelpView({ lang, who, ticketId, consent }: { lang: Lang; who?: s
             </div>
           </div>
         )}
-        <button type="submit" className={btnPrimary} disabled={busy}>{busy ? T.sending[lang] : tc(lang, "ai.send")}</button>
-        <p className="text-xs text-ink-500">{T.privacy[lang]} {!consent && T.noConsent[lang]}</p>
+        <button type="submit" className={btnPrimary} disabled={busy || askHealth}>{busy ? T.sending[lang] : tc(lang, "ai.send")}</button>
+        <p className="text-xs text-ink-500">{T.privacy[lang]} {!isGranted(answers, "save") && T.noConsent[lang]}</p>
       </form>
 
       <section aria-labelledby="ai-mine" className={card}>

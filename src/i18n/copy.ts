@@ -134,7 +134,7 @@ const fr = {
 
   /* profile card */
   "pr.title": "Ton profil",
-  "pr.sub": "Ton profil reste sur cet appareil. Ce que tu écris dans le chat peut être lu par une IA (Claude).",
+  "pr.sub": "Ton profil reste sur cet appareil. Tes messages simples ne sont lus par une IA (Claude) que si tu l'acceptes.",
   "pr.empty": "—",
   "pr.edit": "Modifier",
   "pr.language": "Langue",
@@ -157,8 +157,8 @@ const fr = {
 
   /* recap */
   "rc.title": "Voilà ce que j'ai compris",
-  "rc.consent": "J'accepte que My Rafiqi utilise ces informations pour me proposer un rafiq et personnaliser mon espace.",
-  "rc.consentNote": "Tu pourras tout modifier ou supprimer à tout moment.",
+  "rc.consent": "J'accepte que My Rafiqi garde ces réponses sur cet appareil pour personnaliser mon espace.",
+  "rc.consentNote": "Elles ne quittent pas cet appareil. À éviter sur un ordinateur partagé. Tu peux retirer ton accord à tout moment.",
   "rc.ok": "C'est bon",
   "rc.edit": "Modifier",
   "rc.needConsent": "Coche la case pour continuer, ou continue sans enregistrer.",
@@ -346,7 +346,7 @@ const en: Dict = {
   "ac.lockNote": "Visible to you only. Your rafiq will only know if you decide so.",
 
   "pr.title": "Your profile",
-  "pr.sub": "Your profile stays on this device. What you type in the chat may be read by an AI (Claude).",
+  "pr.sub": "Your profile stays on this device. Your simple messages are read by an AI (Claude) only if you agree.",
   "pr.empty": "—",
   "pr.edit": "Edit",
   "pr.language": "Language",
@@ -368,8 +368,8 @@ const en: Dict = {
   "pr.count": "{n} items",
 
   "rc.title": "Here's what I understood",
-  "rc.consent": "I agree that My Rafiqi uses this information to suggest a rafiq and personalise my space.",
-  "rc.consentNote": "You can edit or delete everything at any time.",
+  "rc.consent": "I agree that My Rafiqi keeps these answers on this device to personalise my space.",
+  "rc.consentNote": "They do not leave this device. Avoid it on a shared computer. You can withdraw your consent at any time.",
   "rc.ok": "That's right",
   "rc.edit": "Edit",
   "rc.needConsent": "Tick the box to continue, or continue without saving.",
@@ -550,7 +550,7 @@ const ar: Dict = {
   "ac.lockNote": "لا يراه غيرك. رفيقك لن يعرف إلا إذا قررت ذلك.",
 
   "pr.title": "ملفك",
-  "pr.sub": "يبقى ملفك على هذا الجهاز. قد يقرأ ما تكتبه في المحادثة ذكاء اصطناعي (Claude).",
+  "pr.sub": "يبقى ملفك على هذا الجهاز. لا يقرأ ذكاء اصطناعي (Claude) رسائلك البسيطة إلا بموافقتك.",
   "pr.empty": "—",
   "pr.edit": "تعديل",
   "pr.language": "اللغة",
@@ -572,8 +572,8 @@ const ar: Dict = {
   "pr.count": "{n} معلومات",
 
   "rc.title": "هذا ما فهمته",
-  "rc.consent": "أوافق على أن تستخدم رفيقي هذه المعلومات لاقتراح رفيق وتخصيص فضائي.",
-  "rc.consentNote": "يمكنك تعديل كل شيء أو حذفه في أي وقت.",
+  "rc.consent": "أوافق على أن يحتفظ رفيقي بهذه الإجابات على هذا الجهاز لتخصيص فضائي.",
+  "rc.consentNote": "لا تغادر هذا الجهاز. تجنّب ذلك على حاسوب مشترك. يمكنك سحب موافقتك في أي وقت.",
   "rc.ok": "هذا صحيح",
   "rc.edit": "تعديل",
   "rc.needConsent": "ضع علامة في الخانة للمتابعة، أو تابع دون حفظ.",

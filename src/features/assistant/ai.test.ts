@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiHistory, staysOnDevice, type AiFacts } from "@/features/assistant/ai";
+import { staysOnDevice, type AiFacts } from "@/features/assistant/ai";
 import { initialState, nextStep, reducer } from "@/features/assistant/flow";
 
 const none: AiFacts = {
@@ -23,7 +23,6 @@ describe("free text read by Claude", () => {
     expect(nextStep(s)).toBe("name");
     expect(s.misses).toBe(0);
     expect(s.messages.slice(-2).map((m) => (m.from === "assistant" ? m.key : m.from))).toEqual(["a.ai", "a.hello"]);
-    expect(aiHistory(s.messages)).toEqual([{ student: "c'est quoi un rafiq ?", assistant: "Un étudiant plus ancien." }]);
   });
 
   it("does not overwrite an earlier answer", () => {
