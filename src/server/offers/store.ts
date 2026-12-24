@@ -6,8 +6,8 @@ import type { AdminRole } from "../auth/access";
 import { db } from "../db/client";
 import { offers } from "../db/schema";
 
-/** The roles that already read partner requests; "super" is always allowed. */
-export const OFFER_ROLES: readonly AdminRole[] = ["support", "moderator"];
+/** Same rule as /administration (desk/permissions.ts): only super administrators publish offers. */
+export const OFFER_ROLES: readonly AdminRole[] = ["super"];
 
 type Input = Omit<z.output<typeof publishOfferSchema>, "checked" | "agreed">;
 

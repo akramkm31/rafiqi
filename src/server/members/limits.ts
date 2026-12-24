@@ -5,7 +5,8 @@ import path from "node:path";
 import { withLock } from "@/server/friends/lock";
 
 /**
- * Sign-in and activation tries, kept on disk: a restart or a second server process does not reset them.
+ * Tries kept on disk: a restart or a second server process does not reset them (the host stops an idle process
+ * after five minutes and runs several at times).
  * A try is counted before the password is checked, under a lock, so parallel requests cannot slip past.
  */
 const MINUTE = 60_000, DAY = 1_440 * MINUTE;
@@ -14,14 +15,18 @@ const dir = () => path.join(process.env.RAFIQI_DATA_DIR || path.join(homedir(), 
 const file = () => path.join(dir(), "tries.json");
 const hash = (s: string) => createHash("sha256").update(s).digest("base64url");
 
-/** Per address (wide: a campus shares one), then per student number, short and long. */
-const rules = (address: string, matricule: string) => [
-  { key: hash(`a:${address}`), max: 30, window: 15 * MINUTE },
-  { key: hash(`s:${matricule}`), max: 8, window: 15 * MINUTE },
-  { key: hash(`d:${matricule}`), max: 24, window: DAY },
-];
-
-type Rule = ReturnType<typeof rules>[number];
+/**
+ * Per address (wide: a campus shares one), then per student number, short and long. A device where this student
+ * already signed in has its own allowance: a stranger guessing elsewhere cannot lock the student out of it.
+ */
+const rules = (address: string, matricule: string, device?: string) => {
+  const who = device ? `v:${device}` : matricule;
+  return [
+    { key: hash(`a:${address}`), max: 30, window: 15 * MINUTE },
+    { key: hash(`s:${who}`), max: 8, window: 15 * MINUTE },
+    { key: hash(`d:${who}`), max: 24, window: DAY },
+  ];
+};
 
 async function read(): Promise<Record<string, number[]>> {
   try {
@@ -36,6 +41,8 @@ async function save(all: Record<string, number[]>) {
   await writeFile(`${file()}.tmp`, JSON.stringify(all), { mode: 0o600 });
   await rename(`${file()}.tmp`, file());
 }
+
+type Rule = ReturnType<typeof rules>[number];
 
 /** Administration sign-in: per address, then per account whatever the address. */
 const adminRules = (address: string, account: string): Rule[] => [
@@ -65,7 +72,11 @@ function releaseAll(wanted: Rule[]) {
   });
 }
 
+export const takeTry = (address: string, matricule: string, device?: string, now = Date.now()) => takeAll(rules(address, matricule, device), now);
+export const releaseTry = (address: string, matricule: string, device?: string) => releaseAll(rules(address, matricule, device));
+/** Messages sent without an account, per address. */
+const SENDS = { desk: 30, amitie: 20 } as const;
+export const takeSendTry = (route: keyof typeof SENDS, address: string, now = Date.now()) =>
+  takeAll([{ key: hash(`send-${route}:${address}`), max: SENDS[route], window: 15 * MINUTE }], now);
 export const takeAdminTry = (address: string, account: string, now = Date.now()) => takeAll(adminRules(address, account), now);
 export const releaseAdminTry = (address: string, account: string) => releaseAll(adminRules(address, account));
-export const takeTry = (address: string, matricule: string, now = Date.now()) => takeAll(rules(address, matricule), now);
-export const releaseTry = (address: string, matricule: string) => releaseAll(rules(address, matricule));

@@ -8,10 +8,11 @@ import { isPartnerRequest, MESSAGE_MAX, OFFER_CATEGORIES } from "@/features/supp
 import { OfferPublisher } from "@/features/offers/components/OfferPublisher";
 import { answerTicket, closeTicket } from "@/features/team/actions";
 import { audit } from "@/server/audit";
+import { decide } from "@/server/auth/access";
 import { getViewer } from "@/server/auth/session";
 import { requireAccess } from "@/server/guard";
-import { offerForTicket } from "@/server/offers/store";
-import { INBOX_ROLES, setStatus, ticketForTeam } from "@/server/support/store";
+import { OFFER_ROLES, offerForTicket } from "@/server/offers/store";
+import { INBOX_ROLES, markRead, ticketForTeam } from "@/server/support/store";
 import { CATEGORY, KIND, STATUS, when } from "../labels";
 
 export const metadata = { title: "Demande — My Rafiqi", robots: { index: false, follow: false } };
@@ -33,14 +34,17 @@ async function Ticket({ params }: { params: PageProps<"/equipe/[id]">["params"] 
   const viewer = await requireAccess({ admin: INBOX_ROLES });
   const id = z.uuid().safeParse((await params).id);
   const ticket = id.success ? await ticketForTeam(viewer, id.data) : undefined;
-  if (!ticket) notFound();
+  if (!ticket) {
+    if (id.success) await audit({ actorId: viewer.id, action: "ticket.denied", targetType: "ticket", targetId: id.data });
+    notFound();
+  }
 
   // Every read of a student's message is recorded, and the student sees "read".
   await audit({ actorId: viewer.id, action: "ticket.read", targetType: "ticket", targetId: ticket.id });
-  if (ticket.status === "sent") await setStatus(ticket.id, "read");
+  if (ticket.status === "sent") await markRead(ticket.id);
   const status = ticket.status === "sent" ? "read" : ticket.status;
   // Recruitment requests are not offers: only the offer types can be published.
-  const offerType = OFFER_CATEGORIES.find((c) => c === ticket.category);
+  const offerType = decide(viewer, { admin: OFFER_ROLES }) !== "ok" ? undefined : OFFER_CATEGORIES.find((c) => c === ticket.category);
   const offer = offerType ? await offerForTicket(ticket.id) : undefined;
 
   return (

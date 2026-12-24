@@ -13,10 +13,10 @@ async function server() {
   const route = await import("@/app/api/members/route");
   const members = await import("@/server/desk/members");
   const { getStudent } = await import("./session");
-  const post = async (body: object, ip = "10.0.0.1") => {
-    const res = await route.POST(new Request("http://x.test/api/members", { method: "POST", body: JSON.stringify(body), headers: { "x-forwarded-for": ip } }));
+  const post = async (body: object, ip = "10.0.0.1", cookie = "") => {
+    const res = await route.POST(new Request("http://x.test/api/members", { method: "POST", body: JSON.stringify(body), headers: { "x-forwarded-for": ip, cookie } }));
     const set = res.headers.get("set-cookie") ?? "";
-    return { status: res.status, body: await res.json(), set, cookie: set.split(";")[0], cache: res.headers.get("cache-control") };
+    return { status: res.status, body: await res.json(), set, cookie: set.split(";")[0], device: /rafiqi_device=[^;]+/.exec(set)?.[0], cache: res.headers.get("cache-control") };
   };
   const who = (cookie: string) => getStudent(new Request("http://x.test/api/amitie", { headers: { cookie } }));
   const signOut = (cookie: string) => route.DELETE(new Request("http://x.test/api/members", { method: "DELETE", headers: { cookie } }));
@@ -37,7 +37,7 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-describe("RAF-06 student authentication", () => {
+describe("RAF-06 student authentication", { timeout: 30_000 }, () => {
   it("the date of birth signs nobody in, with or without a password set", async () => {
     const s = await server();
     const withBirth = { matricule: STUDENT.matricule, birthDate: STUDENT.birthDate };
@@ -94,6 +94,31 @@ describe("RAF-06 student authentication", () => {
     const all = await Promise.all(Array.from({ length: 40 }, (_, i) => (i % 2 ? a : b).login("a wrong password", STUDENT.matricule, `10.1.0.${i}`)));
     expect(all.filter((r) => r.status === 401)).toHaveLength(8);
     expect(all.filter((r) => r.status === 429)).toHaveLength(32);
+  });
+
+  it("a stranger's guesses do not lock the student out of a device they already used", async () => {
+    const s = await server();
+    const { device } = await s.post(s.activation(await s.members.issueActivationCode("s1")));
+    expect(device).toBeDefined();
+    for (let i = 0; i < 9; i++) await s.login("a wrong password", STUDENT.matricule, `10.2.0.${i}`);
+    expect((await s.login()).status).toBe(429); // an unknown device waits
+    const mine = await s.post({ matricule: STUDENT.matricule, password: PASSWORD }, "10.3.0.1", device);
+    expect(mine.status).toBe(200);
+    expect(mine.device).toBeUndefined(); // the same mark is kept
+  });
+
+  it("a device mark opens nothing, is limited too, and works for its own student only", async () => {
+    await writeFile(path.join(dir, "members.json"), JSON.stringify([STUDENT, { ...STUDENT, id: "s2", matricule: "OTHER2024" }]));
+    const s = await server();
+    const device = (await s.post(s.activation(await s.members.issueActivationCode("s1")))).device!;
+    expect(await s.who(device)).toBeUndefined();
+    const guess = (matricule: string, i: number, cookie: string) => s.post({ matricule, password: "a wrong password" }, `10.4.0.${i}`, cookie);
+    for (let i = 0; i < 8; i++) expect((await guess(STUDENT.matricule, i, device)).status).toBe(401);
+    expect((await guess(STUDENT.matricule, 8, device)).status).toBe(429);
+    const forged = (i: number) => `rafiqi_device=${String(i).repeat(32)}.${"0".repeat(64)}`;
+    for (let i = 0; i < 8; i++) expect((await guess("OTHER2024", 10 + i, i % 2 ? device : forged(i))).status).toBe(401);
+    expect((await guess("OTHER2024", 20, device)).status).toBe(429);
+    expect((await guess("OTHER2024", 21, forged(9))).status).toBe(429);
   });
 
   it("the limit survives a restart, and covers activation", async () => {

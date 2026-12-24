@@ -203,13 +203,29 @@ export function createRequest(b: Record<string, unknown>, student: Member) {
   });
 }
 
-/** The author, proven by the token, agrees to show a post made before consent was asked. */
-export function grantConsent(b: Record<string, unknown>) {
+/** A student removed by the administration: their posts, replies and reports go too. */
+export function forgetStudent(studentId: string) {
+  return change((all) => {
+    for (const r of all) {
+      r.acceptances = r.acceptances.filter((a) => a.by !== studentId);
+      r.reports = r.reports.filter((by) => by !== studentId);
+    }
+    all.splice(0, all.length, ...all.filter((r) => r.ownerId !== studentId));
+  });
+}
+
+/**
+ * The author, proven by the token, agrees to show a post made before consent was asked. Those posts have no known
+ * author, so only a signed-in student can put one online, and it becomes theirs.
+ */
+export function grantConsent(b: Record<string, unknown>, student: Member) {
   return change((all) => {
     const r = find(all, b.id);
     if (!owns(r, b.token)) throw new FriendsError("not_found", 404);
     if (b.consent !== true) throw new FriendsError("consent", 400);
     assertNoLeak([r.city, ...r.skills, ...r.languages, r.want, r.about]);
+    if (r.ownerId && r.ownerId !== student.id) throw new FriendsError("not_found", 404);
+    r.ownerId = student.id;
     r.consentAt ??= new Date().toISOString();
   });
 }
@@ -243,6 +259,8 @@ export async function acceptancesFor(b: Record<string, unknown>, student?: Membe
   const r = find(await sweep(), b.id);
   if (!owns(r, b.token)) throw new FriendsError("not_found", 404);
   if (student && !r.ownerId) await change((all) => { const x = find(all, r.id); x.ownerId ??= student.id; });
+  // While pickup is off, nobody is put in touch with a person who offered to meet them: neither side was checked.
+  if (r.kind === "rapide" && !PICKUP_ENABLED) return [];
   return r.acceptances.map(({ id, at, name, whatsapp, message, by }) => ({ id, at, name, whatsapp, message, student: !!by }));
 }
 

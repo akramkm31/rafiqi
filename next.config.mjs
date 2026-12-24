@@ -41,7 +41,8 @@ const nextConfig = {
   },
   experimental: {
     // Server Actions behind the host's reverse proxy.
-    serverActions: { allowedOrigins: ["rafiqi.gosto.online"] },
+    // The largest form is a team reply (2,000 characters): no action takes a file.
+    serverActions: { allowedOrigins: ["rafiqi.gosto.online"], bodySizeLimit: "100kb" },
   },
   cacheComponents: true,
   partialPrefetching: true,

@@ -7,7 +7,8 @@ import mysql from "mysql2/promise";
 function create() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set. Copy web/.env.example to web/.env.local and fill it in.");
-  return drizzle(mysql.createPool({ uri: url, connectionLimit: 5 }));
+  // Fail fast: a slow or missing database must not pile up requests (the AI then falls back to the device).
+  return drizzle(mysql.createPool({ uri: url, connectionLimit: 5, queueLimit: 100, connectTimeout: 5_000 }));
 }
 
 const cache = globalThis as unknown as { rafiqiDb?: ReturnType<typeof create> };

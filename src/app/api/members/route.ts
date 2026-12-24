@@ -1,9 +1,10 @@
 import { normalizeMatricule } from "@/lib/account";
 import { activate, checkActivation, listMembers, type Member } from "@/server/desk/members";
-import { clientIp, readJson } from "@/server/http";
+import { BodyRefused, clientIp, readJson } from "@/server/http";
+import { admit } from "@/server/intake";
 import { acceptablePassword, hashPassword, PASSWORD_MAX, verifyPassword } from "@/server/members/credentials";
 import { releaseTry, takeTry } from "@/server/members/limits";
-import { clearStudentCookie, endStudentSession, studentCookie } from "@/server/members/session";
+import { clearStudentCookie, deviceCookie, endStudentSession, knownDevice, studentCookie } from "@/server/members/session";
 
 const headers = { "Cache-Control": "no-store" };
 const fail = (error: string, status: number) => Response.json({ error }, { status, headers });
@@ -15,28 +16,33 @@ const fail = (error: string, status: number) => Response.json({ error }, { statu
  * student numbers exist. Tries are counted before anything is checked.
  */
 export async function POST(request: Request) {
-  const body = (await readJson(request, 2_000).catch(() => null)) as Record<string, unknown> | null;
+  const ip = clientIp(request);
+  if (!admit("members", ip)) return fail("limit", 429);
+  const read = await readJson(request, 2_000).catch((e: unknown) => e);
+  if (read instanceof BodyRefused) return fail("validation", read.status);
+  const body = (read instanceof Error ? null : read) as Record<string, unknown> | null;
   const { matricule: raw, password, code, birthDate } = body ?? {};
   if (typeof raw !== "string" || !raw.trim() || raw.length > 80 || typeof password !== "string" || !password || password.length > PASSWORD_MAX) return fail("validation", 400);
   const activating = code !== undefined;
   if (activating && (typeof code !== "string" || code.length > 40 || typeof birthDate !== "string")) return fail("validation", 400);
   const matricule = normalizeMatricule(raw);
   // Said before any lookup: it depends only on what was typed.
-  if (activating && !acceptablePassword(password, matricule)) return fail("password", 400);
-  const ip = clientIp(request);
+  if (activating && !acceptablePassword(password, matricule, birthDate as string)) return fail("password", 400);
   try {
-    if (!(await takeTry(ip, matricule))) return fail("limit", 429);
+    const found = (await listMembers()).find((x) => x.matricule === matricule);
+    const device = await knownDevice(request, found);
+    if (!(await takeTry(ip, matricule, device))) return fail("limit", 429);
     let m: Member | undefined;
     if (activating) {
       const checked = await checkActivation(matricule, birthDate as string, code as string);
       if (checked) m = await activate(checked, await hashPassword(password));
-    } else {
-      const found = (await listMembers()).find((x) => x.matricule === matricule);
-      if (await verifyPassword(password, found?.passwordHash)) m = found;
-    }
+    } else if (await verifyPassword(password, found?.passwordHash)) m = found;
     if (!m) return fail("unauthorized", 401);
-    await releaseTry(ip, matricule);
-    return Response.json({ member: { matricule: m.matricule, firstName: m.firstName, lastName: m.lastName } }, { headers: { ...headers, "Set-Cookie": await studentCookie(m) } });
+    await releaseTry(ip, matricule, device);
+    const response = Response.json({ member: { matricule: m.matricule, firstName: m.firstName, lastName: m.lastName } }, { headers });
+    response.headers.append("Set-Cookie", await studentCookie(m));
+    if (!device) response.headers.append("Set-Cookie", await deviceCookie(m));
+    return response;
   } catch (e) {
     console.error("members:", e);
     return fail("server", 500);

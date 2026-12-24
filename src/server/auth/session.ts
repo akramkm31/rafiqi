@@ -10,7 +10,7 @@ import { newSessionToken, sha256 } from "./codes";
 const COOKIE = "rq_session";
 const LIFETIME_MS = 30 * 24 * 60 * 60_000;
 
-/** Call only from a Server Action or Route Handler (it sets a cookie). */
+/** Database sessions, for the team inbox only: students use members/session.ts. Call from a Server Action or Route Handler (it sets a cookie). */
 export async function createSession(userId: string, deviceLabel?: string, { secondFactor = false, lifetimeMs = LIFETIME_MS } = {}) {
   const token = newSessionToken();
   const expiresAt = new Date(Date.now() + lifetimeMs);

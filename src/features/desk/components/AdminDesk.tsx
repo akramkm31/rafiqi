@@ -9,9 +9,13 @@ import type { StoredOffer } from "@/server/desk/offers";
 import type { AdminTicket, Announcement } from "@/server/desk/store";
 import type { PublicRequest } from "@/server/friends/store";
 import type { AdminMember } from "@/server/desk/members";
+import type { LogEntry } from "@/server/desk/audit-log";
+import type { DeskRole, Permission } from "@/server/desk/permissions";
 
-type Data = { offers: StoredOffer[]; members: AdminMember[]; tickets: AdminTicket[]; announcements: Announcement[]; requests: (PublicRequest & { date: string; visible: boolean; reports: number; reviewed: boolean; hidden: boolean })[] };
-type Tab = "tickets" | "members" | "announcements" | "rafiq";
+type Me = { id: string; role: DeskRole; permissions: Permission[] };
+type Data = { me: Me; offers: StoredOffer[]; members: AdminMember[]; tickets: AdminTicket[]; announcements: Announcement[]; requests: (PublicRequest & { date: string; visible: boolean; reports: number; reviewed: boolean; hidden: boolean })[] };
+type Tab = "tickets" | "members" | "announcements" | "rafiq" | "journal";
+const ROLE: Record<DeskRole, string> = { super_admin: "Super admin", moderator: "Modération", support: "Support" };
 type Act = (body: Record<string, unknown>) => Promise<boolean>;
 
 const CAT: Record<string, string> = {
@@ -78,7 +82,7 @@ function Lock({ onOpen }: { onOpen: () => Promise<void> }) {
     setBusy(false);
     if (s === 200) return void onOpen();
     setOtp("");
-    setError(s === 401 ? "Identifiant, code personnel ou code de vérification incorrect." : s === 429 ? "Trop d'essais. Réessaie dans 15 minutes." : s === 503 ? "Connexion désactivée : aucun compte administrateur n'est configuré sur le serveur." : "Le serveur ne répond pas. Réessaie.");
+    setError(s === 401 ? "Identifiant, code personnel ou code de vérification incorrect." : s === 403 ? "Ce compte n'a pas encore de rôle : demande à la personne qui gère le serveur." : s === 429 ? "Trop d'essais. Réessaie dans 15 minutes." : s === 503 ? "Connexion désactivée : aucun compte administrateur n'est configuré sur le serveur." : "Le serveur ne répond pas. Réessaie.");
   };
   return (
     <main className="grid min-h-dvh place-items-center bg-linear-to-b from-[#eef8fa] to-[#fefefe] p-4">
@@ -105,42 +109,48 @@ function Dashboard({ data, reload }: { data: Data; reload: () => Promise<void> }
   const act = useCallback<Act>(async (body) => {
     setError("");
     const s = await call(body);
-    if (s !== 200) setError(s === 401 ? "Session expirée. Recharge la page et reconnecte-toi." : "L'action n'a pas abouti. Réessaie.");
+    if (s !== 200) setError(s === 401 ? "Session expirée. Recharge la page et reconnecte-toi." : s === 403 ? "Ton rôle ne permet pas cette action." : "L'action n'a pas abouti. Réessaie.");
     await reload();
     return s === 200;
   }, [reload]);
   const fresh = data.tickets.filter((t) => t.status === "sent").length;
-  const tabs: { id: Tab; label: string; n: number }[] = [
-    { id: "tickets", label: "Réclamations et demandes", n: fresh },
-    { id: "members", label: "Étudiants", n: data.members.length },
-    { id: "announcements", label: "Annonces", n: data.announcements.length },
-    { id: "rafiq", label: "Mon Rafiqi", n: data.requests.length },
+  // The server already sends only what the role may see; this only avoids showing empty or refused screens.
+  const may = (p: Permission) => data.me.permissions.includes(p);
+  const all: { id: Tab; label: string; n?: number; needs: Permission }[] = [
+    { id: "tickets", label: "Réclamations et demandes", n: fresh, needs: "tickets.read" },
+    { id: "members", label: "Étudiants", n: data.members.length, needs: "members.manage" },
+    { id: "announcements", label: "Annonces", n: data.announcements.length, needs: "announcements.manage" },
+    { id: "rafiq", label: "Mon Rafiqi", n: data.requests.length, needs: "publications.moderate" },
+    { id: "journal", label: "Journal", needs: "audit.read" },
   ];
+  const tabs = all.filter((t) => may(t.needs));
   return (
     <div className="min-h-dvh bg-ink-50">
       <header className="sticky top-0 z-20 border-b border-ink-100 bg-white">
         <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex items-center gap-3"><Wordmark width={96} /><span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-700">Administration</span></div>
+          <div className="flex items-center gap-3"><Wordmark width={96} /><span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-700">Administration</span><span className="hidden text-sm text-ink-500 sm:inline">{data.me.id} · {ROLE[data.me.role]}</span></div>
           <button type="button" className={btnGhost} onClick={async () => { await call({ op: "logout" }); await reload(); }}>Se déconnecter</button>
         </div>
         <nav className="mx-auto flex max-w-[1280px] gap-1 overflow-x-auto px-4 pb-2 sm:px-6">
           {tabs.map((t) => (
             <button key={t.id} type="button" aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}
               className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold ${tab === t.id ? "bg-ink-900 text-white" : "text-ink-700 hover:bg-ink-50"}`}>
-              {t.label}<span className={`rounded-full px-2 text-xs ${tab === t.id ? "bg-white/20" : "bg-ink-100"}`}>{t.n}</span>
+              {t.label}{t.n !== undefined && <span className={`rounded-full px-2 text-xs ${tab === t.id ? "bg-white/20" : "bg-ink-100"}`}>{t.n}</span>}
             </button>
           ))}
         </nav>
       </header>
       <main className="mx-auto max-w-[1280px] p-4 sm:p-6">
         {error && <p role="alert" className="mb-4 rounded-2xl bg-danger-100 px-4 py-3 text-sm font-semibold text-danger-600">{error}</p>}
-        {tab === "tickets" ? <Tickets tickets={data.tickets} offers={data.offers} act={act} /> : tab === "members" ? <Members items={data.members} act={act} reload={reload} /> : tab === "announcements" ? <News items={data.announcements} act={act} /> : <Rafiq items={data.requests} act={act} />}
+        {tab === "tickets" ? <Tickets tickets={data.tickets} offers={data.offers} act={act} may={may} /> : tab === "members" ? <Members items={data.members} act={act} reload={reload} /> : tab === "announcements" ? <News items={data.announcements} act={act} /> : tab === "rafiq" ? <Rafiq items={data.requests} act={act} canDelete={may("records.delete")} /> : <Journal />}
       </main>
     </div>
   );
 }
 
-function Tickets({ tickets, offers, act }: { tickets: AdminTicket[]; offers: StoredOffer[]; act: Act }) {
+type May = (p: Permission) => boolean;
+
+function Tickets({ tickets, offers, act, may }: { tickets: AdminTicket[]; offers: StoredOffer[]; act: Act; may: May }) {
   const [status, setStatus] = useState<TicketStatus | "open">("open");
   const [cat, setCat] = useState("");
   const [query, setQuery] = useState("");
@@ -189,13 +199,13 @@ function Tickets({ tickets, offers, act }: { tickets: AdminTicket[]; offers: Sto
             </ul>
           )}
         </section>
-        {open ? <Detail key={open.id} t={open} offer={offers.find((o) => o.ticketId === open.id)} act={act} close={() => setOpenId(null)} /> : <p className="hidden rounded-[28px] border border-dashed border-ink-300 p-10 text-center text-ink-500 lg:block">Choisis une demande pour la lire et répondre.</p>}
+        {open ? <Detail key={open.id} t={open} offer={offers.find((o) => o.ticketId === open.id)} act={act} may={may} close={() => setOpenId(null)} /> : <p className="hidden rounded-[28px] border border-dashed border-ink-300 p-10 text-center text-ink-500 lg:block">Choisis une demande pour la lire et répondre.</p>}
       </div>
     </div>
   );
 }
 
-function Detail({ t, offer, act, close }: { t: AdminTicket; offer?: StoredOffer; act: Act; close: () => void }) {
+function Detail({ t, offer, act, may, close }: { t: AdminTicket; offer?: StoredOffer; act: Act; may: May; close: () => void }) {
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
   const send = async (e: React.FormEvent) => {
@@ -228,7 +238,7 @@ function Detail({ t, offer, act, close }: { t: AdminTicket; offer?: StoredOffer;
           </li>
         ))}
       </ul>
-      {(OFFER_CATEGORIES as readonly string[]).includes(t.category) && <PublishOffer t={t} offer={offer} act={act} />}
+      {may("offers.manage") && (OFFER_CATEGORIES as readonly string[]).includes(t.category) && <PublishOffer t={t} offer={offer} act={act} />}
       {isPartnerRequest(t.category) && <p role="note" className="mt-5 rounded-2xl bg-sun-100 p-4 text-sm font-semibold">Cette personne ne voit pas les réponses dans l&apos;app : contacte-la directement{t.contact ? ` (${t.contact})` : ""}.</p>}
       <form onSubmit={send} className="mt-5 space-y-3">
         <label htmlFor="adm-reply" className="block font-semibold">Ta réponse</label>
@@ -236,7 +246,7 @@ function Detail({ t, offer, act, close }: { t: AdminTicket; offer?: StoredOffer;
         <div className="flex flex-wrap items-center gap-2">
           <button type="submit" className={btnPrimary} disabled={busy || !reply.trim()}>Envoyer la réponse</button>
           {t.status !== "closed" && <button type="button" className={btnSecondary} onClick={() => void act({ op: "status", id: t.id, status: "closed" })}>Marquer résolu</button>}
-          <button type="button" className={`${btnGhost} ms-auto !text-danger-600`} onClick={() => { if (window.confirm("Supprimer définitivement cette demande et ses messages ?")) void act({ op: "delete", id: t.id }).then((ok) => { if (ok) close(); }); }}>Supprimer</button>
+          {may("records.delete") && <button type="button" className={`${btnGhost} ms-auto !text-danger-600`} onClick={() => { if (window.confirm("Supprimer définitivement cette demande et ses messages ?")) void act({ op: "delete", id: t.id }).then((ok) => { if (ok) close(); }); }}>Supprimer</button>}
         </div>
       </form>
     </section>
@@ -355,7 +365,7 @@ function Members({ items, act, reload }: { items: AdminMember[]; act: Act; reloa
             </div>
             <div className="flex flex-wrap items-center gap-1">
               <button type="button" className={btnGhost} onClick={() => void issue(m)}>{m.active ? "Réinitialiser l'accès" : "Code d'activation"}</button>
-            <button type="button" className={`${btnGhost} !text-danger-600`} onClick={() => { if (window.confirm("Retirer cet étudiant ?")) void act({ op: "memberRemove", id: m.id }); }}>Retirer</button>
+            <button type="button" className={`${btnGhost} !text-danger-600`} onClick={() => { if (window.confirm("Retirer cet étudiant ? Ses demandes et réponses dans Mon Rafiqi seront aussi supprimées.")) void act({ op: "memberRemove", id: m.id }); }}>Retirer</button>
             </div>
             {issued?.id === m.id && (issued.code
               ? <p role="status" className="w-full rounded-xl bg-sun-100 px-3 py-2 text-sm font-semibold">Code : <span className="select-all font-mono text-lg tracking-widest" dir="ltr">{issued.code}</span>. Valable 14 jours, une seule fois. Note-le maintenant, il ne sera plus affiché.</p>
@@ -367,7 +377,7 @@ function Members({ items, act, reload }: { items: AdminMember[]; act: Act; reloa
   );
 }
 
-function Rafiq({ items, act }: { items: Data["requests"]; act: Act }) {
+function Rafiq({ items, act, canDelete }: { items: Data["requests"]; act: Act; canDelete: boolean }) {
   if (items.length === 0) return <p className="rounded-[28px] bg-white p-10 text-center text-ink-500 shadow-e2">Aucune demande publiée dans Mon Rafiqi.</p>;
   return (
     <ul className="grid gap-4 md:grid-cols-2">
@@ -381,9 +391,46 @@ function Rafiq({ items, act }: { items: Data["requests"]; act: Act }) {
           <p className="mt-2 text-sm font-semibold">{r.accepted} réponse(s){r.reports ? ` · ${r.reports} signalement(s)` : ""}{r.hidden ? " · masquée" : ""}{r.visible ? "" : " · en attente du consentement"}</p>
           {(r.hidden || (r.reports > 0 && !r.reviewed)) && <button type="button" className={`${btnGhost} -ms-3 mt-1`} onClick={() => void act({ op: "keepRequest", id: r.id })}>{r.hidden ? "Remettre en ligne" : "Garder en ligne"}</button>}
           {!r.hidden && <button type="button" className={`${btnGhost} -ms-3 mt-1`} onClick={() => void act({ op: "hideRequest", id: r.id })}>Masquer</button>}
-          <button type="button" className={`${btnGhost} -ms-3 mt-1 !text-danger-600`} onClick={() => { if (window.confirm("Supprimer définitivement cette publication ?")) void act({ op: "removeRequest", id: r.id }); }}>Supprimer</button>
+          {canDelete && <button type="button" className={`${btnGhost} -ms-3 mt-1 !text-danger-600`} onClick={() => { if (window.confirm("Supprimer définitivement cette publication ?")) void act({ op: "removeRequest", id: r.id }); }}>Supprimer</button>}
         </li>
       ))}
     </ul>
+  );
+}
+
+const OUTCOME = { allowed: "Autorisé", ok: "Réussi", denied: "Refusé", failed: "Échec" };
+
+function Journal() {
+  const [log, setLog] = useState<{ intact: boolean; entries: LogEntry[] } | "offline">();
+  useEffect(() => {
+    let live = true;
+    fetch("/api/desk/admin?view=journal", { cache: "no-store" })
+      .then(async (r) => { if (!r.ok) throw new Error(`journal ${r.status}`); const body = await r.json(); if (live) setLog(body); })
+      .catch((e) => { console.error(e); if (live) setLog("offline"); });
+    return () => { live = false; };
+  }, []);
+  if (!log) return <p aria-busy="true" className="p-4 text-ink-500">Chargement…</p>;
+  if (log === "offline") return <p role="alert" className="rounded-[28px] bg-white p-6 shadow-e2">Le journal n&apos;a pas pu être lu.</p>;
+  return (
+    <section className="space-y-3 rounded-[28px] bg-white p-5 shadow-e2">
+      <h2 className="font-display text-xl font-semibold">Journal d&apos;administration</h2>
+      <p role="status" className={`rounded-xl px-3 py-2 text-sm font-semibold ${log.intact ? "bg-success-100 text-success-600" : "bg-danger-100 text-danger-600"}`}>{log.intact ? "Aucune modification détectée." : "Attention : le journal a été modifié en dehors de l'application."}</p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-start text-sm">
+          <thead><tr className="text-xs text-ink-500">{["Date", "Compte", "Action", "Résultat", "Cible"].map((h) => <th key={h} className="p-2 text-start font-bold">{h}</th>)}</tr></thead>
+          <tbody>
+            {log.entries.map((e, i) => (
+              <tr key={i} className="border-t border-ink-100">
+                <td className="whitespace-nowrap p-2">{when(e.at)}</td>
+                <td className="p-2">{e.admin ?? "—"}</td>
+                <td className="p-2">{e.action}</td>
+                <td className={`p-2 font-semibold ${e.outcome === "denied" || e.outcome === "failed" ? "text-danger-600" : ""}`}>{OUTCOME[e.outcome] ?? "—"}</td>
+                <td className="p-2 font-mono text-xs" dir="ltr">{e.target?.slice(0, 8) ?? ""}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }

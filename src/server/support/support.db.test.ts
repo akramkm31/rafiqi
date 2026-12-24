@@ -1,17 +1,17 @@
 /* Help requests and the team inbox against a real, disposable database (TEST_DATABASE_URL).
    Creates its own rows and removes them afterwards. */
 import { execFileSync } from "node:child_process";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/mysql2/migrator";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { myTickets, replyToTicket, sendTicket } from "@/features/support/actions";
 import type { Receipt } from "@/features/support/schema";
-import { answerTicket, closeTicket, teamSignIn } from "@/features/team/actions";
+import { answerTicket, closeTicket, publishOfferAction, teamSignIn } from "@/features/team/actions";
 import { codeAt, STEP_SECONDS } from "../auth/totp";
 import { getViewer } from "../auth/session";
 import { db } from "../db/client";
-import { auditLog, tickets, users } from "../db/schema";
-import { inbox, ticketForTeam } from "./store";
+import { auditLog, loginAttempts, tickets, users } from "../db/schema";
+import { addStudentReply, addTeamReply, inbox, ticketForTeam } from "./store";
 
 const next = vi.hoisted(() => ({ jar: new Map<string, string>(), ip: "" }));
 vi.mock("next/headers", () => ({
@@ -72,6 +72,7 @@ async function send(input: Parameters<typeof sendTicket>[0]) {
 describe.skipIf(!url)("help requests and team inbox against a real database", () => {
   beforeAll(async () => {
     await migrate(db(), { migrationsFolder: "src/server/db/migrations" });
+    await db().delete(loginAttempts); // the send limit of an earlier run
   });
 
   afterAll(async () => {
@@ -139,6 +140,56 @@ describe.skipIf(!url)("help requests and team inbox against a real database", ()
 
     await expect(signIn(moderator)).rejects.toThrow("redirect:/equipe");
     expect((await inbox((await getViewer())!, false)).map((t) => t.id)).toContain(receipt.id);
+  });
+
+  it("keeps health matters to moderators too, whatever category they were sent under", async () => {
+    const health = await send({ kind: "help", category: "health", message: "Un rendez-vous", lang: "fr" });
+    const worded = await send({ kind: "help", category: "other", message: "Je suis enceinte", lang: "fr" });
+    const support = addMember(`SUP3-${run}`, "support");
+
+    await expect(signIn(support)).rejects.toThrow("redirect:/equipe");
+    const viewer = (await getViewer())!;
+    const listed = (await inbox(viewer, false)).map((t) => t.id);
+    for (const { id } of [health, worded]) {
+      expect(listed).not.toContain(id);
+      expect(await ticketForTeam(viewer, id)).toBeUndefined();
+      await expect(closeTicket(form({ id }))).rejects.toThrow("not allowed");
+    }
+  });
+
+  it("checks the right again inside the change: a request that became confidential is not touched", async () => {
+    const receipt = await send({ kind: "help", category: "housing", message: "Ma chambre", lang: "fr" });
+    const support = addMember(`SUP4-${run}`, "support");
+    await expect(signIn(support)).rejects.toThrow("redirect:/equipe");
+    const viewer = (await getViewer())!;
+    expect(await ticketForTeam(viewer, receipt.id)).toBeDefined();
+    await addStudentReply(receipt, "Le gardien me harcèle");
+    expect(await addTeamReply(viewer, receipt.id, "vu trop tard")).toBe(false);
+    expect((await myTickets([receipt]))[0].thread).toHaveLength(2);
+  });
+
+  it("undoes the change when its line cannot be written to the audit log", async () => {
+    const receipt = await send({ kind: "help", category: "housing", message: "Ma chambre", lang: "fr" });
+    const support = addMember(`SUP5-${run}`, "support");
+    await expect(signIn(support)).rejects.toThrow("redirect:/equipe");
+    await db().execute(sql`rename table audit_log to audit_log_away`);
+    try {
+      await expect(answerTicket(form({ id: receipt.id, message: "sans trace" }))).rejects.toThrow();
+    } finally {
+      await db().execute(sql`rename table audit_log_away to audit_log`);
+    }
+    expect((await myTickets([receipt]))[0]).toMatchObject({ status: "sent", thread: [{ fromTeam: false }] });
+  });
+
+  it("keeps publishing offers to super administrators, as in /administration", async () => {
+    const receipt = await send({ kind: "help", category: "offer_housing", message: "Une chambre à louer", name: "Agence", contact: "0550 12 34 56", lang: "fr" });
+    const offer = { ticketId: receipt.id, category: "offer_housing", title: "Chambre", description: "Une chambre près du campus.", city: "Oran", price: "", contact: "0550 12 34 56", checked: "on", agreed: "on" };
+    for (const [id, role] of [[`SUP6-${run}`, "support"], [`MOD2-${run}`, "moderator"]]) {
+      await expect(signIn(addMember(id, role))).rejects.toThrow("redirect:/equipe");
+      await expect(publishOfferAction(form(offer))).rejects.toThrow("notFound");
+    }
+    await expect(signIn(addMember(`BOSS-${run}`, "super"))).rejects.toThrow("redirect:/equipe");
+    await publishOfferAction(form(offer));
   });
 
   it("refuses team actions without a session", async () => {

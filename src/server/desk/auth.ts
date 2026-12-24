@@ -1,16 +1,20 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { access, appendFile, mkdir, readdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { access, mkdir, readdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { hashCode, verifyCode } from "../auth/codes";
+import { createLimiter } from "../limit";
 import { matchStep } from "../auth/totp";
+import { appendEntry, readLog, type LogEntry } from "./audit-log";
+import { isDeskRole, type DeskRole } from "./permissions";
 
 /**
  * Administration access: one account per person, personal code plus authenticator code.
  * Accounts are only in the server variable RAFIQI_ADMINS (`npm run admin:add`), never in the code.
  * Without a valid value nobody can sign in. Removing or changing an account ends its sessions.
+ * An account without a known `role` gets no access at all (see ./permissions.ts).
  */
-interface Account { id: string; password: string; totp: string }
+interface Account { id: string; password: string; totp: string; role?: string }
 
 const valid = (a: Partial<Account> | null) =>
   /^[a-z0-9_-]{3,40}$/.test(String(a?.id)) && /^[0-9a-f]{32}:[0-9a-f]{64}$/.test(String(a?.password)) && /^[A-Z2-7]{32,64}$/.test(String(a?.totp));
@@ -45,7 +49,7 @@ function getSecret() {
   })().catch((e) => { secret = undefined; throw e; }));
 }
 
-const sign = async (value: string, a: Account) => createHmac("sha256", await getSecret()).update(`${value}.${a.password}.${a.totp}`).digest();
+const sign = async (value: string, a: Account) => createHmac("sha256", await getSecret()).update(`${value}.${a.password}.${a.totp}.${a.role}`).digest();
 
 /** False when the marker was already there. Exclusive creation holds even between two server processes. */
 async function mark(name: string) {
@@ -98,31 +102,54 @@ export async function sessionCookie(id: string) {
   return `${COOKIE}=${value}.${(await sign(value, account)).toString("hex")}; Max-Age=${HOURS * 3600}; ${attrs()}`;
 }
 
+export const roleOf = (id: string): DeskRole | undefined => {
+  const role = accounts().find((a) => a.id === id)?.role;
+  return isDeskRole(role) ? role : undefined;
+};
+
 export const clearCookie = () => `${COOKIE}=; Max-Age=0; ${attrs()}`;
 
-export async function isAdmin(request: Request) {
+export async function getSession(request: Request): Promise<{ id: string; role: DeskRole } | undefined> {
   const c = readCookie(request);
-  if (!c || Number(c.exp) < Date.now()) return false;
+  if (!c || Number(c.exp) < Date.now()) return undefined;
   const account = accounts().find((a) => a.id === c.id);
-  if (!account || !timingSafeEqual(Buffer.from(c.mac, "hex"), await sign(`${c.exp}.${c.sid}.${c.id}`, account))) return false;
+  if (!account || !isDeskRole(account.role) || !timingSafeEqual(Buffer.from(c.mac, "hex"), await sign(`${c.exp}.${c.sid}.${c.id}`, account))) return undefined;
   try {
     await access(path.join(usedDir(), `out-${c.sid}`));
-    return false;
+    return undefined;
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return true;
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return { id: account.id, role: account.role };
     throw e;
   }
 }
 
+export const isAdmin = async (request: Request) => !!(await getSession(request));
+
 /** Ends this session on the server too, so a copied cookie stops working. */
 export async function endSession(request: Request) {
   const c = readCookie(request);
-  if (c && (await isAdmin(request))) await mark(`out-${c.sid}`);
+  if (c && (await getSession(request))) await mark(`out-${c.sid}`);
 }
 
-/** One line per administration action. Never the content of a message, a student's name or a code. */
-export async function logAdmin(request: Request, ip: string, action: string, target?: string, who?: string) {
+/** One line per administration event. Never the content of a message, a student's name or a code. */
+export async function logAdmin(request: Request, ip: string, entry: Pick<LogEntry, "action" | "outcome" | "target" | "meta"> & { who?: string }) {
   const c = readCookie(request);
+  const session = await getSession(request);
+  const { who, target, ...rest } = entry;
+  const admin = who ?? session?.id;
   await mkdir(dataDir(), { recursive: true });
-  await appendFile(path.join(dataDir(), "desk-audit.log"), `${JSON.stringify({ at: new Date().toISOString(), ip, admin: who ?? c?.id, session: c?.sid.slice(0, 8), action, target })}\n`, { mode: 0o600 });
+  await appendEntry(dataDir(), await getSecret(), { at: new Date().toISOString(), ip: ip.slice(0, 64), admin, role: admin ? roleOf(admin) : undefined, session: admin ? c?.sid.slice(0, 8) : undefined, target: target?.slice(0, 64), ...rest });
 }
+
+const views = createLimiter(1, 15 * 60_000);
+/**
+ * The open screen asks again every 30 seconds. A read is logged when the session sees something new
+ * (`seen` identifies the data), and at least every 15 minutes while the screen stays open.
+ */
+export async function logRead(request: Request, ip: string, seen: string, meta: LogEntry["meta"]) {
+  const key = createHash("sha256").update(`${readCookie(request)?.sid}|${seen}`).digest("base64url");
+  if (!views.take(key)) return;
+  await logAdmin(request, ip, { action: "read", outcome: "ok", meta }).catch((e) => { views.release(key); throw e; });
+}
+/** For super administrators only: the route checks the permission. */
+export const adminLog = async () => readLog(dataDir(), await getSecret());

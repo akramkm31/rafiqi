@@ -12,6 +12,7 @@
 
 # testing
 /coverage
+/.vitest/
 
 # OCR files copied by scripts/copy-ocr.mjs
 /public/ocr/

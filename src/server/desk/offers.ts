@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { OFFER_DAYS, publishOfferSchema, type OfferView } from "@/features/offers/schema";
 import { DeskError } from "@/server/desk/store";
+import { withLock } from "@/server/friends/lock";
 
 /** Partner offers published from the administration. Same storage as the requests they come from. */
 export interface StoredOffer extends OfferView { ticketId: string; recheckAt: string }
@@ -20,17 +21,14 @@ export async function listStoredOffers(): Promise<StoredOffer[]> {
   }
 }
 
-let queue: Promise<unknown> = Promise.resolve();
+/** One change at a time, also between server processes. */
 function change(fn: (all: StoredOffer[]) => void): Promise<void> {
-  const run = queue.then(async () => {
+  return withLock(path.join(dir(), "offers-lock"), async () => {
     const all = await listStoredOffers();
     fn(all);
-    await mkdir(dir(), { recursive: true });
     await writeFile(`${file()}.tmp`, JSON.stringify(all), { mode: 0o600 });
     await rename(`${file()}.tmp`, file());
   });
-  queue = run.catch(() => {});
-  return run;
 }
 
 /** Publishes the offer of a request, or replaces and renews the one already made from it. */

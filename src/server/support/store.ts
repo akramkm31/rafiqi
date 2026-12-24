@@ -5,7 +5,8 @@ import type { newTicketSchema, Receipt, TicketKind, TicketStatus, TicketView } f
 import type { AdminRole, Viewer } from "../auth/access";
 import { newSessionToken, sha256 } from "../auth/codes";
 import { db } from "../db/client";
-import { ticketMessages, tickets } from "../db/schema";
+import { auditLog, ticketMessages, tickets } from "../db/schema";
+import { isConfidential } from "../desk/permissions";
 
 /** Which team roles may read each kind. Harassment reports are restricted further than the rest. */
 const READERS: Record<TicketKind, readonly AdminRole[]> = {
@@ -16,6 +17,8 @@ const READERS: Record<TicketKind, readonly AdminRole[]> = {
 export const INBOX_ROLES: readonly AdminRole[] = ["support", "moderator", "editor"];
 export const readableKinds = (viewer: Viewer) =>
   (Object.keys(READERS) as TicketKind[]).filter((k) => viewer.roles.some((r) => r === "super" || (READERS[k] as readonly string[]).includes(r)));
+/** Same rule as /administration: health, safety, harassment and discrimination stay with moderators. */
+const readsConfidential = (viewer: Viewer) => viewer.roles.some((r) => r === "super" || r === "moderator");
 
 export async function createTicket(input: z.output<typeof newTicketSchema>): Promise<Receipt> {
   const token = newSessionToken();
@@ -34,9 +37,10 @@ export async function createTicket(input: z.output<typeof newTicketSchema>): Pro
   });
 }
 
-async function threads(ids: string[]) {
+type Reader = Pick<ReturnType<typeof db>, "select">;
+async function threads(ids: string[], from: Reader = db()) {
   const rows = ids.length
-    ? await db().select().from(ticketMessages).where(inArray(ticketMessages.ticketId, ids)).orderBy(asc(ticketMessages.createdAt))
+    ? await from.select().from(ticketMessages).where(inArray(ticketMessages.ticketId, ids)).orderBy(asc(ticketMessages.createdAt))
     : [];
   return (id: string) => rows.filter((m) => m.ticketId === id).map((m) => ({ fromTeam: m.fromTeam, body: m.body, at: m.createdAt.toISOString() }));
 }
@@ -67,25 +71,54 @@ export async function addStudentReply(receipt: Receipt, body: string): Promise<b
 export async function inbox(viewer: Viewer, showClosed: boolean) {
   const kinds = readableKinds(viewer);
   if (!kinds.length) return [];
-  return db().select().from(tickets)
+  const rows = await db().select().from(tickets)
     .where(and(inArray(tickets.kind, kinds), showClosed ? eq(tickets.status, "closed") : ne(tickets.status, "closed")))
     .orderBy(desc(tickets.urgent), asc(tickets.createdAt))
     .limit(200);
+  if (readsConfidential(viewer)) return rows;
+  const thread = await threads(rows.map((t) => t.id));
+  return rows.filter((t) => !isConfidential({ ...t, thread: thread(t.id) }));
+}
+
+type Row = typeof tickets.$inferSelect;
+async function visible(viewer: Viewer, ticket: Row | undefined, from?: Reader) {
+  if (!ticket || !readableKinds(viewer).includes(ticket.kind)) return undefined;
+  const full = { ...ticket, thread: (await threads([ticket.id], from))(ticket.id) };
+  return readsConfidential(viewer) || !isConfidential(full) ? full : undefined;
 }
 
 export async function ticketForTeam(viewer: Viewer, id: string) {
   const [ticket] = await db().select().from(tickets).where(eq(tickets.id, id)).limit(1);
-  if (!ticket || !readableKinds(viewer).includes(ticket.kind)) return undefined;
-  return { ...ticket, thread: (await threads([id]))(id) };
+  return visible(viewer, ticket);
 }
 
-export async function setStatus(id: string, status: TicketStatus) {
-  await db().update(tickets).set({ status }).where(eq(tickets.id, id));
+/** Only from "sent": an answer given meanwhile is not undone. */
+export async function markRead(id: string) {
+  await db().update(tickets).set({ status: "read" }).where(and(eq(tickets.id, id), eq(tickets.status, "sent")));
 }
 
-export async function addTeamReply(ticketId: string, authorId: string, body: string) {
-  await db().transaction(async (tx) => {
-    await tx.insert(ticketMessages).values({ ticketId, fromTeam: true, authorId, body });
-    await tx.update(tickets).set({ status: "answered" }).where(eq(tickets.id, ticketId));
+type Tx = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
+/**
+ * The right to see the request, the change and its line in the audit log, all or nothing. The request is locked
+ * first, so a message that makes it confidential cannot arrive between the check and the change.
+ * False, and nothing changed, when this person may not see it.
+ */
+function changeTicket(viewer: Viewer, id: string, action: string, work: (tx: Tx) => Promise<unknown>): Promise<boolean> {
+  // Read committed: the messages are read as they are once the lock is held.
+  return db().transaction(async (tx) => {
+    const [ticket] = await tx.select().from(tickets).where(eq(tickets.id, id)).limit(1).for("update");
+    if (!(await visible(viewer, ticket, tx))) return false;
+    await work(tx);
+    await tx.insert(auditLog).values({ actorId: viewer.id, action, targetType: "ticket", targetId: id });
+    return true;
+  }, { isolationLevel: "read committed" });
+}
+
+export const setTeamStatus = (viewer: Viewer, id: string, status: TicketStatus) =>
+  changeTicket(viewer, id, `ticket.${status}`, (tx) => tx.update(tickets).set({ status }).where(eq(tickets.id, id)));
+
+export const addTeamReply = (viewer: Viewer, id: string, body: string) =>
+  changeTicket(viewer, id, "ticket.answer", async (tx) => {
+    await tx.insert(ticketMessages).values({ ticketId: id, fromTeam: true, authorId: viewer.id, body });
+    await tx.update(tickets).set({ status: "answered" }).where(eq(tickets.id, id));
   });
-}

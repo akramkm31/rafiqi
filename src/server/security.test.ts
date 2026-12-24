@@ -67,7 +67,7 @@ it("admin: individual account, second factor, closed without configuration, sess
   vi.stubEnv("RAFIQI_ADMINS", JSON.stringify([{ id: "amel", password }])); // no second factor
   expect((await login()).status).toBe(503);
 
-  const config = JSON.stringify([{ id: "amel", password, totp }]);
+  const config = JSON.stringify([{ id: "amel", password, totp, role: "super_admin" }]);
   vi.stubEnv("RAFIQI_ADMINS", config);
   expect((await login({ password: "wrong" })).status).toBe(401);
   expect((await login({ otp: "" })).status).toBe(401);
@@ -84,7 +84,7 @@ it("admin: individual account, second factor, closed without configuration, sess
   expect(await get(b)).toBe(200);
   expect(await get(b.replace(".amel.", ".other."))).toBe(401);
 
-  vi.stubEnv("RAFIQI_ADMINS", JSON.stringify([{ id: "amel", password: await hashCode("NEWCODE"), totp }]));
+  vi.stubEnv("RAFIQI_ADMINS", JSON.stringify([{ id: "amel", password: await hashCode("NEWCODE"), totp, role: "super_admin" }]));
   expect(await get(b)).toBe(401); // a changed code ends the session
   vi.stubEnv("RAFIQI_ADMINS", "");
   expect(await get(b)).toBe(401);
@@ -105,13 +105,6 @@ it("limiter: a full table never lifts a recent lock", async () => {
   expect(l.take("b", 4)).toBe(false);
   expect(l.take("b", 2000)).toBe(true);
 });
-it("AI budgets: one address cannot use the whole day, cards are counted apart", async () => {
-  const { chatBudget, cardBudget } = await import("@/server/assistant/rateLimit");
-  let n = 0;
-  for (let i = 0; i < 3000; i++) if (chatBudget.client("one", i * 20_000)) n++;
-  expect(n).toBe(400);
-  expect(cardBudget.client("one")).toBe(true);
-});
 it("members: parallel guesses cannot pass the limit", async () => {
   const { hashPassword } = await import("@/server/members/credentials");
   writeFileSync(file("members.json"), JSON.stringify([{ id: "1", matricule: "TEST1234", birthDate: "2005-03-04", firstName: "A", passwordHash: await hashPassword("the right password") }]));
@@ -121,25 +114,27 @@ it("members: parallel guesses cannot pass the limit", async () => {
   const all = await Promise.all(Array.from({ length: 100 }, () => guess("a wrong password")));
   expect(all.filter((r) => r.status === 401)).toHaveLength(8);
 });
-it("card and chat: a refused request is never read, and junk does not use everyone's budget", async () => {
+it("card and chat: over the quota, or without the quota database, nothing is read or sent", async () => {
   vi.stubEnv("ANTHROPIC_API_KEY", "test-only");
-  const { cardBudget } = await import("@/server/assistant/rateLimit");
-  const total = vi.spyOn(cardBudget, "total");
+  const quota = vi.spyOn(await import("@/server/assistant/rateLimit"), "takeClientQuota");
+  const budget = vi.spyOn(await import("@/server/assistant/budget"), "withBudget");
+  vi.spyOn(console, "error").mockImplementation(() => {});
   for (const path of ["card", "assistant"] as const) {
     const { POST } = path === "card" ? await import("@/app/api/card/route") : await import("@/app/api/assistant/route");
-    const send = () => new Request(`http://localhost/api/${path}`, { method: "POST", headers: { "x-forwarded-for": "9.9.9.9" }, body: "junk" });
-    let status = 400;
-    for (let i = 0; i < 41 && status === 400; i++) status = (await POST(send())).status;
-    expect(status).toBe(429);
-    const refused = send();
-    expect((await POST(refused)).status).toBe(429);
-    expect(refused.bodyUsed).toBe(false);
+    for (const [answer, status] of [[() => Promise.resolve(false), 429], [() => Promise.reject(new Error("no database")), 503]] as const) {
+      quota.mockImplementation(answer);
+      const refused = new Request(`http://localhost/api/${path}`, { method: "POST", headers: { "x-forwarded-for": "9.9.9.9" }, body: "junk" });
+      expect((await POST(refused)).status).toBe(status);
+      expect(refused.bodyUsed).toBe(false);
+    }
   }
-  expect(total).not.toHaveBeenCalled();
+  expect(budget).not.toHaveBeenCalled();
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
 it("card: no photo reaches Claude without the student's consent", async () => {
   vi.stubEnv("ANTHROPIC_API_KEY", "test-only");
+  vi.spyOn(await import("@/server/assistant/rateLimit"), "takeClientQuota").mockResolvedValue(true);
   const claude = await import("@/server/card/claude");
   const read = vi.spyOn(claude, "readCardImage").mockRejectedValue(new Error("must not be called"));
   const { POST } = await import("@/app/api/card/route");
@@ -154,6 +149,7 @@ it("card: no photo reaches Claude without the student's consent", async () => {
 });
 it("chat: an earlier sensitive message sent as context is refused too", async () => {
   vi.stubEnv("ANTHROPIC_API_KEY", "test-only");
+  vi.spyOn(await import("@/server/assistant/rateLimit"), "takeClientQuota").mockResolvedValue(true);
   const { POST } = await import("@/app/api/assistant/route");
   const body = { text: "Oran", step: "place", lang: "fr", history: [{ student: "mon rafiq me harcèle", assistant: "" }] };
   expect((await POST(new Request("http://localhost/api/assistant", { method: "POST", headers: { "x-forwarded-for": "8.8.4.4" }, body: JSON.stringify(body) }))).status).toBe(400);

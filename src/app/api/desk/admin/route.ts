@@ -1,18 +1,60 @@
 import { connection } from "next/server";
-import { clientIp, readJson, TooLarge } from "@/server/http";
+import { BodyRefused, clientIp, readJson } from "@/server/http";
+import { admit } from "@/server/intake";
 import { listStoredOffers, publishStoredOffer, unpublishStoredOffer } from "@/server/desk/offers";
 import { TICKET_STATUSES, type TicketStatus } from "@/features/support/schema";
-import { checkLogin, clearCookie, endSession, isAdmin, isConfigured, logAdmin, sessionCookie } from "@/server/desk/auth";
-import { adminData, announce, DeskError, deleteTicket, setStatus, teamReply, unannounce } from "@/server/desk/store";
-import { addMember, adminMembers, issueActivationCode, removeMember } from "@/server/desk/members";
-import { adminHideRequest, adminKeepRequest, adminListRequests, adminRemoveRequest } from "@/server/friends/store";
+import { adminLog, checkLogin, clearCookie, endSession, getSession, isConfigured, logAdmin, logRead, roleOf, sessionCookie } from "@/server/desk/auth";
+import { can, canSeeTicket, isConfidential, permissionsOf, type DeskRole, type Permission } from "@/server/desk/permissions";
+import { adminData, announce, DeskError, deleteTicket, Hidden, setStatus, teamReply, unannounce, type AdminTicket } from "@/server/desk/store";
 import { releaseAdminTry, takeAdminTry } from "@/server/members/limits";
+import { addMember, adminMembers, issueActivationCode, removeMember } from "@/server/desk/members";
+import { adminHideRequest, adminKeepRequest, adminListRequests, adminRemoveRequest, forgetStudent } from "@/server/friends/store";
+import { createLimiter } from "@/server/limit";
 
 const headers = { "Cache-Control": "no-store" };
 
+/** Refusals without a session are logged a few times per address: a visitor must not be able to fill the disk. */
+const strangers = createLimiter(10, 15 * 60_000);
+
+/** The permission each operation needs. An operation that is not here does not exist. */
+const OPERATIONS: Record<string, Permission> = {
+  reply: "tickets.read",
+  status: "tickets.read",
+  delete: "records.delete",
+  announce: "announcements.manage",
+  unannounce: "announcements.manage",
+  removeRequest: "records.delete",
+  hideRequest: "publications.moderate",
+  keepRequest: "publications.moderate",
+  offerPublish: "offers.manage",
+  offerUnpublish: "offers.manage",
+  memberAdd: "members.manage",
+  memberRemove: "members.manage",
+  memberCode: "members.manage",
+};
+
+async function session(request: Request, action: string) {
+  const who = await getSession(request);
+  if (who) return who;
+  const ip = clientIp(request);
+  if (request.headers.get("cookie")?.includes("rafiqi_admin=") && strangers.take(ip)) await logAdmin(request, ip, { action, outcome: "denied" });
+  throw new DeskError("unauthorized", 401);
+}
+
+/** Only what this role may see leaves the server. */
+async function dataFor(role: DeskRole) {
+  const { tickets, announcements } = await adminData();
+  return {
+    tickets: tickets.filter((t) => canSeeTicket(role, t)),
+    announcements: can(role, "announcements.manage") ? announcements : [],
+    requests: can(role, "publications.moderate") ? await adminListRequests() : [],
+    members: can(role, "members.manage") ? await adminMembers() : [],
+    offers: can(role, "offers.manage") ? await listStoredOffers() : [],
+  };
+}
 
 function failure(e: unknown) {
-  if (e instanceof TooLarge) return Response.json({ error: "validation" }, { status: 413, headers });
+  if (e instanceof BodyRefused) return Response.json({ error: "validation" }, { status: e.status, headers });
   if (e instanceof DeskError) return Response.json({ error: e.code }, { status: e.status, headers });
   console.error("desk admin:", e);
   return Response.json({ error: "server" }, { status: 500, headers });
@@ -21,9 +63,22 @@ function failure(e: unknown) {
 export async function GET(request: Request) {
   await connection();
   try {
-    if (!(await isAdmin(request))) throw new DeskError("unauthorized", 401);
-    await logAdmin(request, clientIp(request), "read");
-    return Response.json({ ...(await adminData()), requests: await adminListRequests(), members: await adminMembers(), offers: await listStoredOffers() }, { headers });
+    const ip = clientIp(request);
+    if (!admit("admin-read", ip)) throw new DeskError("limit", 429);
+    const journal = new URL(request.url).searchParams.get("view") === "journal";
+    const who = await session(request, journal ? "audit.read" : "read");
+    if (journal) {
+      if (!can(who.role, "audit.read")) {
+        await logAdmin(request, ip, { action: "audit.read", outcome: "denied" });
+        throw new DeskError("forbidden", 403);
+      }
+      await logAdmin(request, ip, { action: "audit.read", outcome: "ok" });
+      return Response.json(await adminLog(), { headers });
+    }
+    const data = await dataFor(who.role);
+    const seen = data.tickets.map((t) => `${t.id}${t.updatedAt}`).join() + data.members.map((m) => m.id).join() + data.requests.map((r) => `${r.id}${r.reports}`).join();
+    await logRead(request, ip, seen, { tickets: data.tickets.length, confidential: data.tickets.filter(isConfidential).length });
+    return Response.json({ me: { id: who.id, role: who.role, permissions: permissionsOf(who.role) }, ...data }, { headers });
   } catch (e) {
     return failure(e);
   }
@@ -37,6 +92,7 @@ const text = (v: unknown, max: number) => {
 
 export async function POST(request: Request) {
   try {
+    if (!admit("admin", clientIp(request))) throw new DeskError("limit", 429);
     const b = (await readJson(request, 40_000)) as Record<string, unknown> | null;
     if (!b || typeof b !== "object") throw new DeskError("validation", 400);
     if (b.op === "login") {
@@ -46,50 +102,82 @@ export async function POST(request: Request) {
       if (!(await takeAdminTry(ip, account))) throw new DeskError("limit", 429);
       const who = await checkLogin(b.id, b.password, b.otp);
       if (!who) {
-        await logAdmin(request, ip, "login.failed");
+        await logAdmin(request, ip, { action: "login", outcome: "failed" });
         throw new DeskError("unauthorized", 401);
       }
       await releaseAdminTry(ip, account);
-      await logAdmin(request, ip, "login", undefined, who);
+      if (!roleOf(who)) {
+        await logAdmin(request, ip, { action: "login", outcome: "denied", who });
+        throw new DeskError("forbidden", 403);
+      }
+      await logAdmin(request, ip, { action: "login", outcome: "ok", who });
       return Response.json({ ok: true }, { headers: { ...headers, "Set-Cookie": await sessionCookie(who) } });
     }
     if (b.op === "logout") {
       // The session ends first: a journal that cannot be written must not leave it open.
-      const signedIn = await isAdmin(request);
+      const who = await getSession(request);
       await endSession(request);
-      if (signedIn) await logAdmin(request, clientIp(request), "logout").catch((e) => console.error("desk admin: logout not logged", e));
+      if (who) await logAdmin(request, clientIp(request), { action: "logout", outcome: "ok", who: who.id }).catch((e) => console.error("desk admin: logout not logged", e));
       return Response.json({ ok: true }, { headers: { ...headers, "Set-Cookie": clearCookie() } });
     }
-    if (!(await isAdmin(request))) throw new DeskError("unauthorized", 401);
-    await logAdmin(request, clientIp(request), String(b.op).slice(0, 40), typeof (b.id ?? b.ticketId) === "string" ? String(b.id ?? b.ticketId).slice(0, 64) : undefined);
-    switch (b.op) {
-      case "reply": await teamReply(text(b.id, 64), text(b.message, 4000)); break;
-      case "status": {
-        if (!(TICKET_STATUSES as readonly unknown[]).includes(b.status)) throw new DeskError("validation", 400);
-        await setStatus(text(b.id, 64), b.status as TicketStatus);
-        break;
-      }
-      case "delete": {
-        const id = text(b.id, 64);
-        await deleteTicket(id);
-        // Its offer could no longer be edited or withdrawn from here, so it goes with it.
-        if ((await listStoredOffers()).some((o) => o.ticketId === id)) await unpublishStoredOffer(id);
-        break;
-      }
-      case "announce": await announce(text(b.title, 140), text(b.body, 2000)); break;
-      case "unannounce": await unannounce(text(b.id, 64)); break;
-      case "removeRequest": if (!(await adminRemoveRequest(text(b.id, 64)))) throw new DeskError("unknown", 404); break;
-      case "hideRequest": if (!(await adminHideRequest(text(b.id, 64)))) throw new DeskError("unknown", 404); break;
-      case "keepRequest": if (!(await adminKeepRequest(text(b.id, 64)))) throw new DeskError("unknown", 404); break;
-      case "offerPublish": await publishStoredOffer(b); break;
-      case "offerUnpublish": await unpublishStoredOffer(text(b.ticketId, 64)); break;
-      case "memberAdd": await addMember(b); break;
-      case "memberCode": return Response.json({ ok: true, code: await issueActivationCode(text(b.id, 64)) }, { headers });
-      case "memberRemove": await removeMember(text(b.id, 64)); break;
-      default: throw new DeskError("validation", 400);
+    const op = String(b.op).slice(0, 40);
+    const who = await session(request, op);
+    const ip = clientIp(request);
+    const target = typeof (b.id ?? b.ticketId) === "string" ? String(b.id ?? b.ticketId) : undefined;
+    const log = (outcome: "allowed" | "ok" | "denied" | "failed") => logAdmin(request, ip, { action: op, target, outcome });
+    if (!Object.hasOwn(OPERATIONS, op)) {
+      await log("denied");
+      throw new DeskError("validation", 400);
     }
-    return Response.json({ ok: true }, { headers });
+    if (!can(who.role, OPERATIONS[op])) {
+      await log("denied");
+      throw new DeskError("forbidden", 403);
+    }
+    // Written before the change: if the log cannot be written, nothing is changed.
+    await log("allowed");
+    let result: { code?: string } = {};
+    try {
+      if (op === "memberCode") result = { code: await issueActivationCode(text(b.id, 64)) };
+      else await run(op, b, (t) => canSeeTicket(who.role, t));
+    } catch (e) {
+      await log(e instanceof Hidden ? "denied" : "failed");
+      throw e;
+    }
+    await log("ok");
+    return Response.json({ ok: true, ...result }, { headers });
   } catch (e) {
     return failure(e);
+  }
+}
+
+async function run(op: string, b: Record<string, unknown>, maySee: (t: AdminTicket) => boolean) {
+  switch (op) {
+    case "reply": await teamReply(text(b.id, 64), text(b.message, 4000), maySee); break;
+    case "status": {
+      if (!(TICKET_STATUSES as readonly unknown[]).includes(b.status)) throw new DeskError("validation", 400);
+      await setStatus(text(b.id, 64), b.status as TicketStatus, maySee);
+      break;
+    }
+    case "delete": {
+      const id = text(b.id, 64);
+      await deleteTicket(id);
+      // Its offer could no longer be edited or withdrawn from here, so it goes with it.
+      if ((await listStoredOffers()).some((o) => o.ticketId === id)) await unpublishStoredOffer(id);
+      break;
+    }
+    case "announce": await announce(text(b.title, 140), text(b.body, 2000)); break;
+    case "unannounce": await unannounce(text(b.id, 64)); break;
+    case "removeRequest": if (!(await adminRemoveRequest(text(b.id, 64)))) throw new DeskError("unknown", 404); break;
+    case "hideRequest": if (!(await adminHideRequest(text(b.id, 64)))) throw new DeskError("unknown", 404); break;
+    case "keepRequest": if (!(await adminKeepRequest(text(b.id, 64)))) throw new DeskError("unknown", 404); break;
+    case "offerPublish": await publishStoredOffer(b); break;
+    case "offerUnpublish": await unpublishStoredOffer(text(b.ticketId, 64)); break;
+    case "memberAdd": await addMember(b); break;
+    case "memberRemove": {
+      const id = text(b.id, 64);
+      await removeMember(id); // first: it ends their sessions, so nothing new can be posted
+      await forgetStudent(id);
+      break;
+    }
   }
 }

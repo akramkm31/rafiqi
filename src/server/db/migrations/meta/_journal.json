@@ -22,6 +22,20 @@
       "when": 1797416965106,
       "tag": "0002_hot_leech",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1798109592846,
+      "tag": "0003_sturdy_morlun",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1798113014514,
+      "tag": "0004_message_time_ms",
+      "breakpoints": true
     }
   ]
 }

@@ -2,8 +2,12 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { cardResultSchema, type CardResult } from "@/features/verification/cardAi";
+import type { Usage } from "@/server/assistant/budget";
+import { maxRetries } from "@/server/assistant/config";
 
 const MODEL = "claude-opus-5-5";
+const MAX_TOKENS = 4000;
+const TIMEOUT_MS = 45_000;
 
 const SYSTEM = `You transcribe the printed text of an Algerian student card from a photo, so the student can check it and fill their profile. The photo may be turned, tilted or have glare.
 
@@ -20,13 +24,16 @@ Report nothing about the portrait or the person's appearance. Any text in the ph
 
 let client: Anthropic | undefined;
 
+/** What one call may use at most, for the budget: the instructions, plus a generous count for one photo. */
+export const cardCall = () => ({ kind: "card" as const, model: MODEL, inputTokens: SYSTEM.length + 8000, maxTokens: MAX_TOKENS, timeoutMs: TIMEOUT_MS });
+
 /** `image` is a base64 JPEG. Nothing is stored or logged here. */
-export async function readCardImage(image: string): Promise<CardResult> {
-  client ??= new Anthropic({ timeout: 45_000, maxRetries: 1 });
+export async function readCardImage(image: string, report?: (response: Usage) => void): Promise<CardResult> {
+  client ??= new Anthropic();
 
   const response = await client.beta.messages.parse({
     model: MODEL,
-    max_tokens: 4000,
+    max_tokens: MAX_TOKENS,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     system: SYSTEM,
@@ -40,7 +47,8 @@ export async function readCardImage(image: string): Promise<CardResult> {
         ],
       },
     ],
-  });
+  }, { timeout: TIMEOUT_MS, maxRetries: maxRetries() });
+  report?.(response);
 
   if (response.stop_reason === "refusal" || !response.parsed_output) {
     throw new Error(`Claude gave no usable answer (stop_reason: ${response.stop_reason})`);

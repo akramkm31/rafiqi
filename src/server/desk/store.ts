@@ -1,12 +1,14 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { readFile, rename, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import type { NewTicket, Receipt, TicketKind, TicketStatus, TicketView } from "@/features/support/schema";
+import { withLock } from "@/server/friends/lock";
 
 /**
  * Students' requests and complaints, and the team's announcements. One JSON file outside the app folder
- * (every deploy replaces the app folder), for a single Node process. Move to the database when the site has one.
+ * (every deploy replaces the app folder). The host runs several Node processes at times, so every change takes
+ * a lock on disk. Move to the database when the site has one.
  */
 type Message = { fromTeam: boolean; body: string; at: string };
 interface StoredTicket {
@@ -28,7 +30,7 @@ export interface Announcement { id: string; title: string; body: string; at: str
 interface Data { tickets: StoredTicket[]; announcements: Announcement[] }
 
 export class DeskError extends Error {
-  constructor(public code: "validation" | "unknown" | "limit" | "full" | "unauthorized", public status: number) { super(code); }
+  constructor(public code: "validation" | "unknown" | "limit" | "full" | "unauthorized" | "forbidden", public status: number) { super(code); }
 }
 
 const dir = () => process.env.RAFIQI_DATA_DIR || path.join(homedir(), ".rafiqi-data");
@@ -51,20 +53,16 @@ async function read(): Promise<Data> {
   }
 }
 
-let queue: Promise<unknown> = Promise.resolve();
-/** One change at a time, written to a temporary file first so a crash can't leave half a file. */
+/** One change at a time, also between server processes, written to a temporary file first so a crash can't leave half a file. */
 function change<T>(fn: (data: Data) => T): Promise<T> {
-  const run = queue.then(async () => {
+  return withLock(path.join(dir(), "desk-lock"), async () => {
     const data = await read();
     cached = undefined; // fn edits this copy: never serve it unless it was written
     const out = fn(data);
-    await mkdir(dir(), { recursive: true });
     await writeFile(`${file()}.tmp`, JSON.stringify(data), { mode: 0o600 });
     await rename(`${file()}.tmp`, file());
     return out;
   });
-  queue = run.catch(() => {});
-  return run;
 }
 
 const sha = (s: string) => createHash("sha256").update(s).digest();
@@ -123,24 +121,33 @@ export async function adminData(): Promise<{ tickets: AdminTicket[]; announcemen
   };
 }
 
-function find(d: Data, id: string) {
+/** A request the caller may not see. Answered exactly like a missing one, so nothing is revealed. */
+export class Hidden extends DeskError {
+  constructor() { super("unknown", 404); }
+}
+
+type MaySee = (t: AdminTicket) => boolean;
+
+/** Checked inside the change itself: a request can become confidential between two calls. */
+function find(d: Data, id: string, maySee?: MaySee) {
   const t = d.tickets.find((x) => x.id === id);
   if (!t) throw new DeskError("unknown", 404);
+  if (maySee && !maySee(t)) throw new Hidden();
   return t;
 }
 
-export function teamReply(id: string, body: string) {
+export function teamReply(id: string, body: string, maySee?: MaySee) {
   return change((d) => {
-    const t = find(d, id);
+    const t = find(d, id, maySee);
     t.thread.push({ fromTeam: true, body, at: now() });
     t.status = "answered";
     t.updatedAt = now();
   });
 }
 
-export function setStatus(id: string, status: TicketStatus) {
+export function setStatus(id: string, status: TicketStatus, maySee?: MaySee) {
   return change((d) => {
-    const t = find(d, id);
+    const t = find(d, id, maySee);
     t.status = status;
     t.updatedAt = now();
   });

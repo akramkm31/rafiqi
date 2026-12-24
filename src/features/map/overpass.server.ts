@@ -28,6 +28,8 @@ const MAX_ENTRIES = 200;
 /** Downloads at the same time, and new areas per hour: the public map servers are shared and free. */
 const MAX_PENDING = 6;
 const newAreas = createLimiter(300, 3600_000);
+/** Part of them one address may use, so one visitor cannot use up the map searches of everyone. A campus shares one. */
+const newAreasPerAddress = createLimiter(60, 3600_000);
 const MAX_FILES = 2000;
 const DISK = join(tmpdir(), "rafiqi-places");
 
@@ -140,10 +142,10 @@ async function refresh(key: string, box: Box): Promise<Entry> {
 }
 
 /** One download per area at a time, however many people ask for it. */
-function update(key: string, box: Box): Promise<Entry> {
+function update(key: string, box: Box, address: string): Promise<Entry> {
   let job = pending.get(key);
   if (!job) {
-    if (pending.size >= MAX_PENDING || !newAreas.take("all")) return Promise.reject(new Error("Too many map searches at once"));
+    if (pending.size >= MAX_PENDING || !newAreasPerAddress.take(address) || !newAreas.take("all")) return Promise.reject(new Error("Too many map searches at once"));
     job = refresh(key, box).finally(() => pending.delete(key));
     pending.set(key, job);
   }
@@ -154,13 +156,13 @@ function update(key: string, box: Box): Promise<Entry> {
  * Answers at once whenever something is saved for the area (an earlier search, or the city
  * snapshot) and brings an old copy up to date in the background. Only an unknown area waits.
  */
-export async function getPlaces(box: Box): Promise<PlacesResponse> {
+export async function getPlaces(box: Box, address: string): Promise<PlacesResponse> {
   const key = `${box.s},${box.w},${box.n},${box.e}`;
   const hit = cache.get(key) ?? (await fromDisk(key));
   if (hit && Date.now() - hit.at < FRESH_MS) return { ...hit.data, stale: false };
 
   const saved = hit?.data ?? (await fromSnapshot(box));
-  const job = update(key, box);
+  const job = update(key, box, address);
   if (saved) {
     job.catch((e: unknown) => console.error("[places] background refresh", e));
     // Old data is normal for a moment; it is only flagged when it is older than a month.

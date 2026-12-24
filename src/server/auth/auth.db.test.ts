@@ -3,12 +3,13 @@
 import { eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/mysql2/migrator";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { login, logout } from "@/features/login/actions";
 import { db } from "../db/client";
 import { auditLog, loginAttempts, sessions, universities, users } from "../db/schema";
 import { requireAccess } from "../guard";
-import { hashCode, newActivationCode, sha256 } from "./codes";
-import { getViewer } from "./session";
+import { audit } from "../audit";
+import { sha256 } from "./codes";
+import { createSession, destroySession, getViewer } from "./session";
+import { loginStore } from "./store";
 
 const next = vi.hoisted(() => ({ jar: new Map<string, string>(), ip: "10.0.0.1" }));
 vi.mock("next/headers", () => ({
@@ -27,20 +28,18 @@ vi.mock("next/navigation", () => ({
 const url = process.env.TEST_DATABASE_URL;
 if (url) process.env.DATABASE_URL = url;
 
-const code = newActivationCode();
-const creds = { matricule: `TEST${Date.now()}`, birthDate: "2004-05-01", code };
+const matricule = `TEST${Date.now()}`;
 const arabicName = "جامعة وهران";
 let userId = "";
 let universityId = "";
 
-describe.skipIf(!url)("authentication against a real database", () => {
+describe.skipIf(!url)("sessions and limits against a real database", () => {
   beforeAll(async () => {
     await migrate(db(), { migrationsFolder: "src/server/db/migrations" });
     const [u] = await db().insert(universities).values({ nameFr: "Université test", nameAr: arabicName, nameEn: "Test university" }).$returningId();
     universityId = u.id;
     const [s] = await db().insert(users).values({
-      matricule: creds.matricule, firstName: "Test", lastName: "Student", birthDate: creds.birthDate,
-      universityId, accountStatus: "verified", activationCodeHash: await hashCode(code),
+      matricule, firstName: "Test", lastName: "Student", universityId, accountStatus: "verified",
     }).$returningId();
     userId = s.id;
   });
@@ -63,13 +62,8 @@ describe.skipIf(!url)("authentication against a real database", () => {
     expect(row.nameAr).toBe(arabicName);
   });
 
-  it("refuses a wrong code and opens no session", async () => {
-    expect(await login({ ...creds, code: "WRONGWRG" })).toEqual({ ok: false, code: "invalid" });
-    expect(next.jar.size).toBe(0);
-  });
-
-  it("signs in, passes the guard, then signs out", async () => {
-    expect(await login(creds)).toEqual({ ok: true });
+  it("opens a session, passes the guard, then ends it", async () => {
+    await createSession(userId);
     const token = next.jar.get("rq_session")!;
     const [session] = await db().select().from(sessions).where(eq(sessions.userId, userId));
     expect(session.tokenHash).toBe(sha256(token)); // the token itself is never stored
@@ -77,30 +71,43 @@ describe.skipIf(!url)("authentication against a real database", () => {
     expect((await requireAccess("verified")).id).toBe(userId);
     await expect(requireAccess("companion")).rejects.toThrow("notFound");
     await expect(requireAccess({ admin: ["editor"] })).rejects.toThrow("notFound");
-    expect(await db().select().from(auditLog).where(eq(auditLog.actorId, userId))).toHaveLength(1);
 
-    await logout();
+    await destroySession();
     next.jar.set("rq_session", token); // a copied cookie must be useless after logout
     await expect(requireAccess("signed_in")).rejects.toThrow("redirect:/connexion");
   });
 
   it("ignores expired sessions and suspended users", async () => {
-    await login(creds);
+    await createSession(userId);
     await db().update(sessions).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(sessions.userId, userId));
     expect(await getViewer()).toBeNull();
 
-    await login(creds);
+    await createSession(userId);
     expect(await getViewer()).not.toBeNull();
     await db().update(users).set({ suspendedAt: new Date() }).where(eq(users.id, userId));
     expect(await getViewer()).toBeNull();
     await db().update(users).set({ suspendedAt: null }).where(eq(users.id, userId));
   });
 
-  it("lets only 5 of 20 simultaneous guesses be checked", async () => {
-    const results = await Promise.all(Array.from({ length: 20 }, () => login({ ...creds, code: "WRONGWRG" })));
-    expect(results.filter((r) => !r.ok && r.code === "invalid")).toHaveLength(5);
-    expect(results.filter((r) => !r.ok && r.code === "locked")).toHaveLength(15);
-    expect(await login(creds)).toEqual({ ok: false, code: "locked" });
+  it("ends a session even when nothing can be written to the audit log", async () => {
+    await createSession(userId);
+    const token = next.jar.get("rq_session")!;
+    await db().execute(sql`rename table audit_log to audit_log_away`);
+    try {
+      await expect(audit({ actorId: userId, action: "probe" })).rejects.toThrow();
+      await destroySession();
+    } finally {
+      await db().execute(sql`rename table audit_log_away to audit_log`);
+    }
+    next.jar.set("rq_session", token);
+    expect(await getViewer()).toBeNull();
+  });
+
+  it("lets only 5 of 20 simultaneous tries through", async () => {
+    const key = sha256("db-test");
+    const results = await Promise.all(Array.from({ length: 20 }, () => loginStore.hit(key, 5, new Date())));
+    expect(results.filter(Boolean)).toHaveLength(5);
+    expect(await loginStore.hit(key, 5, new Date())).toBe(false);
   });
 
   it("has a clean connection", async () => {

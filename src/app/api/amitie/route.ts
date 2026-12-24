@@ -1,19 +1,19 @@
 import { connection } from "next/server";
-import { clientIp, readJson, TooLarge } from "@/server/http";
+import { BodyRefused, clientIp, readJson } from "@/server/http";
+import { admit } from "@/server/intake";
 import { acceptancesFor, acceptRequest, countRequests, createRequest, deleteRequest, FriendsError, grantConsent, listRequests, ownRequest, reportRequest } from "@/server/friends/store";
 import { take, type Action } from "@/server/friends/limits";
-import { createLimiter } from "@/server/limit";
+import { takeSendTry } from "@/server/members/limits";
 import { getStudent } from "@/server/members/session";
 
 const headers = { "Cache-Control": "no-store" };
 
-const sends = createLimiter(20, 15 * 60_000);
-function limit(key: string) {
-  if (!sends.take(key)) throw new FriendsError("limit", 429);
+async function limit(address: string) {
+  if (!(await takeSendTry("amitie", address))) throw new FriendsError("limit", 429);
 }
 
 function failure(e: unknown) {
-  if (e instanceof TooLarge) return Response.json({ error: "invalid" }, { status: 413, headers });
+  if (e instanceof BodyRefused) return Response.json({ error: "invalid" }, { status: e.status, headers });
   if (e instanceof FriendsError) return Response.json({ error: e.code }, { status: e.status, headers });
   console.error("amitie:", e);
   return Response.json({ error: "server" }, { status: 500, headers });
@@ -49,6 +49,7 @@ async function student(request: Request, action: Action, ip: string) {
 export async function POST(request: Request) {
   const ip = clientIp(request);
   try {
+    if (!admit("amitie", ip)) throw new FriendsError("limit", 429);
     const b = await readJson(request, 20_000);
     if (typeof b !== "object" || b === null) throw new FriendsError("invalid", 400);
     const body = b as Record<string, unknown>;
@@ -56,13 +57,20 @@ export async function POST(request: Request) {
       case "create": return Response.json(await createRequest(body, await student(request, "create", ip)), { headers });
       case "accept": await acceptRequest(body, await student(request, "accept", ip)); break;
       case "report": await reportRequest(body, await student(request, "report", ip)); break;
-      // These three are proven by the post's secret token, so an author can always read and withdraw.
+      // These two are proven by the post's secret token, so an author can always read and withdraw.
       case "responses": {
         const responses = await acceptancesFor(body, await getStudent(request));
         return Response.json({ responses, ...(await ownRequest(body)) }, { headers });
       }
-      case "consent": limit(ip); await grantConsent(body); break;
-      case "delete": limit(ip); await deleteRequest(body); break;
+      case "delete": await limit(ip); await deleteRequest(body); break;
+      // Publishing needs a known student as well as the token.
+      case "consent": {
+        await limit(ip);
+        const who = await getStudent(request);
+        if (!who) throw new FriendsError("unauthorized", 401);
+        await grantConsent(body, who);
+        break;
+      }
       default: throw new FriendsError("invalid", 400);
     }
     return Response.json({ ok: true }, { headers });

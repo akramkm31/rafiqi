@@ -28,5 +28,22 @@ export async function verifyPassword(password: string, stored: string | undefine
   return same && stored !== undefined;
 }
 
-export const acceptablePassword = (password: string, matricule: string) =>
-  password.length >= PASSWORD_MIN && password.length <= PASSWORD_MAX && password.toUpperCase() !== matricule && new Set(password).size >= 4;
+/** The first guesses anyone would try, in the languages of the app. Compared without digits and signs around them. */
+const COMMON = new Set([
+  "password", "passwort", "motdepasse", "monmotdepasse", "azerty", "azertyuiop", "qwerty", "qwertyuiop", "abcdefghij", "iloveyou", "jetaime",
+  "welcome", "bienvenue", "bonjour", "admin", "administrator", "letmein", "changeme", "student", "etudiant", "universite", "university",
+  "algerie", "algeria", "bismillah", "rafiqi", "myrafiqi", "monrafiqi", "football", "princess", "superman",
+]);
+const RUNS = "01234567890123456789 98765432109876543210";
+
+/** No composition rules (NIST, OWASP): long enough, and not something a stranger would guess first. */
+export function acceptablePassword(password: string, matricule: string, birthDate = "") {
+  if (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX || new Set(password).size < 4) return false;
+  const plain = password.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const word = plain.replace(/^\d+|\d+$/g, "");
+  if (COMMON.has(word) || (plain && RUNS.includes(plain))) return false;
+  // What the student number and the birth date say is on the card. Alone, or with a few characters added, they are no secret.
+  const [y, m, d] = birthDate.split("-");
+  const known = [matricule.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""), ...(d ? [y + m + d, d + m + y, m + d + y] : [])];
+  return !known.some((k) => k.length >= 4 && plain.includes(k) && plain.length - k.length < 6);
+}

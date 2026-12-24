@@ -1,4 +1,4 @@
-import { boolean, char, index, mysqlEnum, mysqlTable, text, varchar } from "drizzle-orm/mysql-core";
+import { boolean, char, datetime, index, mysqlEnum, mysqlTable, text, varchar } from "drizzle-orm/mysql-core";
 import { TICKET_KINDS, TICKET_STATUSES } from "../../../features/support/schema";
 import { id, ref, timestamps } from "./common";
 
@@ -26,4 +26,6 @@ export const ticketMessages = mysqlTable("ticket_messages", {
   authorId: ref("author_id"),
   body: text("body").notNull(),
   ...timestamps,
+  /** To the millisecond: it gives the order of the conversation, and an answer can follow within a second. */
+  createdAt: datetime("created_at", { mode: "date", fsp: 3 }).notNull().$defaultFn(() => new Date()),
 }, (t) => [index("ticket_messages_ticket").on(t.ticketId, t.createdAt)]);

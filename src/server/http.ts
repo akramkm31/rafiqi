@@ -45,24 +45,45 @@ export function addressFrom(headers: Pick<Headers, "get">) {
 
 export const clientIp = (request: Request) => addressFrom(request.headers);
 
-export class TooLarge extends Error {}
+/** A body that was not read to the end; `status` is the answer to give. */
+export class BodyRefused extends Error {
+  readonly status: number = 400;
+}
+export class TooLarge extends BodyRefused {
+  override readonly status = 413;
+}
+export class TooSlow extends BodyRefused {
+  override readonly status = 408;
+}
 
-/** The JSON body, or null when it is not JSON. Stops reading (and throws) past `max` bytes. */
-export async function readJson(request: Request, max: number): Promise<unknown> {
+/** Room for a card photo on a slow phone connection. */
+export const BODY_TIMEOUT_MS = 30_000;
+
+/** The JSON body, or null when it is not JSON. Stops reading (and throws) past `max` bytes or `timeoutMs` in all. */
+export async function readJson(request: Request, max: number, timeoutMs = BODY_TIMEOUT_MS): Promise<unknown> {
   if (Number(request.headers.get("content-length")) > max) throw new TooLarge();
   const reader = request.body?.getReader();
   if (!reader) return null;
   const chunks: Uint8Array[] = [];
   let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > max) {
-      await reader.cancel();
-      throw new TooLarge();
+  // One deadline for the whole body, so a sender cannot stretch it by trickling bytes.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new TooSlow()), timeoutMs);
+  });
+  try {
+    for (;;) {
+      const { done, value } = await Promise.race([reader.read(), late]);
+      if (done) break;
+      size += value.byteLength;
+      if (size > max) throw new TooLarge();
+      chunks.push(value);
     }
-    chunks.push(value);
+  } catch (error) {
+    void reader.cancel().catch(() => {}); // not awaited: a stalled sender must not delay the answer
+    throw error;
+  } finally {
+    clearTimeout(timer);
   }
   try {
     return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;

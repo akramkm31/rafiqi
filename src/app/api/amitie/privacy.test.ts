@@ -100,7 +100,15 @@ describe("RAF-07: consent", { timeout: 30_000 }, () => {
     await expect(friends.acceptRequest({ id: post.id, name: "B", whatsapp: "0550000000" }, members[1])).rejects.toMatchObject({ code: "not_found" });
     expect((await call({ op: "consent", id: post.id, token: "wrong", consent: true }, ali)).status).toBe(404);
     expect((await call({ op: "responses", id: post.id, token: post.token })).body).toMatchObject({ needsConsent: true });
-    expect((await call({ op: "consent", id: post.id, token: post.token, consent: true })).status).toBe(200);
+    const [old] = await stored();
+    delete old.ownerId;
+    await store([old]);
+    // The token alone reads and deletes, but only a known student can put a post online.
+    expect((await call({ op: "consent", id: post.id, token: post.token, consent: true })).status).toBe(401);
+    expect((await get(ali)).body.requests).toEqual([]);
+    expect((await call({ op: "consent", id: post.id, token: post.token, consent: true }, await signIn("owner"))).status).toBe(200);
+    expect((await stored())[0].ownerId).toBe("owner");
+    expect((await call({ op: "consent", id: post.id, token: post.token, consent: true }, ali)).status).toBe(404);
     expect((await get(ali)).body.requests).toHaveLength(1);
   });
 });

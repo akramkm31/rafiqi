@@ -1,0 +1,1 @@
+ALTER TABLE `ticket_messages` MODIFY COLUMN `created_at` datetime(3) NOT NULL;

@@ -32,9 +32,27 @@ export async function studentCookie(m: Member) {
 
 export const clearStudentCookie = () => `${COOKIE}=; Max-Age=0; ${attrs()}`;
 
+const cookieValue = (request: Request, name: string) =>
+  request.headers.get("cookie")?.split(";").map((c) => c.trim()).find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1);
+
+/**
+ * Marks a device where a student signed in. It opens nothing: it only gives that device its own allowance of
+ * tries (see ./limits.ts), and it is tied to that one student.
+ */
+const DEVICE = "rafiqi_device";
+const signDevice = async (nonce: string, m: Member) => createHmac("sha256", await secret()).update(`device.${nonce}.${m.id}`).digest();
+export async function deviceCookie(m: Member) {
+  const nonce = randomBytes(16).toString("hex");
+  return `${DEVICE}=${nonce}.${(await signDevice(nonce, m)).toString("hex")}; Max-Age=${180 * 86_400}; ${attrs().replace("Path=/api", "Path=/api/members")}`;
+}
+export async function knownDevice(request: Request, m: Member | undefined) {
+  const [nonce, mac] = cookieValue(request, DEVICE)?.split(".") ?? [];
+  if (!m || !/^[0-9a-f]{32}$/.test(nonce ?? "") || !/^[0-9a-f]{64}$/.test(mac ?? "")) return undefined;
+  return timingSafeEqual(Buffer.from(mac, "hex"), await signDevice(nonce, m)) ? nonce : undefined;
+}
+
 function readCookie(request: Request) {
-  const raw = request.headers.get("cookie")?.split(";").map((c) => c.trim()).find((c) => c.startsWith(`${COOKIE}=`));
-  const [exp, sid, id, mac] = raw?.slice(COOKIE.length + 1).split(".") ?? [];
+  const [exp, sid, id, mac] = cookieValue(request, COOKIE)?.split(".") ?? [];
   if (!exp || !sid || !id || !mac || !/^\d+$/.test(exp) || !/^[0-9a-f]{32}$/.test(sid) || !/^[0-9a-f]{64}$/.test(mac)) return undefined;
   return { exp, sid, id, mac };
 }
