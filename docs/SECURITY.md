@@ -16,6 +16,7 @@ Rules live in the code and its tests; this page is what an operator needs. Repor
 | `RAFIQI_DATA_MAX_MB` | no | 500 MB for the data folder |
 | `RAFIQI_DATA_PLAINTEXT` | never | ignored in production; in development `rollback` rewrites the data in clear |
 | `RAFIQI_SOS` | no | no SOS alert is offered (`docs/sos.md`) |
+| `RAFIQI_PROXY_HOPS` | no | 1, right for Hostinger. A wrong value makes every visitor share one allowance (see Client address) |
 | `RAFIQI_CSP` | no | `report` makes the script policy report without blocking |
 | `DATABASE_URL` | for the external AI and `/equipe` | the AI is never called, the app answers locally |
 | `ANTHROPIC_API_KEY` | for the external AI | same |
@@ -26,15 +27,46 @@ Hostinger replaces the whole set of variables on each change: always send all of
 
 ## Hosting assumptions
 
-- The app sits behind one proxy layer that appends the visitor's address as the **last** entry of `X-Forwarded-For`. Only that entry is read (`src/server/http.ts`). An unusable value puts everyone in one shared, stricter allowance.
 - The host stops an idle process after 5 minutes and may run several at once. Anything that must hold is therefore on disk under a lock, or in MySQL. In-memory counters only soften floods.
 - The data folder must be on one disk shared by all processes, readable by the app's user only, and backed up.
 
-After any change of host, CDN or proxy, check the client address again:
-1. `npm run check:address -- https://SITE [ORIGIN_IP]`: every line must say `ok`. It sends forged headers through each CDN address (and straight to the origin) and compares what the app sees with this computer's public address.
-2. Open `/api/client-address` on a phone using mobile data: it must show another address. Limits are counted per address, so two addresses are two counters.
+## Client address
 
-If it fails, correct `TRUSTED_PROXY_HOPS` in `src/server/http.ts` before anything else: every limit per address depends on it.
+Every limit per address depends on it. One function decides it, `addressFrom` in `src/server/http.ts`; a test fails if another file reads an address header.
+
+**Path of a request** (checked on the live site 2026-12-25, and in [Hostinger's own page](https://www.hostinger.com/support/hostinger-cdn-visitor-ip-addresses-in-logs-and-analytics/)):
+
+| Path | Who writes the last `X-Forwarded-For` entry |
+|---|---|
+| visitor > Hostinger CDN (`Server: hcdn`) > LiteSpeed > Node.js | the CDN; LiteSpeed trusts the CDN's machines |
+| visitor > LiteSpeed (`Server: LiteSpeed`) > Node.js, using the server's own address | LiteSpeed |
+
+- One entry is trusted, the last. What comes before it was written by the client and is never read, nor is `X-Real-IP`, `CF-Connecting-IP`, `Forwarded` or any other header. Hostinger says that a request sent straight to the server "can carry any header value": the last entry was correct in every test, but Hostinger does not promise it.
+- IPv4 is kept as is, IPv4 written as IPv6 becomes IPv4, IPv6 is counted by its /64. Someone who holds a larger IPv6 block has several allowances: the limits per account, per student number and in total are what stop them.
+- A missing, malformed or private address (10.x, 127.x, fe80…) is refused: all such requests share **one** allowance. Nothing is switched off.
+- `RAFIQI_PROXY_HOPS` (1 to 5): how many proxies of ours each add an entry. Leave it empty on Hostinger. Too high a number lets clients choose their address: only change it after the check below has failed. With Cloudflare or another service in front of the CDN it is 2, and only if nobody can reach the CDN without that service.
+
+**Known gap: the server answers without the CDN.** The address cannot be forged there and all limits of the app hold, but blocking done in the CDN (addresses, countries, floods) can be walked around. The app cannot close it: nothing in a request proves that it came through the CDN. Hostinger must do it:
+1. Ask Hostinger support to accept web traffic for this site from their CDN only. Shared hosting has no firewall of its own to set, and Hostinger publishes no list of the CDN's addresses.
+2. Do not use hPanel > IP Manager for this: LiteSpeed replaces the CDN's address by the visitor's before the rules are read, so a list of allowed CDN addresses would likely block everyone.
+3. If support refuses, the choices are a VPS with a firewall behind a CDN that signs its requests, or accepting the risk.
+4. The DNS name `ftp.` under the site shows the server's address. Removing it, if nobody uses it, hides the address a little; it closes nothing.
+
+**Check after each deploy, and after any change of host, CDN or proxy**
+1. `npm run check:address -- https://SITE [ORIGIN_IP]`. It sends forged headers through each CDN address and straight to the origin. Exit code 0: all good. 1: a wrong or forged address, act now. 3: addresses good, the origin answers without the CDN.
+2. The same from a second network, or open `/api/client-address` on a phone using mobile data: it must show another address. GitHub > Actions > "Client address" runs it from GitHub's network, by hand and every Monday.
+3. Once from a network with IPv6: the check says `skip IPv6` when the computer has none.
+
+**When it fails**
+
+| What is seen | Likely cause | What to do |
+|---|---|---|
+| `unknown` everywhere | the proxy no longer adds the address, or `RAFIQI_PROXY_HOPS` is wrong | read the `client address:` line in the server log, empty the variable |
+| the same address for two networks | a new proxy in front | find it, check that it adds its entry, then set `RAFIQI_PROXY_HOPS` |
+| `198.51.100.77` | the forged address is believed | the number of hops is too high, or the host stopped adding its entry: treat as an incident |
+| `HTTP 429` | more than 300 checks in 5 minutes | wait 5 minutes |
+
+**Watch.** A `client address:` line in the server log (it never holds an address), a failed "Client address" run, or many 429 answers at once. `/api/client-address` shows a caller their own address and nothing else: keep it so.
 
 ## Limits
 

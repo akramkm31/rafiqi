@@ -24,15 +24,15 @@ async function server() {
   const login = await import("@/app/api/members/route");
   const friends = await import("@/server/friends/store");
   const call = async (body: object, cookie = "") => {
-    const res = await amitie.POST(new Request("http://x.test/api/amitie", { method: "POST", body: JSON.stringify(body), headers: { cookie, "x-forwarded-for": "10.0.0.1" } }));
+    const res = await amitie.POST(new Request("http://x.test/api/amitie", { method: "POST", body: JSON.stringify(body), headers: { cookie, "x-forwarded-for": "41.0.0.1" } }));
     return { status: res.status, body: await res.json() };
   };
-  const get = async (cookie = "", ip = "10.0.0.1") => {
+  const get = async (cookie = "", ip = "41.0.0.1") => {
     const res = await amitie.GET(new Request("http://x.test/api/amitie?kind=rapide", { headers: { cookie, "x-forwarded-for": ip } }));
     return { status: res.status, body: await res.json(), cache: res.headers.get("cache-control") };
   };
   const signIn = async (who: string) => {
-    const res = await login.POST(new Request("http://x.test/api/members", { method: "POST", body: JSON.stringify({ matricule: `M-${who}`, password: PASSWORD }), headers: { "x-forwarded-for": "10.9.9.9" } }));
+    const res = await login.POST(new Request("http://x.test/api/members", { method: "POST", body: JSON.stringify({ matricule: `M-${who}`, password: PASSWORD }), headers: { "x-forwarded-for": "41.9.9.9" } }));
     return res.headers.get("set-cookie")!.split(";")[0];
   };
   return { call, get, signIn, friends };
@@ -71,7 +71,7 @@ describe("RAF-07: who can read", { timeout: 30_000 }, () => {
     const first = await published();
     const ali = await first.signIn("ali");
     for (let i = 0; i < 60; i++) expect((await first.get(ali, `10.1.0.${i}`)).status).toBe(200);
-    expect((await (await server()).get(ali, "10.1.1.1")).status).toBe(429);
+    expect((await (await server()).get(ali, "41.1.1.1")).status).toBe(429);
   });
 
   it("limits visitors counting from one address", async () => {

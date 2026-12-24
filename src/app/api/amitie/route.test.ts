@@ -19,11 +19,11 @@ async function server() {
   vi.resetModules();
   const amitie = await import("./route");
   const login = await import("@/app/api/members/route");
-  const call = async (body: object, cookie = "", ip = "10.0.0.1") => {
+  const call = async (body: object, cookie = "", ip = "41.0.0.1") => {
     const res = await amitie.POST(new Request("http://x.test/api/amitie", { method: "POST", body: JSON.stringify(body), headers: { cookie, "x-forwarded-for": ip } }));
     return { status: res.status, body: await res.json() };
   };
-  const signIn = async (who: string, ip = "10.9.9.9") => {
+  const signIn = async (who: string, ip = "41.9.9.9") => {
     const res = await login.POST(new Request("http://x.test/api/members", { method: "POST", body: JSON.stringify({ matricule: `M-${who}`, password: PASSWORD }), headers: { "x-forwarded-for": ip } }));
     expect(res.status).toBe(200);
     const set = res.headers.get("set-cookie")!;
@@ -31,7 +31,7 @@ async function server() {
     return set.split(";")[0];
   };
   const signOut = (cookie: string) => login.DELETE(new Request("http://x.test/api/members", { method: "DELETE", headers: { cookie } }));
-  const get = async (cookie = "", ip = "10.0.0.1") => {
+  const get = async (cookie = "", ip = "41.0.0.1") => {
     const res = await amitie.GET(new Request("http://x.test/api/amitie?kind=amitie", { headers: { cookie, "x-forwarded-for": ip } }));
     return { status: res.status, body: await res.json() };
   };
@@ -80,7 +80,7 @@ describe("RAF-03: authentication", () => {
     const { call, signIn, post } = await published();
     const ali = await signIn("ali");
     expect((await call(answer(post.id, { studentId: "sara", by: "sara" }), ali)).status).toBe(200);
-    expect((await call(answer(post.id, { whatsapp: "0660 00 00 00" }), ali, "10.0.0.2")).status).toBe(409);
+    expect((await call(answer(post.id, { whatsapp: "0660 00 00 00" }), ali, "41.0.0.2")).status).toBe(409);
     expect((await stored())[0].acceptances).toMatchObject([{ by: "ali" }]);
   });
 });
@@ -125,7 +125,7 @@ describe("RAF-03: abuse", () => {
     const ali = await first.signIn("ali");
     for (let i = 0; i < 10; i++) expect((await first.call({ op: "report", id: first.post.id }, ali, `10.0.2.${i}`)).status).toBe(200);
     const restarted = await server();
-    expect((await restarted.call({ op: "report", id: first.post.id }, ali, "10.0.3.1")).status).toBe(429);
+    expect((await restarted.call({ op: "report", id: first.post.id }, ali, "41.0.3.1")).status).toBe(429);
   });
 
   it("limits each address across accounts, and counts exactly under concurrent load", async () => {
