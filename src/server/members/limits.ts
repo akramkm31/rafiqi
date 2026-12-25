@@ -75,7 +75,7 @@ function releaseAll(wanted: Rule[]) {
 export const takeTry = (address: string, matricule: string, device?: string, now = Date.now()) => takeAll(rules(address, matricule, device), now);
 export const releaseTry = (address: string, matricule: string, device?: string) => releaseAll(rules(address, matricule, device));
 /** Messages sent without an account, per address. */
-const SENDS = { desk: 30, amitie: 20, urgent: 30, erase: 10 } as const; // "urgent" apart: ordinary requests never use up a report's turn
+const SENDS = { desk: 30, amitie: 20, urgent: 30, erase: 10, export: 10 } as const; // "urgent" apart: ordinary requests never use up a report's turn
 export const takeSendTry = (route: keyof typeof SENDS, address: string, now = Date.now()) =>
   takeAll([{ key: hash(`send-${route}:${address}`), max: SENDS[route], window: 15 * MINUTE }], now);
 export const takeAdminTry = (address: string, account: string, now = Date.now()) => takeAll(adminRules(address, account), now);

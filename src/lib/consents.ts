@@ -3,7 +3,7 @@
  * The browser checks before collecting or keeping; the server checks again before it does anything
  * (server/members/consent.ts), so a direct call to the API without the consent is refused too.
  */
-export const PURPOSES = ["save", "identity", "disability", "health", "location", "assistant"] as const;
+export const PURPOSES = ["save", "identity", "disability", "health", "location", "assistant", "rafiqi_personnalisation", "rafiqi_voix", "rafiqi_gps"] as const;
 export type Purpose = (typeof PURPOSES)[number];
 /** Change it with the consent texts: an older yes is then asked again. */
 export const POLICY_VERSION = "2026-12";

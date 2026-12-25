@@ -3,6 +3,8 @@ import { ring } from "@/server/crypto/vault";
 import { alertDisk, flushAlerts } from "@/server/desk/alert";
 import { expireOffers } from "@/server/desk/offers";
 import { expireTickets } from "@/server/desk/store";
+import { logError } from "@/server/log";
+import { maintainRafiqi } from "@/server/rafiqi/maintain";
 import { expireAlerts } from "@/server/sos/store";
 import { sosConfig } from "@/server/sos/config";
 import "@/server/desk/members";
@@ -14,7 +16,7 @@ import { importedCopy, stores, onMysql } from "./store";
 /** Run at start and every hour (src/instrumentation.ts). One part failing does not stop the others. */
 export async function maintain() {
   const step = async (name: string, work: () => Promise<unknown>) => {
-    try { await work(); } catch (e) { console.error(`maintenance: ${name} failed`, e); }
+    try { await work(); } catch (e) { logError(`maintenance: ${name} failed`, e); }
   };
   try {
     encrypting();
@@ -27,6 +29,7 @@ export async function maintain() {
   await step("tickets", expireTickets);
   await step("offers", expireOffers);
   await step("sos", expireAlerts);
+  await step("rafiqi", maintainRafiqi);
   for (const store of stores) {
     // Encrypts what is still in clear or under an old key; friendship posts expire here too.
     await step(store.config.name, store.maintain);

@@ -24,9 +24,12 @@ import { th, type HKey } from "@/i18n/copyHub";
 import { ts } from "@/i18n/copySignup";
 import { summarize } from "@/features/assistant/flow";
 import { detectLang, loadDash, loadFlow, loadHub, saveDash, saveFlow, saveHub, saveLang, type DashState, type HubState } from "@/lib/storage";
-import { needsSync, syncConsents } from "@/lib/consents";
+import { isGranted, needsSync, syncConsents } from "@/lib/consents";
 import { currentMember, type ServerMember } from "@/lib/session";
 import { AskOnce } from "@/features/consent/Consent";
+import { connect, deviceState, keepOnDevice, record } from "@/features/student/sync";
+import { useConsents } from "@/hooks/useConsents";
+import { useRafiqiOpen } from "@/hooks/useRafiqiOpen";
 import type { FlowState, Lang } from "@/lib/types";
 import { HomeView, JourneyView, ProfileView, type ViewProps } from "@/features/home/components/views";
 import { JourneyDetail, StepView, WhereView } from "@/features/home/components/CareViews";
@@ -168,13 +171,22 @@ function Dash() {
   };
 
   const setDash = useCallback(
-    (patch: Partial<DashState>) => setDashState((cur) => { const next = { ...cur, ...patch }; saveDash(next); return next; }),
+    (patch: Partial<DashState>) => setDashState((cur) => { const next = { ...cur, ...patch }; saveDash(next); record(deviceState(cur), deviceState(next)); return next; }),
     [],
   );
   const setHub = useCallback(
-    (patch: Partial<HubState>) => setHubState((cur) => { const next = { ...cur, ...patch }; saveHub(next); return next; }),
+    (patch: Partial<HubState>) => setHubState((cur) => { const next = { ...cur, ...patch }; saveHub(next); record(deviceState(undefined, cur), deviceState(undefined, next)); return next; }),
     [],
   );
+
+  // Rafiqi's copy of the lists on the server: only once it is open, for a checked student who said yes.
+  const verified = member?.status === "verified" ? member.matricule : undefined;
+  const rafiqi = useRafiqiOpen(!!verified);
+  const personalised = isGranted(useConsents(), "rafiqi_personnalisation");
+  useEffect(() => {
+    if (!rafiqi || !personalised || !verified) return;
+    return connect(verified, (s) => { const kept = keepOnDevice(s); setDashState(kept.dash); setHubState(kept.hub); });
+  }, [rafiqi, personalised, verified]);
 
   const alerts = useMemo(() => buildAlerts(hub, today, lang), [hub, today, lang]);
   const unread = unreadCount(alerts, hub);
@@ -341,6 +353,7 @@ function Dash() {
         <main id="view" className={`mx-auto w-full max-w-[1080px] p-4 sm:p-6 lg:p-8 ${student || visitor ? "pb-28 md:pb-8" : ""}`}>
           {(view === "home" || view === "news") && !hashParam && <div className="mb-5 empty:hidden"><Announcements lang={lang} /></div>}
           {loggedIn && (view === "home" || view === "moi") && <AskOnce lang={lang} purpose="save" className="mb-5" />}
+          {rafiqi && student && (view === "home" || view === "moi") && <AskOnce lang={lang} purpose="rafiqi_personnalisation" className="mb-5" />}
           {body}
           {(view === "moi" || view === "profile" || view === "services" || view === "home") && (
             <div className="mt-5 space-y-2 md:hidden">
