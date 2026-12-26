@@ -45,6 +45,7 @@ import { tc, type CKey } from "@/i18n/copyCare";
 import { displayName } from "@/lib/account";
 import { HelpView } from "@/features/support/components/HelpView";
 import { HubRouter } from "@/features/hub/components/HubRouter";
+import { AskRafiqiCard, TOPICS_TITLE, TopicsView } from "@/features/rafiqi/components/TopicsView";
 import { RelatedPages } from "@/features/hub/components/Services";
 import { L, type L3 } from "@/features/hub/kit";
 import { PAGE, PAGES } from "@/features/hub/registry";
@@ -53,7 +54,7 @@ type ViewId = string;
 /** Views drawn by this file; every other id of the registry is drawn by the HubRouter. */
 /** Pages drawn by features/marketplace, open to every account type. */
 const MARKET_VIEWS = ["marketplace", "restaurants", "emploi", "bons-plans", "loisirs", "evenements", "linkedin", "compte-pro", "mes-demandes"];
-const CORE = [...MARKET_VIEWS, "etape", "aide", "ou-aller", "carte-a-montrer", "home", "journey", "rafiq", "map", "calendar", "activities", "news", "alerts", "profs", "benefits", "rules", "profile"];
+const CORE = [...MARKET_VIEWS, "questions", "etape", "aide", "ou-aller", "carte-a-montrer", "home", "journey", "rafiq", "map", "calendar", "activities", "news", "alerts", "profs", "benefits", "rules", "profile"];
 const VIEW_IDS: ViewId[] = [...new Set([...CORE, "services", ...PAGES.map((p) => p.id)])];
 const VISITOR_VIEWS: ViewId[] = [...MARKET_VIEWS, "rafiq", "services", ...PAGES.filter((p) => !p.student).map((p) => p.id)];
 
@@ -157,7 +158,7 @@ function Dash() {
   // Each page has its own tab title, so history and screen readers can tell them apart.
   useEffect(() => {
     const nav = [...MARKET_NAV, SERVICES, ...TABS].find((n) => n.id === view);
-    const title = PAGE[view]?.title[lang] ?? (nav && navLabel(lang, nav));
+    const title = (view === "questions" ? TOPICS_TITLE : PAGE[view]?.title)?.[lang] ?? (nav && navLabel(lang, nav));
     document.title = title ? `${title} — My Rafiqi` : "My Rafiqi";
   }, [view, lang]);
 
@@ -282,6 +283,9 @@ function Dash() {
       case "benefits": body = <BenefitsView lang={lang} hub={hub} setHub={setHub} today={today} />; break;
       case "rules": body = <RulesView lang={lang} openSafe={() => setSafeOpen(true)} />; break;
       case "profile": body = <ProfileView {...props} />; break;
+      // Until the server says Rafiqi is open, the address leads to the home page like any unknown one.
+      case "questions": if (rafiqi) { body = <TopicsView lang={lang} sub={hashParam} openSafe={() => setSafeOpen(true)} />; break; }
+      // falls through
       default: body = <div className="space-y-5"><HomeView {...props} /><MarketplaceTeaser lang={lang} /><GoogleMapCard lang={lang} /></div>;
     }
   }
@@ -354,6 +358,7 @@ function Dash() {
           {(view === "home" || view === "news") && !hashParam && <div className="mb-5 empty:hidden"><Announcements lang={lang} /></div>}
           {loggedIn && (view === "home" || view === "moi") && <AskOnce lang={lang} purpose="save" className="mb-5" />}
           {rafiqi && student && (view === "home" || view === "moi") && <AskOnce lang={lang} purpose="rafiqi_personnalisation" className="mb-5" />}
+          {rafiqi && student && view === "home" && <AskRafiqiCard lang={lang} />}
           {body}
           {(view === "moi" || view === "profile" || view === "services" || view === "home") && (
             <div className="mt-5 space-y-2 md:hidden">

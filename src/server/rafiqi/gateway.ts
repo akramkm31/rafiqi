@@ -38,7 +38,7 @@ export function fromOurPage(request: Request): boolean {
 
 const HOUR = 3_600_000;
 /** Per student and per hour, in the database: the same count for every server process. */
-const LIMITS = { state: 600, conversations: 120 } as const;
+const LIMITS = { state: 600, conversations: 120, guides: 120 } as const;
 
 export async function countHourly(name: string, student: Member, max: number, now = Date.now()) {
   const hour = Math.floor(now / HOUR);

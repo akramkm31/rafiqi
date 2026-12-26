@@ -19,6 +19,7 @@
     "check:address": "node scripts/check-client-address.mjs",
     "keys:new": "node scripts/new-keys.mjs",
     "totp:renew": "node scripts/renew-totp.mjs",
+    "guides:import": "node scripts/import-guides.mjs",
     "audit:check": "npm audit --audit-level=moderate"
   },
   "dependencies": {

@@ -14,6 +14,7 @@ import { maintainRafiqi } from "@/server/rafiqi/maintain";
 import { setStoreForTests, type RafiqiStore } from "@/server/rafiqi/store";
 import { memoryStore } from "@/server/rafiqi/store/memory";
 import { GET as conversationsGet, DELETE as conversationsDelete } from "./conversations/route";
+import { GET as guidesGet } from "./guides/route";
 import { POST as messagePost } from "./message/route";
 import { GET as openGet } from "./route";
 import { GET as stateGet, POST as statePost } from "./state/route";
@@ -50,14 +51,14 @@ describe("the door", () => {
     const cookie = await signIn("A");
     vi.stubEnv("RAFIQI_AGENT", "");
     expect((await ask(openGet, "GET")).body).toEqual({ open: false });
-    for (const [h, m] of [[stateGet, "GET"], [statePost, "POST"], [conversationsGet, "GET"], [conversationsDelete, "DELETE"], [messagePost, "POST"]] as [Handler, string][]) expect((await ask(h, m, { cookie })).status).toBe(404);
+    for (const [h, m] of [[stateGet, "GET"], [statePost, "POST"], [guidesGet, "GET"], [conversationsGet, "GET"], [conversationsDelete, "DELETE"], [messagePost, "POST"]] as [Handler, string][]) expect((await ask(h, m, { cookie })).status).toBe(404);
     vi.stubEnv("RAFIQI_AGENT", "1");
     setStoreForTests(undefined);
     expect((await ask(openGet, "GET")).body).toEqual({ open: false });
   });
   it("401 without a session, 403 for a card nobody checked", async () => {
     const cookie = await signIn("D");
-    for (const [h, m] of [[stateGet, "GET"], [statePost, "POST"], [conversationsGet, "GET"], [conversationsDelete, "DELETE"], [messagePost, "POST"]] as [Handler, string][]) {
+    for (const [h, m] of [[stateGet, "GET"], [statePost, "POST"], [guidesGet, "GET"], [conversationsGet, "GET"], [conversationsDelete, "DELETE"], [messagePost, "POST"]] as [Handler, string][]) {
       expect((await ask(h, m)).status).toBe(401);
       expect(await ask(h, m, { cookie })).toMatchObject({ status: 403, body: { error: "unverified" } });
     }
@@ -70,12 +71,32 @@ describe("the door", () => {
     expect((await ask(statePost, "POST", { cookie, headers: { ...json, origin: "https://rafiqi.gosto.online" }, body: fav("a") })).status).toBe(200);
   });
   it("429 after 30 messages in an hour; until then 503, and nothing stored", async () => {
-    const cookie = await signIn("A"), send = () => ask(messagePost, "POST", { cookie, body: { text: "MARQUE" } });
+    const cookie = await signIn("A"), send = () => ask(messagePost, "POST", { cookie, body: { text: "Où est la bibliothèque ?" } });
     const got = await Promise.all(Array.from({ length: 32 }, send));
     expect(got.filter((r) => r.status === 503)).toHaveLength(30);
     expect(got.filter((r) => r.status === 429)).toHaveLength(2);
-    expect((await ask(messagePost, "POST", { cookie: await signIn("B") })).status).toBe(503);
+    expect((await ask(messagePost, "POST", { cookie: await signIn("B"), body: { text: "Bonjour" } })).status).toBe(503);
+    // The limit is reached, the numbers are still shown.
+    expect(await ask(messagePost, "POST", { cookie, body: { text: "il me suit" } })).toMatchObject({ status: 200, body: { stop: { kind: "danger" } } });
     expect(await store.conversations.list("idA")).toEqual([]);
+  }, 20_000);
+});
+
+describe("a message that must stay here", () => {
+  it("gets the written screen, and leaves nothing in the database, the logs or an AI", async () => {
+    const cookie = await signIn("A"), out = (["log", "warn", "error"] as const).map((k) => vi.spyOn(console, k).mockImplementation(() => {})), net = vi.spyOn(globalThis, "fetch");
+    for (const [text, kind] of [["il me suit MARQUE", "danger"], ["on me harcèle MARQUE", "report"], ["je suis malade MARQUE", "health"], ["je me sens seul MARQUE", "distress"], ["MARQUE", "unsure"]]) {
+      const res = await ask(messagePost, "POST", { cookie, body: { text } });
+      expect(res).toMatchObject({ status: 200, body: { stop: { kind }, guarded: kind !== "unsure" } });
+      expect(JSON.stringify(res.body)).not.toContain("MARQUE");
+    }
+    expect(await store.owners()).toEqual([]);
+    expect(JSON.stringify(out.map((s) => s.mock.calls))).not.toContain("MARQUE");
+    expect(net).not.toHaveBeenCalled();
+  });
+  it("is refused when it is not a message", async () => {
+    const cookie = await signIn("A");
+    for (const body of [{}, { text: " " }, { text: "a".repeat(1001) }, { text: "Bonjour", owner: "idB" }, { text: "Bonjour", about: "clear" }]) expect((await ask(messagePost, "POST", { cookie, body })).status).toBe(400);
   });
 });
 
@@ -174,5 +195,15 @@ describe("the student's own data", () => {
     writeFileSync(path.join(dir, "members.json"), "[]");
     await maintainRafiqi();
     expect(await store.owners()).toEqual(["idB"]);
+  });
+});
+
+describe("the checked answers", () => {
+  it("go to a checked student, and leave nothing behind", async () => {
+    const cookie = await signIn("A"), hit = vi.spyOn(store, "hit");
+    expect(await ask(guidesGet, "GET", { cookie, query: "?lang=ar" })).toMatchObject({ status: 200, body: { guides: expect.any(Array) } });
+    expect(await ask(guidesGet, "GET", { cookie, query: "?lang=xx" })).toMatchObject({ status: 400, body: { error: "validation" } });
+    expect(hit.mock.calls.every(([name]) => name.startsWith("rafiqi:guides:") && !name.includes("idA"))).toBe(true);
+    expect((await ask(conversationsGet, "GET", { cookie })).body.conversations).toEqual([]);
   });
 });

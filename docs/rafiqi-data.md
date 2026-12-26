@@ -24,3 +24,17 @@ To go back:
 ## Tests with a database
 
 `npm run test:db` with `TEST_DATABASE_URL`, on a disposable database: the tests empty the tables.
+
+## The safety filter
+
+`src/server/rafiqi/safety.ts` reads a message before anything is stored or sent. It answers with a written screen (`src/features/rafiqi/safety.ts`), a question ("what is it about?"), or lets the message through. Only a message whose every word is ordinary goes through without a question. A stopped message leaves no trace: the page itself remembers that the conversation is protected.
+
+To measure it, put phrase sets (`[{"text","lang","kind"}]`) in a folder outside this repository and run `npx vitest run src/server/rafiqi/phrases.test.ts --reporter=default` with `SAFETY_PHRASES` set to it. Files named `hidden-*` only give totals: whoever changes the filter does not read them.
+
+## The checked answers
+
+In the pilot, a student picks a topic and a question (`#questions`). The answers are written and checked by people: no AI is called and nothing can be typed. `GET /api/rafiqi/guides` sends all of them at once, so the server never learns which question was opened.
+
+- Questions: `src/features/rafiqi/topics.ts`. Rules for an answer: `src/features/rafiqi/guide-rules.mjs` (source, date, two different people, 90 days at most).
+- To publish: save the team's sheet as "CSV UTF-8", then `npm run guides:import -- sheet.csv --check`, then without `--check`. One wrong row and nothing is written. The import replaces every answer already there.
+- The result is `src/server/rafiqi/guides/published.json`, in the build: publishing an answer needs a new version online. The names of the people who checked stay in the sheet.
