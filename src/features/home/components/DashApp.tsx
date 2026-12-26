@@ -24,9 +24,12 @@ import { th, type HKey } from "@/i18n/copyHub";
 import { ts } from "@/i18n/copySignup";
 import { summarize } from "@/features/assistant/flow";
 import { detectLang, loadDash, loadFlow, loadHub, saveDash, saveFlow, saveHub, saveLang, type DashState, type HubState } from "@/lib/storage";
-import { needsSync, syncConsents } from "@/lib/consents";
+import { isGranted, needsSync, syncConsents } from "@/lib/consents";
 import { currentMember, type ServerMember } from "@/lib/session";
 import { AskOnce } from "@/features/consent/Consent";
+import { connect, deviceState, keepOnDevice, record } from "@/features/student/sync";
+import { useConsents } from "@/hooks/useConsents";
+import { useRafiqiOpen } from "@/hooks/useRafiqiOpen";
 import type { FlowState, Lang } from "@/lib/types";
 import { HomeView, JourneyView, ProfileView, type ViewProps } from "@/features/home/components/views";
 import { JourneyDetail, StepView, WhereView } from "@/features/home/components/CareViews";
@@ -42,6 +45,7 @@ import { tc, type CKey } from "@/i18n/copyCare";
 import { displayName } from "@/lib/account";
 import { HelpView } from "@/features/support/components/HelpView";
 import { HubRouter } from "@/features/hub/components/HubRouter";
+import { AskRafiqiCard, TOPICS_TITLE, TopicsView } from "@/features/rafiqi/components/TopicsView";
 import { RelatedPages } from "@/features/hub/components/Services";
 import { L, type L3 } from "@/features/hub/kit";
 import { PAGE, PAGES } from "@/features/hub/registry";
@@ -50,7 +54,7 @@ type ViewId = string;
 /** Views drawn by this file; every other id of the registry is drawn by the HubRouter. */
 /** Pages drawn by features/marketplace, open to every account type. */
 const MARKET_VIEWS = ["marketplace", "restaurants", "emploi", "bons-plans", "loisirs", "evenements", "linkedin", "compte-pro", "mes-demandes"];
-const CORE = [...MARKET_VIEWS, "etape", "aide", "ou-aller", "carte-a-montrer", "home", "journey", "rafiq", "map", "calendar", "activities", "news", "alerts", "profs", "benefits", "rules", "profile"];
+const CORE = [...MARKET_VIEWS, "questions", "etape", "aide", "ou-aller", "carte-a-montrer", "home", "journey", "rafiq", "map", "calendar", "activities", "news", "alerts", "profs", "benefits", "rules", "profile"];
 const VIEW_IDS: ViewId[] = [...new Set([...CORE, "services", ...PAGES.map((p) => p.id)])];
 const VISITOR_VIEWS: ViewId[] = [...MARKET_VIEWS, "rafiq", "services", ...PAGES.filter((p) => !p.student).map((p) => p.id)];
 
@@ -154,7 +158,7 @@ function Dash() {
   // Each page has its own tab title, so history and screen readers can tell them apart.
   useEffect(() => {
     const nav = [...MARKET_NAV, SERVICES, ...TABS].find((n) => n.id === view);
-    const title = PAGE[view]?.title[lang] ?? (nav && navLabel(lang, nav));
+    const title = (view === "questions" ? TOPICS_TITLE : PAGE[view]?.title)?.[lang] ?? (nav && navLabel(lang, nav));
     document.title = title ? `${title} — My Rafiqi` : "My Rafiqi";
   }, [view, lang]);
 
@@ -168,13 +172,22 @@ function Dash() {
   };
 
   const setDash = useCallback(
-    (patch: Partial<DashState>) => setDashState((cur) => { const next = { ...cur, ...patch }; saveDash(next); return next; }),
+    (patch: Partial<DashState>) => setDashState((cur) => { const next = { ...cur, ...patch }; saveDash(next); record(deviceState(cur), deviceState(next)); return next; }),
     [],
   );
   const setHub = useCallback(
-    (patch: Partial<HubState>) => setHubState((cur) => { const next = { ...cur, ...patch }; saveHub(next); return next; }),
+    (patch: Partial<HubState>) => setHubState((cur) => { const next = { ...cur, ...patch }; saveHub(next); record(deviceState(undefined, cur), deviceState(undefined, next)); return next; }),
     [],
   );
+
+  // Rafiqi's copy of the lists on the server: only once it is open, for a checked student who said yes.
+  const verified = member?.status === "verified" ? member.matricule : undefined;
+  const rafiqi = useRafiqiOpen(!!verified);
+  const personalised = isGranted(useConsents(), "rafiqi_personnalisation");
+  useEffect(() => {
+    if (!rafiqi || !personalised || !verified) return;
+    return connect(verified, (s) => { const kept = keepOnDevice(s); setDashState(kept.dash); setHubState(kept.hub); });
+  }, [rafiqi, personalised, verified]);
 
   const alerts = useMemo(() => buildAlerts(hub, today, lang), [hub, today, lang]);
   const unread = unreadCount(alerts, hub);
@@ -270,6 +283,9 @@ function Dash() {
       case "benefits": body = <BenefitsView lang={lang} hub={hub} setHub={setHub} today={today} />; break;
       case "rules": body = <RulesView lang={lang} openSafe={() => setSafeOpen(true)} />; break;
       case "profile": body = <ProfileView {...props} />; break;
+      // Until the server says Rafiqi is open, the address leads to the home page like any unknown one.
+      case "questions": if (rafiqi) { body = <TopicsView lang={lang} sub={hashParam} openSafe={() => setSafeOpen(true)} />; break; }
+      // falls through
       default: body = <div className="space-y-5"><HomeView {...props} /><MarketplaceTeaser lang={lang} /><GoogleMapCard lang={lang} /></div>;
     }
   }
@@ -341,6 +357,8 @@ function Dash() {
         <main id="view" className={`mx-auto w-full max-w-[1080px] p-4 sm:p-6 lg:p-8 ${student || visitor ? "pb-28 md:pb-8" : ""}`}>
           {(view === "home" || view === "news") && !hashParam && <div className="mb-5 empty:hidden"><Announcements lang={lang} /></div>}
           {loggedIn && (view === "home" || view === "moi") && <AskOnce lang={lang} purpose="save" className="mb-5" />}
+          {rafiqi && student && (view === "home" || view === "moi") && <AskOnce lang={lang} purpose="rafiqi_personnalisation" className="mb-5" />}
+          {rafiqi && student && view === "home" && <AskRafiqiCard lang={lang} />}
           {body}
           {(view === "moi" || view === "profile" || view === "services" || view === "home") && (
             <div className="mt-5 space-y-2 md:hidden">

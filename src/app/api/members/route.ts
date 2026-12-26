@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { activate, checkActivation, listMembers, ownProfile, type Member } from "@/server/desk/members";
 import { BodyRefused, clientIp, readJson } from "@/server/http";
 import { admit } from "@/server/intake";
+import { logError } from "@/server/log";
 import { acceptablePassword, hashPassword, PASSWORD_MAX, verifyPassword } from "@/server/members/credentials";
 import { releaseTry, takeTry } from "@/server/members/limits";
 import { clearStudentCookie, deviceCookie, endStudentSession, getStudent, knownDevice, studentCookie } from "@/server/members/session";
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
     if (!device) response.headers.append("Set-Cookie", await deviceCookie(m));
     return response;
   } catch (e) {
-    console.error("members:", e);
+    logError("members", e);
     return fail("server", 500);
   }
 }
@@ -58,7 +59,7 @@ export async function GET(request: Request) {
     const m = await getStudent(request);
     return m ? Response.json({ member: ownProfile(m) }, { headers }) : fail("unauthorized", 401);
   } catch (e) {
-    console.error("members:", e);
+    logError("members", e);
     return fail("server", 500);
   }
 }
@@ -69,7 +70,7 @@ export async function DELETE(request: Request) {
     await endStudentSession(request);
     return Response.json({ ok: true }, { headers: { ...headers, "Set-Cookie": clearStudentCookie() } });
   } catch (e) {
-    console.error("members:", e);
+    logError("members", e);
     return fail("server", 500);
   }
 }

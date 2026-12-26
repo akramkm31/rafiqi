@@ -43,6 +43,20 @@
       "when": 1798114711817,
       "tag": "0005_encrypted_storage",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1798193561588,
+      "tag": "0006_agent_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1798235445179,
+      "tag": "0007_rafiqi",
+      "breakpoints": true
     }
   ]
 }

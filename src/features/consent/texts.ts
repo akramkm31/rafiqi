@@ -33,4 +33,19 @@ export const CONSENTS: Record<Purpose, { title: L3; yes: L3; no: L3 }> = {
     yes: L("Certains messages simples du chat sont envoyés à Claude (Anthropic, hors d'Algérie) pour mieux te comprendre. Ce qui parle de santé, de violence ou de toi en détail reste sur ton appareil.", "Some simple chat messages are sent to Claude (Anthropic, outside Algeria) to understand you better. Anything about health, violence or personal details stays on your device.", "تُرسل بعض رسائل المحادثة البسيطة إلى Claude (من Anthropic خارج الجزائر) لفهمك أفضل. ما يخص الصحة أو العنف أو تفاصيلك يبقى على جهازك."),
     no: L("Sans accord, l'assistant répond seul, sur ton appareil.", "Without it the assistant answers on its own, on your device.", "دون موافقتك يجيب المساعد وحده على جهازك."),
   },
+  rafiqi_personnalisation: {
+    title: L("Personnaliser les réponses de Rafiqi", "Personalise Rafiqi's answers", "تخصيص إجابات رفيقي"),
+    yes: L("Ta ville, ton université, tes études, tes démarches, tes rappels et tes favoris sont copiés, chiffrés, sur le serveur My Rafiqi. Rafiqi pourra s'en servir avec ton prénom pour te répondre, par une IA (Claude, d'Anthropic, hors d'Algérie). Jamais ton origine, ta santé ni un handicap.", "Your city, university, studies, steps, reminders and favourites are copied, encrypted, to the My Rafiqi server. Rafiqi can use them with your first name to answer you, through an AI (Claude, by Anthropic, outside Algeria). Never your origin, your health or a disability.", "تُنسخ مدينتك وجامعتك ودراستك وإجراءاتك وتذكيراتك ومفضلتك مشفّرة إلى خادم رفيقي. يمكن لرفيقي استعمالها مع اسمك الأول للإجابة عبر ذكاء اصطناعي (Claude من Anthropic، خارج الجزائر). لا يُرسل أبداً أصلك أو صحتك أو إعاقتك."),
+    no: L("Sans accord, tout reste sur cet appareil. Le retirer efface la copie du serveur.", "Without it everything stays on this device. Withdrawing it erases the copy on the server.", "دون موافقتك يبقى كل شيء على هذا الجهاز. سحبها يمحو النسخة من الخادم."),
+  },
+  rafiqi_voix: {
+    title: L("Parler à Rafiqi", "Talk to Rafiqi", "التحدث إلى رفيقي"),
+    yes: L("Le micro sert seulement quand tu appuies dessus.", "The microphone is only used when you press it.", "يُستعمل الميكروفون فقط عندما تضغط عليه."),
+    no: L("Sans accord, tu écris à Rafiqi.", "Without it, you write to Rafiqi.", "دون موافقتك تكتب إلى رفيقي."),
+  },
+  rafiqi_gps: {
+    title: L("Chercher près de moi avec Rafiqi", "Search near me with Rafiqi", "البحث بالقرب مني مع رفيقي"),
+    yes: L("Ta position sert à trouver les lieux proches, puis elle est oubliée. L'IA ne la reçoit pas.", "Your position is used to find nearby places, then forgotten. The AI does not receive it.", "يُستعمل موقعك لإيجاد الأماكن القريبة ثم يُنسى. لا يتلقاه الذكاء الاصطناعي."),
+    no: L("Sans accord, Rafiqi cherche autour de ton université.", "Without it, Rafiqi searches around your university.", "دون موافقتك يبحث رفيقي حول جامعتك."),
+  },
 };

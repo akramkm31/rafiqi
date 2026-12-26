@@ -1,7 +1,9 @@
 import { connection } from "next/server";
 import { BodyRefused, clientIp, readJson } from "@/server/http";
 import { admit } from "@/server/intake";
+import { logError } from "@/server/log";
 import { isPartnerRequest, newTicketSchema, receiptsSchema, replySchema } from "@/features/support/schema";
+import { sendKeySchema } from "@/lib/sendKey";
 import { alertTeam } from "@/server/desk/alert";
 import { addStudentReply, announcements, createTicket, DeskError, isUrgent, ticketsFor } from "@/server/desk/store";
 import { hasConsent } from "@/server/members/consent";
@@ -23,17 +25,17 @@ async function limit(request: Request, kind: QuotaKind, student: Member | undefi
     if (!(await takeQuota(kind, { student: student?.id, address }))) throw new DeskError("quota", 429);
   } catch (e) {
     if (e instanceof DeskError || kind !== "urgent") throw e;
-    console.error("desk: could not count a report, letting it through:", e);
+    logError("desk: could not count a report, letting it through", e);
   }
 }
 
 /** A session that cannot be read must not stop a request: it is then an anonymous one. */
-const studentOf = (request: Request) => getStudent(request).catch((e: unknown) => { console.error("desk: session not read", e); return undefined; });
+const studentOf = (request: Request) => getStudent(request).catch((e: unknown) => { logError("desk: session not read", e); return undefined; });
 
 function failure(e: unknown) {
   if (e instanceof BodyRefused) return Response.json({ error: "validation" }, { status: e.status, headers });
   if (e instanceof DeskError) return Response.json({ error: e.code }, { status: e.status, headers });
-  console.error("desk:", e);
+  logError("desk", e);
   return Response.json({ error: "server" }, { status: 500, headers });
 }
 
@@ -51,17 +53,17 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     if (!admit("desk", clientIp(request))) throw new DeskError("limit", 429);
-    const body = (await readJson(request, 40_000)) as { op?: unknown; input?: unknown } | null;
+    const body = (await readJson(request, 40_000)) as { op?: unknown; input?: unknown; key?: unknown } | null;
     switch (body?.op) {
       case "send": {
-        const parsed = newTicketSchema.safeParse(body.input);
-        if (!parsed.success) throw new DeskError("validation", 400);
+        const parsed = newTicketSchema.safeParse(body.input), key = sendKeySchema.safeParse(body.key);
+        if (!parsed.success || !key.success) throw new DeskError("validation", 400);
         const urgent = isUrgent(parsed.data), student = await studentOf(request);
         // A question about health is health data. A report of harassment or danger never waits for a consent.
         if (parsed.data.category === "health" && !(await hasConsent(request, "health", student))) throw new DeskError("consent", 403);
         await limit(request, urgent ? "urgent" : isPartnerRequest(parsed.data.category) ? "partner" : "ordinary", student);
-        const receipt = await createTicket(parsed.data, student?.id);
-        void alertTeam("new");
+        const { repeated, ...receipt } = await createTicket(parsed.data, student?.id, key.data);
+        if (!repeated) void alertTeam("new");
         return Response.json({ receipt }, { headers });
       }
       case "mine": {

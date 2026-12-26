@@ -13,6 +13,9 @@ Durations are in the code (`RETENTION` in `src/server/desk/store.ts`, `src/serve
 | Arrival post (feature off) | administration | 24 h after the arrival day |
 | Student account and consent record | super administrators; the student | when the student or the team erases it |
 | SOS alert (service off by default) | moderators | position 1 day, the rest 90 days after it is closed |
+| Copy of the student's steps, reminders, favourites and studies, for Rafiqi (off by default) | the student; Rafiqi, after consent | as soon as the consent is withdrawn, or with the account |
+| Conversations with Rafiqi and the actions it proposed | the student | 30 days after the last message, or when the student erases them. A message filtered for safety is never written |
+| Count of messages to Rafiqi and their cost | nobody by name | after 31 days |
 | Send counters | nobody: names are keyed fingerprints | after 30 days |
 | Administration log | super administrators | not automatic: random ids only, no message |
 

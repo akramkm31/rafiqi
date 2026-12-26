@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { BodyRefused, clientIp, readJson } from "@/server/http";
 import { admit } from "@/server/intake";
+import { logError } from "@/server/log";
 import { listStoredOffers, publishStoredOffer, unpublishStoredOffer } from "@/server/desk/offers";
 import { TICKET_STATUSES, type TicketStatus } from "@/features/support/schema";
 import { adminLog, checkLogin, clearCookie, endSession, getSession, isConfigured, logAdmin, logRead, roleOf, sessionCookie } from "@/server/desk/auth";
@@ -10,6 +11,7 @@ import { releaseAdminTry, takeAdminTry } from "@/server/members/limits";
 import { addMember, adminMembers, issueActivationCode, removeMember, setVerified } from "@/server/desk/members";
 import { adminHideRequest, adminKeepRequest, adminListRequests, adminRemoveRequest, forgetStudent } from "@/server/friends/store";
 import { createLimiter } from "@/server/limit";
+import { eraseRafiqi } from "@/server/rafiqi/store";
 import { acknowledge, adminAlerts, closeAlert } from "@/server/sos/store";
 import { health } from "@/server/storage/maintain";
 
@@ -63,7 +65,7 @@ async function dataFor(role: DeskRole) {
 function failure(e: unknown) {
   if (e instanceof BodyRefused) return Response.json({ error: "validation" }, { status: e.status, headers });
   if (e instanceof DeskError) return Response.json({ error: e.code }, { status: e.status, headers });
-  console.error("desk admin:", e);
+  logError("desk admin", e);
   return Response.json({ error: "server" }, { status: 500, headers });
 }
 
@@ -124,7 +126,7 @@ export async function POST(request: Request) {
       // The session ends first: a journal that cannot be written must not leave it open.
       const who = await getSession(request);
       await endSession(request);
-      if (who) await logAdmin(request, clientIp(request), { action: "logout", outcome: "ok", who: who.id }).catch((e) => console.error("desk admin: logout not logged", e));
+      if (who) await logAdmin(request, clientIp(request), { action: "logout", outcome: "ok", who: who.id }).catch((e: unknown) => logError("desk admin: logout not logged", e));
       return Response.json({ ok: true }, { headers: { ...headers, "Set-Cookie": clearCookie() } });
     }
     const op = String(b.op).slice(0, 40);
@@ -191,6 +193,7 @@ async function run(op: string, b: Record<string, unknown>, maySee: (t: AdminTick
       const id = text(b.id, 64);
       await removeMember(id); // first: it ends their sessions, so nothing new can be posted
       await forgetStudent(id);
+      await eraseRafiqi(id);
       break;
     }
   }

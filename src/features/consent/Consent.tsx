@@ -5,6 +5,7 @@ import { btnGhost, btnPrimary, btnSecondary } from "@/components/ui";
 import { Switch } from "@/components/ui/Switch";
 import { L, Note, Page, Section } from "@/features/hub/kit";
 import { useConsents } from "@/hooks/useConsents";
+import { useRafiqiOpen } from "@/hooks/useRafiqiOpen";
 import { isGranted, PURPOSES, syncConsents, type Purpose } from "@/lib/consents";
 import { setConsent } from "@/lib/keep";
 import type { Lang } from "@/lib/types";
@@ -29,13 +30,16 @@ const day = (lang: Lang, iso: string) => new Intl.DateTimeFormat(lang === "ar" ?
 export function ConsentView({ lang }: { lang: Lang }) {
   const answers = useConsents();
   const [offline, setOffline] = useState(false);
+  const rafiqi = useRafiqiOpen();
+  // Not asked before it can be used: the voice and the position come later. An answer already given can always be changed.
+  const shown = PURPOSES.filter((p) => !p.startsWith("rafiqi_") || answers[p] || (rafiqi && p === "rafiqi_personnalisation"));
   const set = async (p: Purpose, v: boolean) => setOffline(!(await setConsent(p, v)));
   return (
     <Page lang={lang} title={T.title[lang]} sub={T.sub[lang]} back="moi">
       {offline && <div role="alert"><Note tone="warn">{T.offline[lang]} <button type="button" className={btnGhost} onClick={async () => setOffline(!(await syncConsents()))}>{T.retry[lang]}</button></Note></div>}
       <Section>
         <div className="divide-y divide-ink-100">
-          {PURPOSES.map((p) => {
+          {shown.map((p) => {
             const on = isGranted(answers, p), a = answers[p];
             return (
               <div key={p} className="py-2">
