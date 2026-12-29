@@ -1,0 +1,78 @@
+import { L } from "@/features/hub/kit";
+
+/** No word here blames the student for being late. */
+export const T = {
+  title: L("Mes révisions", "My revision", "مراجعاتي"),
+  sub: L("Donne tes examens et tes moments libres : My Rafiqi te propose un planning, et c'est toi qui décides.", "Give your exams and your free time: My Rafiqi suggests a plan, and you decide.", "أدخل امتحاناتك وأوقات فراغك: يقترح عليك My Rafiqi برنامجاً، والقرار لك."),
+
+  how: L("Comment ça s'est passé ?", "How did it go?", "كيف كانت الحصة؟"),
+  done: L("Fait", "Done", "أنجزتها"),
+  hard: L("Difficile", "Difficult", "كانت صعبة"),
+  missed: L("Pas fait", "Not done", "لم أنجزها"),
+  noted: L("C'est noté.", "Noted.", "تم التسجيل."),
+  missedAgain: L("Pas de souci, ça arrive. Voici un planning mis à jour, à valider si tu es d'accord.", "No problem, it happens. Here is an updated plan, to accept if it suits you.", "لا بأس، هذا يحدث. إليك برنامجاً محدّثاً، وافق عليه إن ناسبك."),
+
+  proposal: L("Planning proposé", "Suggested plan", "البرنامج المقترح"),
+  proposalText: L("Rien n'est enregistré tant que tu n'as pas validé. Déplace, supprime ou ajoute ce que tu veux.", "Nothing changes until you accept. Move, remove or add anything you like.", "لن يتغير شيء قبل موافقتك. انقل أو احذف أو أضف ما تريد."),
+  proposed: L("Voici une proposition de planning.", "Here is a suggested plan.", "إليك برنامجاً مقترحاً."),
+  without: L("Pas assez de temps libre avant l'examen pour : {list}. Ajoute un moment libre ou augmente le maximum par jour.", "Not enough free time before the exam for: {list}. Add some free time or raise the daily limit.", "لا يوجد وقت كافٍ قبل الامتحان لـ: {list}. أضف وقتاً حراً أو ارفع الحد اليومي."),
+  accept: L("Valider", "Accept", "موافق"),
+  accepted: L("Planning validé. Tes séances sont aussi dans ton calendrier.", "Plan accepted. Your sessions are in your calendar too.", "تم اعتماد البرنامج. حصصك موجودة أيضاً في التقويم."),
+  drop: L("Ne pas garder", "Discard", "تجاهل الاقتراح"),
+  dropped: L("Proposition retirée.", "Suggestion discarded.", "تم تجاهل الاقتراح."),
+
+  plan: L("Mon planning", "My plan", "برنامجي"),
+  session: L("Révision", "Revision", "مراجعة"),
+  today: L("Aujourd'hui", "Today", "اليوم"),
+  tomorrow: L("Demain", "Tomorrow", "غداً"),
+  move: L("Modifier", "Change", "تعديل"),
+  addSession: L("Ajouter une séance", "Add a session", "أضف حصة"),
+  more: L("Voir la suite (jours restants : {n})", "Show the rest (days left: {n})", "عرض البقية (الأيام المتبقية: {n})"),
+  less: L("Voir moins", "Show less", "عرض أقل"),
+  phone: L("Ajouter à l'agenda du téléphone", "Add to the phone's calendar", "أضف إلى تقويم الهاتف"),
+  phoneText: L("Un fichier à ouvrir avec ton agenda, avec un rappel 15 minutes avant chaque séance. Si le planning change, télécharge-le à nouveau et supprime les anciennes séances.", "A file to open with your calendar, with a reminder 15 minutes before each session. If the plan changes, download it again and delete the old sessions.", "ملف تفتحه بتقويم هاتفك، مع تذكير قبل كل حصة بـ15 دقيقة. إذا تغيّر البرنامج، نزّله من جديد واحذف الحصص القديمة."),
+
+  progress: L("Ma progression", "My progress", "تقدّمي"),
+  worked: L("{done} sur {total}", "{done} of {total}", "{done} من {total}"),
+  examIn: L("examen dans {n} jours", "exam in {n} days", "الأيام قبل الامتحان: {n}"),
+  examToday: L("examen aujourd'hui", "exam today", "الامتحان اليوم"),
+  examTomorrow: L("examen demain", "exam tomorrow", "الامتحان غداً"),
+  examPast: L("Examen passé", "Exam over", "انتهى الامتحان"),
+
+  modules: L("1. Mes modules et examens", "1. My modules and exams", "1. موادي وامتحاناتي"),
+  modulesText: L("Les mêmes modules que dans le simulateur de résultats. Les dates d'examen vont dans ton calendrier.", "The same modules as in the grade simulator. Exam dates go into your calendar.", "نفس مواد محاكي النتائج. تُضاف تواريخ الامتحانات إلى تقويمك."),
+  module: L("Module", "Module", "المادة"),
+  moduleName: L("Nom du module", "Module name", "اسم المادة"),
+  noModule: L("Aucun module pour le moment", "No module yet", "لا توجد مادة بعد"),
+  noModuleText: L("Commence par ton premier examen.", "Start with your first exam.", "ابدأ بأول امتحان لك."),
+  examDate: L("Date de l'examen", "Exam date", "تاريخ الامتحان"),
+  level: L("Pour moi, c'est", "I find it", "أجدها"),
+  levels: { 1: L("facile", "easy", "سهلة"), 2: L("moyen", "medium", "متوسطة"), 3: L("difficile", "hard", "صعبة") },
+  coef: L("Coefficient", "Coefficient", "المعامل"),
+
+  free: L("2. Mes moments libres", "2. My free time", "2. أوقات فراغي"),
+  freeText: L("Chaque semaine, quand peux-tu réviser ? Aucune séance n'est placée entre 23 h et 6 h.", "Each week, when can you revise? No session is placed between 11 pm and 6 am.", "متى يمكنك المراجعة كل أسبوع؟ لا توضع أي حصة بين 23:00 و06:00."),
+  days: L("Jours", "Days", "الأيام"),
+  from: L("De", "From", "من"),
+  to: L("À", "To", "إلى"),
+  addFree: L("Ajouter ce moment", "Add this time", "أضف هذا الوقت"),
+  tooShort: L("Ce moment est trop court pour une séance.", "This time is too short for a session.", "هذا الوقت أقصر من حصة واحدة."),
+  length: L("Durée d'une séance", "Session length", "مدة الحصة"),
+  perDay: L("Maximum par jour", "Daily limit", "الحد اليومي"),
+  minutes: L("{n} min", "{n} min", "{n} دقيقة"),
+  date: L("Date", "Date", "التاريخ"),
+  time: L("Heure", "Time", "الساعة"),
+
+  make: L("Proposer un planning", "Suggest a plan", "اقترح برنامجاً"),
+  redo: L("Refaire le planning", "Make a new plan", "أعد إعداد البرنامج"),
+  needExam: L("Ajoute au moins un module avec une date d'examen à venir.", "Add at least one module with an exam date to come.", "أضف مادة واحدة على الأقل مع تاريخ امتحان قادم."),
+  needSlot: L("Ajoute au moins un moment libre.", "Add at least one free time.", "أضف وقتاً حراً واحداً على الأقل."),
+
+  problem: {
+    night: L("Pas de séance entre 23 h et 6 h : garde du temps pour dormir.", "No session between 11 pm and 6 am: keep time to sleep.", "لا حصص بين 23:00 و06:00: اترك وقتاً للنوم."),
+    past: L("Ce moment est déjà passé.", "That time has already gone.", "هذا الوقت قد مضى."),
+    exam: L("Ce moment tombe pendant un examen, ou après celui du module.", "That time is during an exam, or after this module's exam.", "هذا الوقت أثناء امتحان، أو بعد امتحان هذه المادة."),
+    overlap: L("Tu as déjà une séance à ce moment-là.", "You already have a session at that time.", "لديك حصة أخرى في هذا الوقت."),
+  },
+  pressure: L("Les examens te pèsent ? Tu peux en parler à quelqu'un.", "Are the exams weighing on you? You can talk to someone.", "هل تثقل عليك الامتحانات؟ يمكنك التحدث إلى شخص ما."),
+};

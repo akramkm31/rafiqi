@@ -52,7 +52,7 @@ const fr = {
   "cal.add": "Ajouter un événement", "cal.fTitle": "Titre", "cal.fDate": "Date", "cal.fTime": "Heure (facultatif)", "cal.fType": "Type",
   "cal.save": "Enregistrer", "cal.delete": "Supprimer", "cal.mine": "Ajouté par toi", "cal.legend": "Types d'événements",
   "cal.on": "Le {date}", "cal.count": "{n} événement(s)", "cal.grid": "Calendrier du mois",
-  "t.class": "Cours", "t.exam": "Examen", "t.deadline": "Échéance", "t.sport": "Sport", "t.culture": "Culture", "t.academic": "Académique",
+  "t.class": "Cours", "t.exam": "Examen", "t.deadline": "Échéance", "t.sport": "Sport", "t.culture": "Culture", "t.academic": "Académique", "t.revision": "Révision",
 
   "pf.title": "Contacter les professeurs", "pf.sub": "Retrouve les enseignants de ton département et écris-leur par e-mail.",
   "pf.search": "Rechercher un nom ou un département", "pf.allDepts": "Tous les départements",
@@ -144,7 +144,7 @@ const en: Dict = {
   "cal.add": "Add an event", "cal.fTitle": "Title", "cal.fDate": "Date", "cal.fTime": "Time (optional)", "cal.fType": "Type",
   "cal.save": "Save", "cal.delete": "Delete", "cal.mine": "Added by you", "cal.legend": "Event types",
   "cal.on": "On {date}", "cal.count": "{n} event(s)", "cal.grid": "Month calendar",
-  "t.class": "Class", "t.exam": "Exam", "t.deadline": "Deadline", "t.sport": "Sport", "t.culture": "Culture", "t.academic": "Academic",
+  "t.class": "Class", "t.exam": "Exam", "t.deadline": "Deadline", "t.sport": "Sport", "t.culture": "Culture", "t.academic": "Academic", "t.revision": "Revision",
 
   "pf.title": "Contact professors", "pf.sub": "Find the teachers in your department and write to them by email.",
   "pf.search": "Search a name or department", "pf.allDepts": "All departments",
@@ -233,7 +233,7 @@ const ar: Dict = {
   "cal.add": "إضافة حدث", "cal.fTitle": "العنوان", "cal.fDate": "التاريخ", "cal.fTime": "الوقت (اختياري)", "cal.fType": "النوع",
   "cal.save": "حفظ", "cal.delete": "حذف", "cal.mine": "أضفته أنت", "cal.legend": "أنواع الأحداث",
   "cal.on": "بتاريخ {date}", "cal.count": "{n} حدث", "cal.grid": "تقويم الشهر",
-  "t.class": "حصة", "t.exam": "امتحان", "t.deadline": "أجل", "t.sport": "رياضة", "t.culture": "ثقافة", "t.academic": "أكاديمي",
+  "t.class": "حصة", "t.exam": "امتحان", "t.deadline": "أجل", "t.sport": "رياضة", "t.culture": "ثقافة", "t.academic": "أكاديمي", "t.revision": "مراجعة",
 
   "pf.title": "التواصل مع الأساتذة", "pf.sub": "اعثر على أساتذة قسمك وراسلهم عبر البريد الإلكتروني.",
   "pf.search": "ابحث عن اسم أو قسم", "pf.allDepts": "كل الأقسام",

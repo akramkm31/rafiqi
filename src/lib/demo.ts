@@ -7,7 +7,7 @@ import type { Lang } from "@/lib/types";
  */
 
 export type L3 = Record<Lang, string>;
-export type EventType = "class" | "exam" | "deadline" | "sport" | "culture" | "academic";
+export type EventType = "class" | "exam" | "deadline" | "sport" | "culture" | "academic" | "revision";
 
 export const pick = (v: string | L3, lang: Lang) => (typeof v === "string" ? v : v[lang]);
 

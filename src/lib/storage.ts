@@ -1,3 +1,4 @@
+import type { Revision } from "@/features/revision/state";
 import { LANG_KEY, prepareStorage, readKept, removeKept, writeKept } from "@/lib/keep";
 import type { FlowState, Lang, Prefs } from "@/lib/types";
 
@@ -78,6 +79,8 @@ export interface HubState {
   events: HubEvent[];
   profs: HubProf[];
   showDemo: boolean;
+  /** "Mes révisions": free time and sessions. The exams are in `events`, the modules in the grade simulator. */
+  revision?: Revision;
 }
 export const defaultHub: HubState = { read: [], favs: [], joined: [], events: [], profs: [], showDemo: true };
 
