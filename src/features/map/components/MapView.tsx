@@ -11,6 +11,7 @@ import { L, type L3 } from "@/features/hub/kit";
 import { WILAYAS } from "@/features/assistant/data";
 import { CITY_CENTERS } from "../cities";
 import { fmtDist, km, snapBox, type Cat, type Place, type PlacesResponse } from "../places";
+import { routeEmbedUrl, routeOrigin, type Mode } from "../route";
 
 /** Optional Maps Embed API key. Without it the keyless Google Maps embed is used. */
 const KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY;
@@ -30,11 +31,10 @@ const KINDS: Record<string, HKey> = {
   hospital: "k.hospital", clinic: "k.clinic", dormitory: "k.dormitory",
 };
 
-type Mode = "driving" | "walking" | "transit";
-const MODES: { id: Mode; flag: string; emoji: string; label: L3 }[] = [
-  { id: "driving", flag: "", emoji: "🚗", label: L("Voiture", "Car", "سيارة") },
-  { id: "walking", flag: "w", emoji: "🚶", label: L("À pied", "Walk", "مشياً") },
-  { id: "transit", flag: "r", emoji: "🚌", label: L("Transports", "Transit", "نقل عام") },
+const MODES: { id: Mode; emoji: string; label: L3 }[] = [
+  { id: "driving", emoji: "🚗", label: L("Voiture", "Car", "سيارة") },
+  { id: "walking", emoji: "🚶", label: L("À pied", "Walk", "مشياً") },
+  { id: "transit", emoji: "🚌", label: L("Transports", "Transit", "نقل عام") },
 ];
 
 /** Somewhere the map can show or route to. `q` is what Google Maps is given. */
@@ -133,14 +133,11 @@ export function MapView({ lang }: { lang: Lang; city?: string }) {
   const reset = () => { setTarget(null); setRouting(false); };
 
   const hl = lang;
-  const flag = MODES.find((x) => x.id === mode)!.flag;
   const layer = satellite ? "&t=k" : "";
   const viewQ = showMe && user ? originQ : target ? target.q : inCity(cityName);
   const zoom = showMe || target?.place ? 16 : target ? 14 : 12;
   const src = target && routing
-    ? KEY
-      ? `https://www.google.com/maps/embed/v1/directions?key=${KEY}&origin=${originQ}&destination=${encodeURIComponent(target.q)}&mode=${mode}&language=${hl}${satellite ? "&maptype=satellite" : ""}`
-      : `https://maps.google.com/maps?saddr=${originQ}&daddr=${encodeURIComponent(target.q)}${flag ? `&dirflg=${flag}` : ""}&hl=${hl}${layer}&output=embed`
+    ? routeEmbedUrl({ origin: routeOrigin(cityId, user), destination: target.q, mode, lang: hl, key: KEY, satellite })
     : KEY
       ? `https://www.google.com/maps/embed/v1/place?key=${KEY}&q=${encodeURIComponent(viewQ)}&zoom=${zoom}&language=${hl}${satellite ? "&maptype=satellite" : ""}`
       : `https://maps.google.com/maps?q=${encodeURIComponent(viewQ)}&z=${zoom}&hl=${hl}${layer}&output=embed`;
