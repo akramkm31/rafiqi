@@ -35,7 +35,8 @@ export function ConsentView({ lang }: { lang: Lang }) {
       {offline && <div role="alert"><Note tone="warn">{T.offline[lang]} <button type="button" className={btnGhost} onClick={async () => setOffline(!(await syncConsents()))}>{T.retry[lang]}</button></Note></div>}
       <Section>
         <div className="divide-y divide-ink-100">
-          {PURPOSES.map((p) => {
+          {/* "revision_ai" is asked once the explanations have a screen: until then there is nothing to agree to. */}
+          {PURPOSES.filter((p) => p !== "revision_ai").map((p) => {
             const on = isGranted(answers, p), a = answers[p];
             return (
               <div key={p} className="py-2">

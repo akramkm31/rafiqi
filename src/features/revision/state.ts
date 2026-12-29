@@ -1,6 +1,7 @@
 import type { Module } from "@/features/hub/grades";
 import { readStored } from "@/features/hub/kit";
 import type { HubEvent, HubState } from "@/lib/storage";
+import type { Card, Notion } from "./study";
 import { byTime, isComing, toTime, type Level, type PlanModule, type Session, type Slot } from "./planning";
 
 /**
@@ -15,8 +16,12 @@ export interface Revision {
   sessions: Session[];
   /** Sessions to come of a plan the student has not accepted yet. */
   proposal?: Session[];
+  notions: Notion[];
+  cards: Card[];
+  /** The last sheet of each module, written by the student. */
+  sheets: Record<string, string>;
 }
-export const emptyRevision: Revision = { levels: {}, slots: [], length: 45, perDay: 120, sessions: [] };
+export const emptyRevision: Revision = { levels: {}, slots: [], length: 45, perDay: 120, sessions: [], notions: [], cards: [], sheets: {} };
 export const revisionOf = (hub: HubState): Revision => ({ ...emptyRevision, ...hub.revision });
 
 export const examId = (moduleId: string) => `rev-${moduleId}`;

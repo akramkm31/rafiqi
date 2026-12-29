@@ -22,7 +22,18 @@ const PRICES: Record<string, [number, number]> = {
   "claude-sonnet-5-5": [2, 10],
   "claude-sonnet-5": [2, 10],
   "claude-sonnet-4-6": [3, 15],
+  "claude-haiku-5-5": [0.1, 0.5],
+  /** Paid-tier price (29 December 2026): counted even while testing on the free tier. */
+  "gemini-3.5-flash-lite": [0.3, 2.5],
+  /** The stand-in of tests and development (server/revision/ia.ts): priced like the cheapest model so that the limits can be tried. */
+  fake: [0.1, 0.5],
 };
+/** Claude Haiku 5.5 costs more on a prompt over 100,000 tokens. */
+const LONG: Record<string, { over: number; price: [number, number] }> = { "claude-haiku-5-5": { over: 100_000, price: [0.5, 2.5] } };
+const priceOf = (model: string, promptTokens: number): [number, number] =>
+  LONG[model] && promptTokens > LONG[model].over ? LONG[model].price : PRICES[model] ?? UNKNOWN;
+/** No server-side fallback to a dearer model: a reservation can be made at their own price. */
+const NO_FALLBACK = new Set(["claude-haiku-5-5", "gemini-3.5-flash-lite", "fake"]);
 /** A model missing from the table is counted at the highest price, never as free. */
 const UNKNOWN: [number, number] = [10, 50];
 /** The server may answer with a fallback model, so a reservation is made at least at this price. */
@@ -42,8 +53,8 @@ export function costOf({ model, usage }: Usage) {
   const parts = usage.iterations?.length ? usage.iterations : [usage];
   let cost = 0, inputTokens = 0, outputTokens = 0;
   for (const p of parts) {
-    const [input, output] = PRICES[p.model ?? model] ?? UNKNOWN;
     const fresh = p.input_tokens ?? 0, written = p.cache_creation_input_tokens ?? 0, cached = p.cache_read_input_tokens ?? 0;
+    const [input, output] = priceOf(p.model ?? model, fresh + written + cached);
     cost += input * (fresh + written * 1.25 + cached * 0.1) + output * (p.output_tokens ?? 0);
     inputTokens += fresh + written + cached;
     outputTokens += p.output_tokens ?? 0;
@@ -52,12 +63,13 @@ export function costOf({ model, usage }: Usage) {
 }
 
 export function worstCost(model: string, inputTokens: number, maxTokens: number, attempts: number) {
-  const [input, output] = PRICES[model] ?? UNKNOWN;
-  return attempts * (inputTokens * Math.max(input, RESERVE_FLOOR[0]) + maxTokens * Math.max(output, RESERVE_FLOOR[1]));
+  const [input, output] = priceOf(model, inputTokens);
+  const [minInput, minOutput] = NO_FALLBACK.has(model) ? [0, 0] : RESERVE_FLOOR;
+  return Math.ceil(attempts * (inputTokens * Math.max(input, minInput) + maxTokens * Math.max(output, minOutput)));
 }
 
 export class Refused extends Error {
-  constructor(public reason: "daily_requests" | "budget" | "busy") {
+  constructor(public reason: "daily_requests" | "budget" | "feature_budget" | "busy") {
     super(reason);
     this.name = "Refused";
   }
@@ -65,7 +77,7 @@ export class Refused extends Error {
 
 /** The chat answers any of these with its local parser, the scanner with on-device reading. */
 export const refusedResponse = ({ reason }: Refused) =>
-  reason === "budget"
+  reason === "budget" || reason === "feature_budget"
     ? Response.json({ error: "budget_exhausted" }, { status: 503 })
     : Response.json({ error: "rate_limited" }, { status: 429 });
 
@@ -76,6 +88,8 @@ export const periods = (now: Date) => {
     day: { id: day, key: `b:day:${day}` },
     month: { id: month, key: `b:month:${month}` },
     requests: (kind: AiKind) => `n:${kind}:${day}`,
+    /** The money counters of one feature that has its own share of the budget. */
+    feature: (kind: AiKind) => ({ day: `b:${kind}:day:${day}`, month: `b:${kind}:month:${month}` }),
     endOfDay: new Date(Date.UTC(y, m, now.getUTCDate() + 1)),
     /** Money counters and alert marks are kept a year past their month, as history. */
     kept: new Date(Date.UTC(y + 1, m + 1, 1)),
@@ -96,6 +110,12 @@ async function reserve(call: Call, now: Date) {
       if (!(await take(tx, p.requests(call.kind), 1, max.daily[call.kind], p.endOfDay))) throw new Refused("daily_requests");
       if (!(await take(tx, p.day.key, amount, max.dailyBudget, p.kept))) throw new Refused("budget");
       if (!(await take(tx, p.month.key, amount, max.monthlyBudget, p.kept))) throw new Refused("budget");
+      // "Mes révisions" has its own cap inside the shared budget, so it cannot use up the other features' money.
+      if (call.kind === "revision") {
+        const own = p.feature(call.kind);
+        if (!(await take(tx, own.day, amount, max.revision.dailyBudget, p.kept))) throw new Refused("feature_budget");
+        if (!(await take(tx, own.month, amount, max.revision.monthlyBudget, p.kept))) throw new Refused("feature_budget");
+      }
       const [{ running }] = await tx.select({ running: count() }).from(aiCalls)
         .where(and(eq(aiCalls.status, "open"), gt(aiCalls.leaseUntil, now)));
       if (running >= max.concurrent) throw new Refused("busy");
@@ -106,10 +126,10 @@ async function reserve(call: Call, now: Date) {
     throw error;
   }
   await alertBudget(now);
-  return { id, amount };
+  return { id, amount, kind: call.kind };
 }
 
-async function settle(reservation: { id: string; amount: number }, now: Date, outcome: "done" | "free" | "unknown", used?: ReturnType<typeof costOf>) {
+async function settle(reservation: { id: string; amount: number; kind: AiKind }, now: Date, outcome: "done" | "free" | "unknown", used?: ReturnType<typeof costOf>) {
   const p = periods(now);
   const cost = outcome === "done" ? used!.cost : outcome === "free" ? 0 : reservation.amount;
   await transaction(async (tx) => {
@@ -119,6 +139,11 @@ async function settle(reservation: { id: string; amount: number }, now: Date, ou
     if (result.affectedRows !== 1 || cost === reservation.amount) return;
     await add(tx, p.day.key, cost - reservation.amount);
     await add(tx, p.month.key, cost - reservation.amount);
+    if (reservation.kind === "revision") {
+      const own = p.feature(reservation.kind);
+      await add(tx, own.day, cost - reservation.amount);
+      await add(tx, own.month, cost - reservation.amount);
+    }
   });
   await alertBudget(now);
 }

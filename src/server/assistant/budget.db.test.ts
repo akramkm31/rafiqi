@@ -169,3 +169,35 @@ describe.skipIf(!url)("AI quotas and budget against a real database", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe.skipIf(!url)("the revision share of the budget", () => {
+  const revision = { kind: "revision" as const, model: "claude-haiku-5-5", inputTokens: 3000, maxTokens: 1500, timeoutMs: 1000 };
+  const report = async (r: (u: Usage) => void) => { r({ model: revision.model, usage: { input_tokens: 3000, output_tokens: 800 } }); return "ok"; };
+  beforeAll(async () => { await migrate(db(), { migrationsFolder: "src/server/db/migrations" }); });
+  beforeEach(async () => {
+    await db().delete(aiCounters);
+    await db().delete(aiCalls);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("TEAM_ALERT_TELEGRAM_TOKEN", "");
+    vi.stubEnv("AI_MAX_RETRIES", "1");
+  });
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+
+  it("stops at its own cap, leaves the other features alone, and keeps what was really spent", async () => {
+    vi.stubEnv("AI_REVISION_DAILY_BUDGET_USD", "0.003");
+    await expect(withBudget(revision, report)).resolves.toBe("ok");
+    expect(await read(periods(new Date()).feature("revision").day)).toBe(700);
+    await expect(withBudget(revision, report)).resolves.toBe("ok");
+    await expect(withBudget(revision, report)).rejects.toMatchObject({ reason: "feature_budget" });
+    expect((await spent())[0]).toBe(1400);
+    await expect(withBudget(call, answer)).resolves.toBe("ok");
+  });
+
+  it("counts a student's answers by day and by month, both or neither", async () => {
+    const { takeStudentAnswer } = await import("@/server/revision/quota");
+    vi.stubEnv("AI_REVISION_STUDENT_DAILY", "2");
+    vi.stubEnv("AI_REVISION_STUDENT_MONTHLY", "3");
+    const on = (d: number) => takeStudentAnswer("s1", new Date(Date.UTC(2027, 0, d, 12)));
+    expect([await on(1), await on(1), await on(1), await on(2), await on(3)]).toEqual([true, true, false, true, false]);
+  });
+});

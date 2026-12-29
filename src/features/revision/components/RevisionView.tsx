@@ -10,9 +10,13 @@ import { addDays, dayDiff, iso, parseISO } from "@/lib/demo";
 import type { HubState } from "@/lib/storage";
 import type { Lang } from "@/lib/types";
 import { toIcs } from "../ics";
+import { assignNotions, type Priority } from "../study";
+import { Chat } from "./Chat";
+import { ModuleStudy } from "./ModuleStudy";
+import { Timer } from "./Timer";
 import { byTime, isComing, isOver, makePlan, problem, progress, toMinutes, toTime, type Level, type PlanModule, type Problem, type Session, type Status } from "../planning";
 import { accept, examId, planModules, revisionOf, withExam, type Revision } from "../state";
-import { T } from "../texts";
+import { S, T } from "../texts";
 
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ""));
 const DAYS_SHOWN = 7;
@@ -62,8 +66,23 @@ export function RevisionView({ lang, hub, setHub }: { lang: Lang; hub: HubState;
     setModules(modules.filter((m) => m.id !== id));
     setHub({
       events: hub.events.filter((e) => e.id !== examId(id)),
-      revision: { ...r, sessions: r.sessions.filter((s) => s.moduleId !== id), proposal: r.proposal?.filter((s) => s.moduleId !== id) },
+      revision: {
+        ...r, sessions: r.sessions.filter((s) => s.moduleId !== id), proposal: r.proposal?.filter((s) => s.moduleId !== id),
+        notions: r.notions.filter((n) => n.moduleId !== id), cards: r.cards.filter((x) => x.moduleId !== id),
+        sheets: Object.fromEntries(Object.entries(r.sheets).filter(([k]) => k !== id)),
+      },
     });
+  };
+
+  /** The module the student confirmed after their files were read: created if new, with its notions. */
+  const addFromFiles = (name: string, found: { name: string; priority: Priority }[]) => {
+    const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+    const existing = modules.find((m) => same(m.name, name));
+    const id = existing?.id ?? newId();
+    if (!existing) setModules([...modules, { id, name, coef: 1 }]);
+    const fresh = found.filter((n) => !r.notions.some((x) => x.moduleId === id && same(x.name, n.name)));
+    save({ notions: [...r.notions, ...fresh.map((n) => ({ id: newId(), moduleId: id, ...n }))] });
+    return fresh.length;
   };
 
   const download = () => {
@@ -76,11 +95,18 @@ export function RevisionView({ lang, hub, setHub }: { lang: Lang; hub: HubState;
   };
 
   const without = proposal ? toCome.filter((m) => !proposal.some((s) => s.moduleId === m.id)) : [];
-  const editor = { lang, now, modules: list, names, behind };
+  const shown = proposal ?? coming;
+  const { bySession, leftOut } = assignNotions(shown, r.notions.filter((n) => names.has(n.moduleId)));
+  // No explanation during the student's own exam: from its start, for four hours; the whole day without a time.
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  const examNow = list.some((m) => m.date === iso(now) && (!m.time || (minutes >= toMinutes(m.time) && minutes < toMinutes(m.time) + 240)));
+  const editor = { lang, now, modules: list, names, behind, notions: bySession };
 
   return (
     <Page lang={lang} title={T.title[lang]} sub={T.sub[lang]}>
       <p role="status" className={said ? "rounded-2xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm font-semibold" : "sr-only"}>{said}</p>
+
+      <Chat lang={lang} examNow={examNow} onModule={addFromFiles} />
 
       {waiting.length > 0 && (
         <Section title={T.how[lang]}>
@@ -122,6 +148,12 @@ export function RevisionView({ lang, hub, setHub }: { lang: Lang; hub: HubState;
         </Section>
       )}
 
+      {shown.length > 0 && leftOut.length > 0 && (
+        <Note tone="warn">{S.leftOut[lang]} <span dir="auto">{leftOut.map((n) => `${n.name} (${names.get(n.moduleId)})`).join(lang === "ar" ? "، " : ", ")}</span></Note>
+      )}
+
+      <Timer lang={lang} />
+
       {r.sessions.some(known) && (
         <Section title={T.progress[lang]}>
           <ul className="space-y-4">
@@ -147,7 +179,8 @@ export function RevisionView({ lang, hub, setHub }: { lang: Lang; hub: HubState;
         onAdd={(name) => setModules([...modules, { id: newId(), name, coef: 1 }])}
         onCoef={(id, coef) => setModules(modules.map((m) => (m.id === id ? { ...m, coef } : m)))}
         onLevel={(id, level) => save({ levels: { ...r.levels, [id]: level } })}
-        onExam={(m, date, time) => setHub({ events: withExam(hub.events, m, date, time) })} />
+        onExam={(m, date, time) => setHub({ events: withExam(hub.events, m, date, time) })}
+        study={(m) => <ModuleStudy lang={lang} moduleId={m.id} name={m.name} r={r} save={save} />} />
 
       <FreeTime lang={lang} r={r} save={save} />
 
@@ -165,7 +198,7 @@ export function RevisionView({ lang, hub, setHub }: { lang: Lang; hub: HubState;
 
 /* ───────────────────────── Sessions ───────────────────────── */
 
-interface Editor { lang: Lang; now: Date; modules: PlanModule[]; names: Map<string, string>; behind: Session[] }
+interface Editor { lang: Lang; now: Date; modules: PlanModule[]; names: Map<string, string>; behind: Session[]; /** The notion of each session, by its id. */ notions: Map<string, string> }
 
 function Sessions({ sessions, onChange, ...ed }: Editor & { sessions: Session[]; onChange: (s: Session[]) => void }) {
   const { lang, now, names, behind } = ed;
@@ -190,7 +223,7 @@ function Sessions({ sessions, onChange, ...ed }: Editor & { sessions: Session[];
               {list.map((s) => (
                 <li key={s.id} className="py-2">
                   <div className="flex flex-wrap items-center justify-between gap-x-3">
-                    <p><span className="me-2 text-sm font-semibold text-ink-500"><bdi dir="ltr">{span(s)}</bdi></span><span className="font-semibold" dir="auto">{names.get(s.moduleId)}</span></p>
+                    <p><span className="me-2 text-sm font-semibold text-ink-500"><bdi dir="ltr">{span(s)}</bdi></span><span className="font-semibold" dir="auto">{names.get(s.moduleId)}</span>{ed.notions.has(s.id) && <span className="text-sm text-ink-700" dir="auto"> · {ed.notions.get(s.id)}</span>}</p>
                     <div className="flex">
                       <button type="button" className={btnGhost} aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? undefined : s.id)}>{T.move[lang]}<span className="sr-only"> {names.get(s.moduleId)} {span(s)}</span></button>
                       <button type="button" className={btnGhost} onClick={() => onChange(sessions.filter((x) => x.id !== s.id))}>{c(lang, "remove")}<span className="sr-only"> {names.get(s.moduleId)} {span(s)}</span></button>
@@ -257,7 +290,8 @@ function Lengths({ lang, value, onChange }: { lang: Lang; value: number; onChang
 
 /* ───────────────────────── Settings ───────────────────────── */
 
-function Modules({ lang, now, modules, list, onAdd, onRemove, onCoef, onLevel, onExam }: {
+function Modules({ lang, now, modules, list, onAdd, onRemove, onCoef, onLevel, onExam, study }: {
+  study: (m: Module) => React.ReactNode;
   lang: Lang; now: Date; modules: Module[]; list: PlanModule[]; onAdd: (name: string) => void; onRemove: (id: string) => void;
   onCoef: (id: string, coef: number) => void; onLevel: (id: string, level: Level) => void; onExam: (m: Module, date: string, time: string) => void;
 }) {
@@ -289,6 +323,7 @@ function Modules({ lang, now, modules, list, onAdd, onRemove, onCoef, onLevel, o
                   </Field>
                 </div>
               </div>
+              {study(m)}
             </li>
           );
         })}

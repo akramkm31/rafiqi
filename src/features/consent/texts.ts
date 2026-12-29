@@ -33,4 +33,9 @@ export const CONSENTS: Record<Purpose, { title: L3; yes: L3; no: L3 }> = {
     yes: L("Certains messages simples du chat sont envoyés à Claude (Anthropic, hors d'Algérie) pour mieux te comprendre. Ce qui parle de santé, de violence ou de toi en détail reste sur ton appareil.", "Some simple chat messages are sent to Claude (Anthropic, outside Algeria) to understand you better. Anything about health, violence or personal details stays on your device.", "تُرسل بعض رسائل المحادثة البسيطة إلى Claude (من Anthropic خارج الجزائر) لفهمك أفضل. ما يخص الصحة أو العنف أو تفاصيلك يبقى على جهازك."),
     no: L("Sans accord, l'assistant répond seul, sur ton appareil.", "Without it the assistant answers on its own, on your device.", "دون موافقتك يجيب المساعد وحده على جهازك."),
   },
+  revision_ai: {
+    title: L("Expliquer mes cours avec une IA", "Explain my courses with an AI", "شرح دروسي بالذكاء الاصطناعي"),
+    yes: L("La notion que tu demandes est envoyée à un fournisseur d'IA hors d'Algérie, sans ton nom. Un message qui parle de détresse, de violence ou de santé n'est jamais envoyé.", "The notion you ask about is sent to an AI provider outside Algeria, without your name. A message about distress, violence or health is never sent.", "يُرسل المفهوم الذي تسأل عنه إلى مزوّد ذكاء اصطناعي خارج الجزائر دون اسمك. لا تُرسل أبداً رسالة عن ضيق أو عنف أو صحة."),
+    no: L("Sans accord, le planning fonctionne, sans explications.", "Without it the planner works, without explanations.", "دون موافقتك يعمل البرنامج دون شروحات."),
+  },
 };
