@@ -331,7 +331,7 @@ function Dash() {
       <div className="min-w-0">
         {/* Top bar: logo on mobile; controls everywhere */}
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-ink-100 bg-white/95 px-4 backdrop-blur md:justify-end md:border-0 md:bg-ink-50/90 md:px-8">
-          <Link href="/" aria-label="My Rafiqi" className="rounded-lg py-2 md:hidden"><Wordmark width={96} /></Link>
+          <Link href="/" aria-label="My Rafiqi" className="rounded-lg py-2 md:hidden"><Wordmark width={96} crowded /></Link>
           <div className="flex items-center gap-2">
             {student && bell}
             <Controls lang={lang} setLang={setLang} onA11y={() => setA11yOpen(true)} />

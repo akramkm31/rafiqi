@@ -12,7 +12,6 @@
 /* ───── header ───── */
 .header { position: sticky; top: 0; z-index: 40; background: rgb(255 255 255 / .94); border-bottom: 1px solid #e4ebec; backdrop-filter: blur(8px); }
 .bar { display: flex; align-items: center; gap: 32px; height: 72px; }
-.logo img { width: 104px; height: auto; }
 .nav { display: flex; gap: 28px; font-size: .9375rem; font-weight: 600; color: #2e4549; }
 .nav a:hover { color: #007a78; }
 .barEnd { margin-inline-start: auto; display: flex; align-items: center; gap: 12px; font-size: .9375rem; font-weight: 700; }
@@ -125,7 +124,7 @@
 .cols a:hover, .cols button:hover { color: #ffb64a; }
 .cols button { font: inherit; cursor: pointer; }
 .cols p { margin-top: 12px; max-width: 30ch; color: #cfe3e4; }
-.brand { width: 130px; height: auto; }
+.brand { margin-bottom: 16px; }
 .wa { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; font-weight: 700; }
 .legal { margin: 40px auto 0 !important; padding-top: 24px !important; border-top: 1px solid rgb(255 255 255 / .15); font-size: .8125rem; color: #a9b8ba; }
 
@@ -145,7 +144,6 @@
 @media (max-width: 560px) {
   .wrap { width: calc(100% - 32px); }
   .bar { gap: 8px; height: 64px; }
-  .logo img { width: 88px; }
   .login { width: 44px; justify-content: center; padding: 0; }
   .login span { display: none; }
   .hero { padding-block: 28px 40px; }

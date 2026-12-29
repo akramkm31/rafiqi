@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect } from "react";
+import { Wordmark } from "@/components/ui/Brand";
 import { useLang } from "@/hooks/useLang";
 import { LANGS } from "@/i18n/copy";
 import type { Lang } from "@/lib/types";
@@ -175,7 +176,7 @@ export function Landing() {
     <div className={s.page}>
       <header className={s.header}>
         <div className={`${s.wrap} ${s.bar}`}>
-          <Link href="/" aria-label="My Rafiqi" className={s.logo}><Image src="/brand/my-rafiqi-dark.png" alt="My Rafiqi" width={172} height={69} priority /></Link>
+          <Link href="/" aria-label="My Rafiqi" className={s.logo}><Wordmark width={112} /></Link>
           <nav className={s.nav} aria-label="Principal">
             <a href="#how">{x.how}</a><a href="#features">{x.all}</a><a href="#faq">{x.faq}</a>
             <a {...external}>Study in Algeria ↗</a>
@@ -216,7 +217,7 @@ export function Landing() {
               </nav>
             </div>
           </div>
-          <Image className={s.heroArt} src="/home/hero-campus.webp" alt="" width={1280} height={853} priority unoptimized />
+          <Image className={s.heroArt} src="/home/hero-campus-v2.webp" alt="" width={1280} height={853} priority unoptimized />
         </section>
 
         <section id="how" className={s.section}>
@@ -306,7 +307,7 @@ export function Landing() {
       <footer className={s.footer}>
         <div className={`${s.wrap} ${s.cols}`}>
           <div>
-            <Image className={s.brand} src="/brand/my-rafiqi-light.png" alt="My Rafiqi" width={236} height={95} />
+            <div className={s.brand}><Wordmark width={136} variant="light" /></div>
             <p>{x.tagline}</p>
             {WHATSAPP && <a className={s.wa} href={WHATSAPP} target="_blank" rel="noopener noreferrer"><Ic n="phone" size={20} />WhatsApp</a>}
           </div>

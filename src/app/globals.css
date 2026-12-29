@@ -46,8 +46,9 @@
   --shadow-e2: 0 3px 16px rgb(20 39 42 / 0.09);
   --shadow-e3: 0 12px 32px rgb(20 39 42 / 0.12);
 
-  --font-display: var(--font-fredoka), var(--font-cairo), system-ui, sans-serif;
-  --font-body: var(--font-nunito), var(--font-plex-ar), system-ui, sans-serif;
+  /* The names after the commas matter: a host build once gave a font different class names in the page and in the stylesheet, which left the variable empty. */
+  --font-display: var(--font-fredoka, "Fredoka"), var(--font-cairo, "Cairo"), system-ui, sans-serif;
+  --font-body: var(--font-nunito, "Nunito Sans"), var(--font-plex-ar, "IBM Plex Sans Arabic"), system-ui, sans-serif;
 
   --animate-msg-in: msg-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-dot: dot 1s ease-in-out infinite;
@@ -131,8 +132,8 @@
 
 /* ───────── Accessibility modes (toggled on <html>) ───────── */
 html.dys {
-  --font-display: var(--font-atkinson), var(--font-plex-ar), system-ui, sans-serif;
-  --font-body: var(--font-atkinson), var(--font-plex-ar), system-ui, sans-serif;
+  --font-display: var(--font-atkinson, "Atkinson Hyperlegible"), var(--font-plex-ar, "IBM Plex Sans Arabic"), system-ui, sans-serif;
+  --font-body: var(--font-atkinson, "Atkinson Hyperlegible"), var(--font-plex-ar, "IBM Plex Sans Arabic"), system-ui, sans-serif;
 }
 html.dys body {
   line-height: 1.75;
