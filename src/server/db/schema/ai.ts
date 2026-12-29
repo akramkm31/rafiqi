@@ -11,7 +11,7 @@ export const aiCounters = mysqlTable("ai_counters", {
 /** One row per call to the Claude API: what it was expected to cost and what it cost. No message, no user. */
 export const aiCalls = mysqlTable("ai_calls", {
   id: id(),
-  kind: mysqlEnum("kind", ["chat", "card"]).notNull(),
+  kind: mysqlEnum("kind", ["chat", "card", "agent"]).notNull(),
   model: varchar("model", { length: 60 }).notNull(),
   /** open: in flight. done: usage known. free: refused by the API, not billed. unknown: no usage, the whole reservation is kept. */
   status: mysqlEnum("status", ["open", "done", "free", "unknown"]).notNull().default("open"),

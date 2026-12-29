@@ -12,16 +12,18 @@ function number(name: string, fallback: number, max = Number.MAX_SAFE_INTEGER) {
 const count = (name: string, fallback: number, max?: number) => Math.floor(number(name, fallback, max));
 const usd = (name: string, fallback: number) => Math.round(number(name, fallback, 1_000_000) * 1_000_000);
 
-export type AiKind = "chat" | "card";
+/** agent: one call made by Rafiqi. One student message can take several (src/server/rafiqi/agent.ts). */
+export type AiKind = "chat" | "card" | "agent";
 
 export const limits = () => ({
   /** Per client and per hour. */
   hourly: {
     chat: { visitor: count("AI_VISITOR_HOURLY", 5), student: count("AI_STUDENT_HOURLY", 30) },
     card: { visitor: count("AI_CARD_HOURLY", 5), student: count("AI_CARD_HOURLY", 5) },
+    agent: { visitor: 0, student: count("AI_AGENT_HOURLY", 30) },
   },
   /** Everyone together, per UTC day. */
-  daily: { chat: count("AI_DAILY_REQUESTS", 2000), card: count("AI_CARD_DAILY_REQUESTS", 300) },
+  daily: { chat: count("AI_DAILY_REQUESTS", 2000), card: count("AI_CARD_DAILY_REQUESTS", 300), agent: count("AI_AGENT_DAILY_CALLS", 1000) },
   /** Millionths of a dollar. 0 turns the external AI off. */
   dailyBudget: usd("AI_DAILY_BUDGET_USD", 5),
   monthlyBudget: usd("AI_MONTHLY_BUDGET_USD", 50),

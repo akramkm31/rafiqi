@@ -1,0 +1,1 @@
+ALTER TABLE `ai_calls` MODIFY COLUMN `kind` enum('chat','card','agent') NOT NULL;
