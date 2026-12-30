@@ -3,7 +3,9 @@ import { z } from "zod";
 import { sosSchema } from "@/features/sos/schema";
 import { DeskError } from "@/server/desk/store";
 import { BodyRefused, clientIp, readJson } from "@/server/http";
+import { sendKeySchema } from "@/lib/sendKey";
 import { admit } from "@/server/intake";
+import { logError } from "@/server/log";
 import { hasConsent } from "@/server/members/consent";
 import { getStudent } from "@/server/members/session";
 import { sosService } from "@/server/sos/config";
@@ -25,7 +27,7 @@ export async function POST(request: Request) {
   const address = clientIp(request);
   try {
     if (!admit("sos", address)) return fail("limit", 429);
-    const body = (await readJson(request, 5_000)) as { op?: unknown; input?: unknown } | null;
+    const body = (await readJson(request, 5_000)) as { op?: unknown; input?: unknown; key?: unknown } | null;
     if (body?.op === "status") {
       const p = proof.safeParse(body.input);
       return p.success ? Response.json(await alertStatus(p.data.id, p.data.token), { headers }) : fail("validation", 400);
@@ -41,12 +43,13 @@ export async function POST(request: Request) {
     if (!(await takeQuota("sos", { student: student?.id, address }).catch(() => true))) return fail("limit", 429);
     // Without the consent only the position is left out: an alert is never refused for that.
     const position = parsed.data.position && (await hasConsent(request, "location", student).catch(() => false)) ? parsed.data.position : undefined;
-    const sent = await sendAlert({ ...parsed.data, position });
+    // An alert is never refused for a bad key: it is then only not protected against a second send.
+    const sent = await sendAlert({ ...parsed.data, position }, sendKeySchema.safeParse(body.key).data);
     return Response.json(sent, { status: sent.status === "failed" ? 502 : 200, headers });
   } catch (e) {
     if (e instanceof BodyRefused) return fail("validation", e.status);
     if (e instanceof DeskError) return fail(e.code, e.status);
-    console.error("sos:", e);
+    logError("sos", e);
     return fail("server", 500);
   }
 }

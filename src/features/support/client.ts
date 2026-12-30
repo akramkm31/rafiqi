@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { L, readStored, useStored } from "@/features/hub/kit";
+import { createSendKeys } from "@/lib/sendKey";
 import type { NewTicket, Receipt, TicketKind, TicketView } from "./schema";
 
 /** Talks to /api/desk. Throws when the server can't be reached or fails; known refusals come back as `error`. */
-async function desk<T>(op: string, input: unknown): Promise<T | { error: Exclude<SendError, "network"> }> {
-  const res = await fetch("/api/desk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op, input }) });
+async function desk<T>(op: string, input: unknown, key?: string): Promise<T | { error: Exclude<SendError, "network"> }> {
+  const res = await fetch("/api/desk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op, input, key }) });
   const body = (await res.json()) as T & { error?: string };
   if (res.ok) return body;
   if (body.error && body.error !== "network" && Object.hasOwn(SEND_ERRORS, body.error)) return { error: body.error as Exclude<SendError, "network"> };
@@ -35,10 +36,15 @@ export const SEND_ERRORS = {
 };
 export type SendError = keyof typeof SEND_ERRORS;
 
+const keys = createSendKeys();
+
 /** Sends and returns the receipt, or the reason it did not leave. Never pretends it did. */
 export async function trySend(ticket: NewTicket): Promise<{ receipt: Receipt } | { error: SendError }> {
   try {
-    return await desk<{ receipt: Receipt }>("send", ticket);
+    const sent = await desk<{ receipt: Receipt }>("send", ticket, keys.of(ticket));
+    // Only a clear answer ends it. After a lost one the request may be there already: the next try has the same key.
+    keys.done(ticket);
+    return sent;
   } catch (e) {
     console.error("support: send failed", e);
     return { error: "network" };

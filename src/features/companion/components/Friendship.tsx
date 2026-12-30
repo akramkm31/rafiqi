@@ -5,6 +5,7 @@ import { Icon } from "@/components/ui/Icon";
 import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
 import { areaBase, Field, L, Note, Page, Section, type L3 } from "@/features/hub/kit";
 import type { Acceptance, Kind, PublicRequest } from "@/server/friends/store";
+import { createSendKeys } from "@/lib/sendKey";
 import type { Lang, Profile } from "@/lib/types";
 import { PICKUP_ENABLED } from "../pickup";
 import { loadMine, saveMine, type Mine } from "../mine";
@@ -113,6 +114,7 @@ async function post<T>(body: object): Promise<T> {
   if (!res.ok || !data) throw new Error(data?.error && data.error in ERRORS ? data.error : "server");
   return data;
 }
+const keys = createSendKeys();
 const codeOf = (e: unknown) => (e instanceof Error && e.message in ERRORS ? e.message : "server");
 
 function SKILLS_LIST(): L3[] { return [
@@ -250,7 +252,10 @@ function PublishForm({ lang, kind, onDone }: { lang: Lang; kind: Kind; onDone: (
     setBusy(true);
     setError(undefined);
     try {
-      onDone(await post<Mine>({ op: "create", kind, date, city, skills: all, languages, want, about, consent }));
+      const request = { op: "create", kind, date, city, skills: all, languages, want, about, consent };
+      const made = await post<Mine>({ ...request, key: keys.of(request) });
+      keys.done(request);
+      onDone(made);
     } catch (err) {
       setError(codeOf(err));
       setBusy(false);

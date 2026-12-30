@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { BodyRefused, clientIp, readJson } from "@/server/http";
 import { admit } from "@/server/intake";
+import { logError } from "@/server/log";
 import { acceptancesFor, acceptRequest, countRequests, createRequest, deleteRequest, FriendsError, grantConsent, listRequests, ownPosts, ownRequest, reportRequest } from "@/server/friends/store";
 import { take, type Action } from "@/server/friends/limits";
 import { takeSendTry } from "@/server/members/limits";
@@ -15,7 +16,7 @@ async function limit(address: string) {
 function failure(e: unknown) {
   if (e instanceof BodyRefused) return Response.json({ error: "invalid" }, { status: e.status, headers });
   if (e instanceof FriendsError) return Response.json({ error: e.code }, { status: e.status, headers });
-  console.error("amitie:", e);
+  logError("amitie", e);
   return Response.json({ error: "server" }, { status: 500, headers });
 }
 

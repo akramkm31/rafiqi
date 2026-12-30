@@ -1,8 +1,10 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { PICKUP_ENABLED } from "@/features/companion/pickup";
 import type { Member } from "@/server/desk/members";
+import { sendToken } from "@/server/crypto/sendToken";
 import { checkDisk } from "@/server/storage/disk";
 import { createStore } from "@/server/storage/store";
+import { sendKeySchema } from "@/lib/sendKey";
 import { leaks } from "./privacy";
 
 /**
@@ -163,13 +165,17 @@ export async function createRequest(b: Record<string, unknown>, student: Member)
     const day = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(date) : Number.NaN;
     if (!(day > Date.now() - 2 * DAY && day < Date.now() + 366 * DAY)) throw new FriendsError("invalid", 400);
   }
-  const token = randomBytes(24).toString("base64url");
+  const key = sendKeySchema.safeParse(b.key);
+  if (!key.success) throw new FriendsError("invalid", 400);
+  const token = sendToken("post", key.data), tokenHash = hash(token);
   if ((await checkDisk()).level === "critical") throw new FriendsError("full", 503);
   return change((all) => {
+    const first = key.data && all.find((r) => r.tokenHash === tokenHash && r.ownerId === student.id);
+    if (first) return { id: first.id, token };
     if (all.length >= MAX_REQUESTS) throw new FriendsError("full", 503);
     if (all.filter((r) => r.ownerId === student.id).length >= MAX_ACTIVE) throw new FriendsError("limit", 429);
     const now = new Date().toISOString();
-    const r: Stored = { id: id(), createdAt: now, consentAt: now, kind, date, alias: alias(), ...data, tokenHash: hash(token), ownerId: student.id, reports: [], acceptances: [] };
+    const r: Stored = { id: id(), createdAt: now, consentAt: now, kind, date, alias: alias(), ...data, tokenHash, ownerId: student.id, reports: [], acceptances: [] };
     all.push(r);
     return { id: r.id, token };
   });
@@ -228,6 +234,18 @@ export async function ownRequest(b: Record<string, unknown>, student?: Member) {
 
 /** The posts of a signed-in student, on any device. */
 export const ownPosts = async (student: Member) => (await sweep()).filter((r) => r.ownerId === student.id).map(({ id, kind }) => ({ id, kind })).reverse();
+
+/** For "export my data": their posts with the replies received, and the replies and reports they sent. No id of another person. */
+export async function exportStudent(studentId: string) {
+  const all = await sweep();
+  return {
+    posts: all.filter((r) => r.ownerId === studentId).map((r) => ({
+      ...toPublic(r), date: r.date || undefined, consentAt: r.consentAt, replies: (r.kind === "rapide" && !PICKUP_ENABLED ? [] : r.acceptances).map(({ at, name, whatsapp, message }) => ({ at, name, whatsapp, message })),
+    })),
+    replies: all.flatMap((r) => r.acceptances.filter((a) => a.by === studentId).map(({ at, name, whatsapp, message }) => ({ post: r.id, at, name, whatsapp, message }))),
+    reported: all.filter((r) => r.reports.includes(studentId)).map((r) => r.id),
+  };
+}
 
 /** Only the holder of the post's token, or its author signed in. A signed-in holder of an older post is recorded as its owner. */
 export async function acceptancesFor(b: Record<string, unknown>, student?: Member): Promise<Acceptance[]> {

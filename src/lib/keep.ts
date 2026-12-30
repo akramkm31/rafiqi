@@ -7,6 +7,8 @@ import { allows, CONSENT_KEY, recordChoice, syncConsents, type Purpose } from "@
  */
 export const LANG_KEY = "rafiqi.lang";
 export const SIGNED_OUT_KEY = "rafiqi.signedout";
+/** What is still to tell the server about the student's steps, reminders and favourites (features/student/sync.ts). */
+export const SYNC_KEY = "rafiqi.sync.v1";
 const ACCOUNT = "rafiqi.account.v1", FLOW = "rafiqi.flow.v1", TOOLS = "rafiqi.tools.v1", DEMO = "rafiqi.demo.v1";
 /** Not about a person: the language of the device, the answers themselves, and a sign-out still to finish. */
 const NOT_PERSONAL = new Set([LANG_KEY, CONSENT_KEY, SIGNED_OUT_KEY]);
@@ -21,6 +23,8 @@ const NEEDS: Record<string, Purpose[]> = {
 /** Data of a purpose with its own storage: erased as soon as that consent is withdrawn. */
 const OWN_KEYS: Partial<Record<Purpose, string[]>> = {
   disability: ["rafiqi.tools.disability.v1"], health: ["rafiqi.tools.health.v1"], location: ["rafiqi.safety.v1"], identity: [ACCOUNT],
+  // The link with the server, not the lists themselves: they stay on this device.
+  rafiqi_personnalisation: [SYNC_KEY],
 };
 /** The home address and the person to call are asked again after six months. */
 export const SAFETY_DAYS = 180;

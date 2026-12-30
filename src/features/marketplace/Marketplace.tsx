@@ -1,7 +1,8 @@
 "use client";
 
-import { readKept, writeKept } from "@/lib/keep";
-import { useMemo, useState } from "react";
+import { deviceState, readSaved, record, SAVED_KEY, STATE_EVENT } from "@/features/student/sync";
+import { writeKept } from "@/lib/keep";
+import { useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
 import { btnSecondary } from "@/components/ui";
@@ -77,19 +78,20 @@ const T = {
   signup: L("Créer un compte pro", "Create a business account", "إنشاء حساب مهني"),
 };
 
-const SAVED_KEY = "rafiqi.marketplace.saved";
 function useSaved() {
-  const [saved, setSaved] = useState<string[]>(() => {
-    try {
-      const v: unknown = JSON.parse(readKept(SAVED_KEY) ?? "[]");
-      return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-    } catch { return []; }
-  });
-  const toggle = (id: string) => setSaved((cur) => {
-    const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+  const [saved, setSaved] = useState(readSaved);
+  // The server's list may arrive after this page opened (features/student/sync.ts).
+  useEffect(() => {
+    const again = () => setSaved(readSaved());
+    window.addEventListener(STATE_EVENT, again);
+    return () => window.removeEventListener(STATE_EVENT, again);
+  }, []);
+  const toggle = (id: string) => {
+    const cur = readSaved(), next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
     writeKept(SAVED_KEY, JSON.stringify(next));
-    return next;
-  });
+    record(deviceState(undefined, undefined, cur), deviceState());
+    setSaved(next);
+  };
   return { saved, toggle };
 }
 

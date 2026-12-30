@@ -1,5 +1,6 @@
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { isPartnerRequest, type NewTicket, type Receipt, type TicketKind, type TicketStatus, type TicketView } from "@/features/support/schema";
+import { sendToken } from "@/server/crypto/sendToken";
 import { checkDisk } from "@/server/storage/disk";
 import { createStore } from "@/server/storage/store";
 
@@ -67,18 +68,21 @@ const now = () => new Date().toISOString();
 
 export const isUrgent = (t: { kind: TicketKind; category: string }) => t.kind === "harassment" || t.category === "safety";
 
-export async function createTicket(input: { kind: TicketKind; category: string; message: string; name?: string; contact?: string; lang: NewTicket["lang"] }, ownerId?: string): Promise<Receipt> {
-  const token = randomBytes(32).toString("base64url");
+/** `repeated`: this key was already used, the request is the first one. */
+export async function createTicket(input: { kind: TicketKind; category: string; message: string; name?: string; contact?: string; lang: NewTicket["lang"] }, ownerId?: string, key?: string): Promise<Receipt & { repeated?: true }> {
+  const token = sendToken("ticket", key), tokenHash = sha(token).toString("hex");
   const urgent = isUrgent(input);
   // The last megabytes are for reports: an ordinary request is refused before the disk is really full.
   if (!urgent && (await checkDisk()).level === "critical") throw new DeskError("full", 503);
   return change((d) => {
+    const first = key && d.tickets.find((t) => t.tokenHash === tokenHash);
+    if (first) return { id: first.id, token, repeated: true as const };
     const max = urgent ? MAX_TICKETS : MAX_TICKETS - URGENT_RESERVE;
     if (d.tickets.length >= max) expire(d, Date.now());
     if (d.tickets.length >= max) throw new DeskError("full", 503);
     const at = now();
     const t: StoredTicket = {
-      id: randomUUID(), tokenHash: sha(token).toString("hex"), ownerId: urgent ? undefined : ownerId, kind: input.kind, category: input.category,
+      id: randomUUID(), tokenHash, ownerId: urgent ? undefined : ownerId, kind: input.kind, category: input.category,
       status: "sent", urgent,
       name: input.name, contact: input.contact, lang: input.lang, createdAt: at, updatedAt: at,
       thread: [{ fromTeam: false, body: input.message, at }],
@@ -89,13 +93,13 @@ export async function createTicket(input: { kind: TicketKind; category: string; 
 }
 
 /** Only the tickets whose token matches, or that this signed-in student sent: an id alone reveals nothing. */
-export async function ticketsFor(receipts: Receipt[], studentId?: string): Promise<TicketView[]> {
+export async function ticketsFor(receipts: Receipt[], studentId?: string, max = 100): Promise<TicketView[]> {
   if (!receipts.length && !studentId) return [];
   const tokens = new Map(receipts.map((r) => [r.id, r.token]));
   return (await read()).tickets
     .filter((t) => (studentId && t.ownerId === studentId) || (tokens.has(t.id) && holds(t, tokens.get(t.id)!)))
     .reverse()
-    .slice(0, 100)
+    .slice(0, max)
     .map(({ id, kind, category, status, createdAt, thread }) => ({ id, kind, category, status, createdAt, thread }));
 }
 

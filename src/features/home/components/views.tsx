@@ -16,7 +16,9 @@ import { ConsentLink } from "@/features/consent/Consent";
 import { EraseModal } from "@/features/session/components/Erase";
 import { useConsents } from "@/hooks/useConsents";
 import { isGranted } from "@/lib/consents";
-import { exportDevice } from "@/lib/keep";
+import { L } from "@/features/hub/kit";
+import { exportEverything } from "@/lib/export";
+import { loadReceipts } from "@/features/support/client";
 import { type DashState, type HubState } from "@/lib/storage";
 import type { FlowState, Lang, Profile } from "@/lib/types";
 import { LANGS, t } from "@/i18n/copy";
@@ -300,8 +302,12 @@ export function ProfileView({ lang, flow, hub, setHub, setLang, account }: ViewP
   const [confirm, setConfirm] = useState(false);
   const uid = useId();
 
-  const exportData = () => {
-    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), data: exportDevice() }, null, 2)], { type: "application/json" });
+  const [exporting, setExporting] = useState<"busy" | "partial">();
+  const exportData = async () => {
+    setExporting("busy");
+    const { json, complete } = await exportEverything(loadReceipts());
+    setExporting(complete ? undefined : "partial");
+    const blob = new Blob([json], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "rafiqi-mes-donnees.json";
@@ -372,11 +378,12 @@ export function ProfileView({ lang, flow, hub, setHub, setLang, account }: ViewP
         <p className="mt-1 text-sm text-ink-500">{td(lang, "p.where")}</p>
         <ConsentLink lang={lang} />
         <div className="mt-2 flex flex-wrap gap-3">
-          <button type="button" className={btnSecondary} onClick={exportData}>{td(lang, "p.export")}</button>
+          <button type="button" className={btnSecondary} disabled={exporting === "busy"} onClick={() => void exportData()}>{td(lang, "p.export")}</button>
           <button type="button" onClick={() => setConfirm(true)} className="inline-flex min-h-12 items-center rounded-full border-2 border-danger-600 px-6 font-semibold text-danger-600 hover:bg-danger-100">
             {td(lang, "p.delete")}
           </button>
         </div>
+        {exporting === "partial" && <p role="alert" className="mt-3 text-sm font-semibold text-danger-600">{L("Fichier incomplet : le serveur n'a pas répondu. Il contient seulement ce que garde cet appareil. Réessaie plus tard.", "Incomplete file: the server did not answer. It only holds what this device keeps. Try again later.", "ملف غير مكتمل: لم يُجب الخادم. يحتوي فقط على ما يحفظه هذا الجهاز. حاول لاحقاً.")[lang]}</p>}
       </section>
 
       <EraseModal lang={lang} open={confirm} onClose={() => setConfirm(false)} />
