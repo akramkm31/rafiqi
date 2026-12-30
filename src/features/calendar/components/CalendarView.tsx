@@ -3,8 +3,10 @@
 import { useMemo, useState } from "react";
 import { Icon, type IconId } from "@/components/ui/Icon";
 import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
+import { sessionEvents } from "@/features/revision/state";
 import { th, type HKey } from "@/i18n/copyHub";
 import { addDays, buildDemoEvents, iso, parseISO, pick, type CalEvent, type EventType } from "@/lib/demo";
+import { PAGE } from "@/features/hub/registry";
 import type { HubEvent, HubState } from "@/lib/storage";
 import type { Lang } from "@/lib/types";
 import { card, DemoBadge, DemoBanner, LOCALE, PageTitle } from "@/components/shared";
@@ -16,20 +18,23 @@ export const TYPE_META: Record<EventType, { icon: IconId; chip: string; label: H
   sport: { icon: "path", chip: "bg-success-600 text-white", label: "t.sport" },
   culture: { icon: "star", chip: "bg-calm-accent text-white", label: "t.culture" },
   academic: { icon: "people", chip: "bg-ink-700 text-white", label: "t.academic" },
+  revision: { icon: "cap", chip: "bg-brand-700 text-white", label: "t.revision" },
 };
 const TYPES = Object.keys(TYPE_META) as EventType[];
+/** A revision session is planned in "Mes révisions", not typed in here. */
+const OWN_TYPES = TYPES.filter((t): t is HubEvent["type"] => t !== "revision");
 
 export function CalendarView({ lang, hub, setHub, today }: { lang: Lang; hub: HubState; setHub: (p: Partial<HubState>) => void; today: Date }) {
   const [cursor, setCursor] = useState({ y: today.getFullYear(), m: today.getMonth() });
   const [selected, setSelected] = useState(iso(today));
   const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState<{ title: string; date: string; time: string; type: EventType }>({ title: "", date: iso(today), time: "", type: "exam" });
+  const [form, setForm] = useState<{ title: string; date: string; time: string; type: HubEvent["type"] }>({ title: "", date: iso(today), time: "", type: "exam" });
 
   const locale = LOCALE[lang];
   const events: (CalEvent & { mine?: boolean })[] = useMemo(() => {
     const mine = hub.events.map((e) => ({ ...e, mine: true }));
-    return [...(hub.showDemo ? buildDemoEvents(today) : []), ...mine];
-  }, [hub.events, hub.showDemo, today]);
+    return [...(hub.showDemo ? buildDemoEvents(today) : []), ...mine, ...sessionEvents(hub)];
+  }, [hub, today]);
 
   const byDate = useMemo(() => {
     const m = new Map<string, typeof events>();
@@ -79,6 +84,7 @@ export function CalendarView({ lang, hub, setHub, today }: { lang: Lang; hub: Hu
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             {e.demo && <DemoBadge lang={lang} />}
+            {e.type === "revision" && <a href="#revisions" className={`${btnGhost} min-h-11 text-xs`}>{PAGE.revisions.title[lang]}</a>}
             {e.mine && (
               <>
                 <span className="text-xs font-semibold text-brand-700">{th(lang, "cal.mine")}</span>
@@ -176,8 +182,8 @@ export function CalendarView({ lang, hub, setHub, today }: { lang: Lang; hub: Hu
                 </div>
                 <div>
                   <label htmlFor="ev-type" className="mb-1 block text-sm font-semibold">{th(lang, "cal.fType")}</label>
-                  <select id="ev-type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as EventType })} className={`${inputBase} appearance-none`}>
-                    {TYPES.map((t) => <option key={t} value={t}>{th(lang, TYPE_META[t].label)}</option>)}
+                  <select id="ev-type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as HubEvent["type"] })} className={`${inputBase} appearance-none`}>
+                    {OWN_TYPES.map((t) => <option key={t} value={t}>{th(lang, TYPE_META[t].label)}</option>)}
                   </select>
                 </div>
                 <div className="flex gap-2">

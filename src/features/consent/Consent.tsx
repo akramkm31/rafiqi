@@ -32,7 +32,8 @@ export function ConsentView({ lang }: { lang: Lang }) {
   const [offline, setOffline] = useState(false);
   const rafiqi = useRafiqiOpen();
   // Not asked before it can be used: the voice and the position come later. An answer already given can always be changed.
-  const shown = PURPOSES.filter((p) => !p.startsWith("rafiqi_") || answers[p] || (rafiqi && p === "rafiqi_personnalisation"));
+  // "revision_ai" is asked once the explanations have a screen: until then there is nothing to agree to.
+  const shown = PURPOSES.filter((p) => p !== "revision_ai").filter((p) => !p.startsWith("rafiqi_") || answers[p] || (rafiqi && p === "rafiqi_personnalisation"));
   const set = async (p: Purpose, v: boolean) => setOffline(!(await setConsent(p, v)));
   return (
     <Page lang={lang} title={T.title[lang]} sub={T.sub[lang]} back="moi">

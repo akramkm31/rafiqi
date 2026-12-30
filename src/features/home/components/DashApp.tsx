@@ -10,6 +10,7 @@ import { SafeSpace } from "@/features/assistant/components/SafeSpace";
 import { ActivitiesView, BenefitsView, NewsView, RulesView } from "@/features/content/components/ContentViews";
 import { AlertsView, NotificationCenter } from "@/features/alerts/components/AlertsView";
 import { CalendarView } from "@/features/calendar/components/CalendarView";
+import { RevisionView } from "@/features/revision/components/RevisionView";
 import { MapView } from "@/features/map/components/MapView";
 import { ActivityGroups, MarketplaceTeaser, MarketplaceView } from "@/features/marketplace/Marketplace";
 import { GoogleMapCard } from "@/features/map/components/GoogleMapCard";
@@ -54,7 +55,7 @@ type ViewId = string;
 /** Views drawn by this file; every other id of the registry is drawn by the HubRouter. */
 /** Pages drawn by features/marketplace, open to every account type. */
 const MARKET_VIEWS = ["marketplace", "restaurants", "emploi", "bons-plans", "loisirs", "evenements", "linkedin", "compte-pro", "mes-demandes"];
-const CORE = [...MARKET_VIEWS, "questions", "etape", "aide", "ou-aller", "carte-a-montrer", "home", "journey", "rafiq", "map", "calendar", "activities", "news", "alerts", "profs", "benefits", "rules", "profile"];
+const CORE = [...MARKET_VIEWS, "questions", "etape", "aide", "ou-aller", "carte-a-montrer", "home", "journey", "rafiq", "map", "calendar", "revisions", "activities", "news", "alerts", "profs", "benefits", "rules", "profile"];
 const VIEW_IDS: ViewId[] = [...new Set([...CORE, "services", ...PAGES.map((p) => p.id)])];
 const VISITOR_VIEWS: ViewId[] = [...MARKET_VIEWS, "rafiq", "services", ...PAGES.filter((p) => !p.student).map((p) => p.id)];
 
@@ -83,7 +84,7 @@ const GROUPS: { label: HKey | L3; items: NavDef[] }[] = [
   { label: "g.space", items: [N("home", "home", "nav.home", "d"), N("etape", "star", "et.title", "c"), N("journey", "path", "nav.journey", "d"), N("rafiq", "people", "nav.rafiq", "d"), SERVICES] },
   { label: L("Vie étudiante", "Student life", "الحياة الطلابية"), items: MARKET_NAV },
   { label: "g.campus", items: [N("map", "map", "n.map", "h"), N("ou-aller", "pin", "ow.title", "c"), N("calendar", "clock", "n.calendar", "h"), N("activities", "flag", "n.activities", "h"), N("news", "star", "n.news", "h"), R("offres")] },
-  { label: "g.univ", items: [N("alerts", "chat", "n.alerts", "h"), N("profs", "user", "n.profs", "h"), R("resultats"), N("benefits", "heart", "n.benefits", "h"), N("rules", "doc", "n.rules", "h")] },
+  { label: "g.univ", items: [N("alerts", "chat", "n.alerts", "h"), N("profs", "user", "n.profs", "h"), R("revisions"), R("resultats"), N("benefits", "heart", "n.benefits", "h"), N("rules", "doc", "n.rules", "h")] },
   { label: "g.me", items: [ME, R("traducteur"), R("accessibilite"), R("handicap"), R("minorites"), N("aide", "chat", "ai.title", "c"), N("safe", "shield", "nav.safe", "d")] },
 ];
 const VISITOR_TABS: NavDef[] = [SERVICES, N("rafiq", "people", "nav.rafiq", "d"), N("news", "star", "n.news", "h"), { id: "map", icon: "map", label: L("Carte", "Map", "الخريطة"), src: "l" }, N("benefits", "heart", "n.benefits", "h")];
@@ -276,6 +277,7 @@ function Dash() {
       case "rafiq": body = <RafiqFlow lang={lang} profile={flow!.profile} sub={hashParam} today={today} />; break;
       case "map": body = <MapView lang={lang} />; break;
       case "calendar": body = <CalendarView lang={lang} hub={hub} setHub={setHub} today={today} />; break;
+      case "revisions": body = <RevisionView lang={lang} hub={hub} setHub={setHub} />; break;
       case "activities": body = <div className="space-y-5"><ActivityGroups lang={lang} /><ActivitiesView lang={lang} hub={hub} setHub={setHub} today={today} /></div>; break;
       case "news": body = <NewsView lang={lang} hub={hub} setHub={setHub} today={today} />; break;
       case "alerts": body = <AlertsView lang={lang} hub={hub} setHub={setHub} today={today} />; break;
@@ -347,7 +349,7 @@ function Dash() {
       <div className="min-w-0">
         {/* Top bar: logo on mobile; controls everywhere */}
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-ink-100 bg-white/95 px-4 backdrop-blur md:justify-end md:border-0 md:bg-ink-50/90 md:px-8">
-          <Link href="/" aria-label="My Rafiqi" className="rounded-lg py-2 md:hidden"><Wordmark width={96} /></Link>
+          <Link href="/" aria-label="My Rafiqi" className="rounded-lg py-2 md:hidden"><Wordmark width={96} crowded /></Link>
           <div className="flex items-center gap-2">
             {student && bell}
             <Controls lang={lang} setLang={setLang} onA11y={() => setA11yOpen(true)} />

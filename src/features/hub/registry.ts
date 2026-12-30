@@ -60,6 +60,7 @@ export const PAGES: PageDef[] = [
   P("groupes-cours", "talk", "globe", L("Cours en français ou anglais", "Courses in French or English", "دروس بالفرنسية أو الإنجليزية"), L("Sections dans ta langue", "Sections in your language", "أفواج بلغتك"), { keys: "section anglais" }),
 
   /* ── study ── */
+  P("revisions", "study", "clock", L("Mes révisions", "My revision", "مراجعاتي"), L("Un planning jusqu'aux examens", "A plan up to your exams", "برنامج حتى الامتحانات"), { student: true, keys: "revision planning examen reviser exam study plan مراجعة امتحان" }),
   P("resultats", "study", "check", L("Simulateur de résultats", "Grade simulator", "محاكي النتائج"), L("Ta moyenne, et la note qu'il faut", "Your average, and the mark you need", "معدلك والعلامة المطلوبة"), { keys: "note moyenne module coefficient" }),
   P("competences", "study", "star", L("Mes compétences", "My skills", "مهاراتي"), L("Soft, hard, langues, outils", "Soft, hard, languages, tools", "مهارات ولغات وأدوات"), { student: true }),
   P("profs", "study", "user", L("Professeurs", "Professors", "الأساتذة"), L("Contacts et bureaux", "Contacts and offices", "جهات الاتصال والمكاتب"), { student: true }),

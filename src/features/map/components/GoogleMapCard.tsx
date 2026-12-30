@@ -11,6 +11,7 @@ import { L, type L3 } from "@/features/hub/kit";
 import { WILAYAS } from "@/features/assistant/data";
 import { CITY_CENTERS } from "../cities";
 import { fmtDist, km, snapBox, type Cat, type Place, type PlacesResponse } from "../places";
+import { routeEmbedUrl, routeOpenUrl, routeOrigin, type Mode } from "../route";
 
 /** Optional Maps Embed API key. Without it the keyless Google Maps embed is used. */
 const KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY;
@@ -23,11 +24,10 @@ const CATS: { id: Cat; icon: IconId; color: string; label: HKey; q: L3 }[] = [
   { id: "health", icon: "plus", color: "#1B7F4B", label: "c.health", q: L("pharmacie", "pharmacy", "صيدلية") },
 ];
 
-type Mode = "walking" | "transit" | "driving";
-const MODES: { id: Mode; flag: string; label: L3; icon: IconId }[] = [
-  { id: "walking", flag: "w", label: L("À pied", "Walk", "مشياً"), icon: "access" },
-  { id: "transit", flag: "r", label: L("Transports", "Transit", "نقل عام"), icon: "path" },
-  { id: "driving", flag: "", label: L("Voiture", "Car", "سيارة"), icon: "map" },
+const MODES: { id: Mode; label: L3; icon: IconId }[] = [
+  { id: "walking", label: L("À pied", "Walk", "مشياً"), icon: "access" },
+  { id: "transit", label: L("Transports", "Transit", "نقل عام"), icon: "path" },
+  { id: "driving", label: L("Voiture", "Car", "سيارة"), icon: "map" },
 ];
 
 const T = {
@@ -104,17 +104,15 @@ export function GoogleMapCard({ lang, preset }: { lang: Lang; city?: string; pre
     : { label: preset.query[lang], q: `${preset.query[lang]}, ${cityName}, Algérie` });
 
   const hl = lang === "ar" ? "ar" : lang;
-  const m = MODES.find((x) => x.id === mode)!;
-  const src = dest
-    ? KEY
-      ? `https://www.google.com/maps/embed/v1/directions?key=${KEY}&origin=${originQ}&destination=${encodeURIComponent(dest.q)}&mode=${mode}&language=${hl}`
-      : `https://maps.google.com/maps?saddr=${originQ}&daddr=${encodeURIComponent(dest.q)}${m.flag ? `&dirflg=${m.flag}` : ""}&hl=${hl}&output=embed`
+  const route = dest && { origin: routeOrigin(cityId, user), destination: dest.q, mode };
+  const src = route
+    ? routeEmbedUrl({ ...route, lang: hl, key: KEY })
     : KEY
       ? `https://www.google.com/maps/embed/v1/search?key=${KEY}&q=${showMe && user ? originQ : encodeURIComponent(`${c.q[lang]} ${cityName}`)}&center=${origin[0]},${origin[1]}&zoom=14&language=${hl}`
       : `https://maps.google.com/maps?q=${showMe && user ? originQ : encodeURIComponent(`${c.q[lang]}, ${cityName}, Algérie`)}&ll=${originQ}&z=14&hl=${hl}&output=embed`;
 
-  const openUrl = dest
-    ? `https://www.google.com/maps/dir/?api=1&origin=${originQ}&destination=${encodeURIComponent(dest.q)}&travelmode=${mode}`
+  const openUrl = route
+    ? routeOpenUrl(route)
     : `https://www.google.com/maps/search/?api=1&query=${showMe && user ? originQ : encodeURIComponent(`${c.q[lang]}, ${cityName}`)}`;
 
   const submit = (e: React.FormEvent) => {

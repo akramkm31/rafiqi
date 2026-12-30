@@ -1,0 +1,164 @@
+import { addDays, dayDiff, iso, parseISO } from "@/lib/demo";
+
+/**
+ * Works out a revision plan with fixed rules, no AI: same input, same plan. Times are minutes after midnight, dates
+ * are "YYYY-MM-DD", both on the student's own clock.
+ */
+export type Level = 1 | 2 | 3;
+export type Status = "planned" | "done" | "hard" | "missed";
+/** Free time that comes back every week. `day`: 0 is Sunday. */
+export interface Slot { id: string; day: number; from: number; to: number }
+export interface Session {
+  id: string; moduleId: string; date: string; start: number; length: number; status: Status;
+  /** Placed or moved by the student: a new plan never touches it. */
+  fixed?: boolean;
+}
+/** `date` and `time` are those of the exam. Without a time, the whole day is left free. */
+export interface PlanModule { id: string; coef: number; level: Level; date?: string; time?: string }
+export interface Rules { slots: Slot[]; length: number; perDay: number }
+
+/** No revision at night, whatever the free time says. */
+export const DAY_START = 6 * 60;
+export const DAY_END = 23 * 60;
+export const BREAK = 15;
+/** One place in seven stays empty, to absorb what goes wrong. */
+const MARGIN = 7;
+/** An exam, the way there and the way back. */
+const EXAM_BEFORE = 120, EXAM_AFTER = 240;
+const SAME_MODULE_PER_DAY = 2;
+/** A module is seen again at least this often, even while a closer exam takes most of the time. */
+const MAX_GAP_DAYS = 4;
+const HORIZON_DAYS = 180;
+const LEVEL_WEIGHT: Record<Level, number> = { 1: 1, 2: 1.5, 3: 2 };
+
+export const toMinutes = (time: string) => { const [h, m] = time.split(":").map(Number); return h * 60 + m; };
+export const toTime = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+const minutesOf = (d: Date) => d.getHours() * 60 + d.getMinutes();
+
+export const byTime = (a: Session, b: Session) => a.date.localeCompare(b.date) || a.start - b.start;
+export const isOver = (s: Session, now: Date) => s.date < iso(now) || (s.date === iso(now) && s.start + s.length <= minutesOf(now));
+const hasStarted = (s: Pick<Session, "date" | "start">, now: Date) => s.date < iso(now) || (s.date === iso(now) && s.start < minutesOf(now));
+
+/** Still to come: the only sessions a new plan may replace. */
+export const isComing = (s: Session, now: Date) => s.status === "planned" && !hasStarted(s, now);
+
+/** Sessions of a module stop the day before its exam. */
+const beforeExam = (m: PlanModule, date: string) => !!m.date && date < m.date;
+
+function duringExam(modules: PlanModule[], date: string, start: number, end: number) {
+  return modules.some((m) => {
+    if (m.date !== date) return false;
+    if (!m.time) return true;
+    const at = toMinutes(m.time);
+    return start < at + EXAM_AFTER && end > at - EXAM_BEFORE;
+  });
+}
+
+/** The free time of a weekday, inside the allowed hours, overlaps merged. */
+function freeTime(slots: Slot[], day: number): [number, number][] {
+  const out: [number, number][] = [];
+  const ranges = slots.filter((s) => s.day === day).map((s): [number, number] => [Math.max(s.from, DAY_START), Math.min(s.to, DAY_END)]);
+  for (const [from, to] of ranges.filter(([a, b]) => a < b).sort((a, b) => a[0] - b[0])) {
+    const last = out.at(-1);
+    if (last && from <= last[1]) last[1] = Math.max(last[1], to);
+    else out.push([from, to]);
+  }
+  return out;
+}
+
+/** Every place where a session could go, in order of time. */
+function places(modules: PlanModule[], { slots, length, perDay }: Rules, taken: Session[], now: Date) {
+  const out: { date: string; start: number }[] = [];
+  const last = modules.reduce((d, m) => (m.date && m.date > d ? m.date : d), "");
+  if (length <= 0) return out;
+  for (let i = 0; i < HORIZON_DAYS; i++) {
+    const day = addDays(now, i), date = iso(day);
+    if (date >= last) break;
+    const today = taken.filter((s) => s.date === date).sort(byTime);
+    let used = today.reduce((n, s) => n + s.length, 0);
+    for (const [from, to] of freeTime(slots, day.getDay())) {
+      let start = from;
+      while (start + length <= to && used + length <= perDay) {
+        const at = start;
+        const clash = today.find((s) => at < s.start + s.length + BREAK && at + length + BREAK > s.start);
+        if (clash) { start = clash.start + clash.length + BREAK; continue; }
+        if (!hasStarted({ date, start }, now) && !duringExam(modules, date, start, start + length)) {
+          out.push({ date, start });
+          used += length;
+          start += length + BREAK;
+        } else start += 15;
+      }
+    }
+  }
+  return out;
+}
+
+export interface Plan {
+  sessions: Session[];
+  /** Modules with an exam to come and not one session: the free time is not enough. */
+  without: string[];
+}
+
+/**
+ * `known` are the sessions the student already has. Those behind us, answered or placed by hand stay as they are; the
+ * others are dropped and worked out again. A session done counts for its module, a hard one for half, a missed one
+ * for nothing: the module gets the time back.
+ */
+export function makePlan(modules: PlanModule[], rules: Rules, known: Session[], now: Date, newId: () => string): Plan {
+  const active = modules.filter((m) => m.date && m.date > iso(now));
+  const kept = known.filter((s) => !isComing(s, now) || s.fixed);
+  const count = new Map(active.map((m) => [m.id, 0]));
+  const add = (id: string, n: number) => { if (count.has(id)) count.set(id, count.get(id)! + n); };
+  for (const s of kept) {
+    if (s.status === "done" || (s.status === "planned" && !isOver(s, now))) add(s.moduleId, s.length / rules.length);
+    else if (s.status === "hard") add(s.moduleId, s.length / rules.length / 2);
+  }
+
+  const free = places(modules, rules, kept, now).filter((_, i) => i % MARGIN !== MARGIN - 1);
+  const sameDay = new Map<string, number>();
+  for (const s of kept) sameDay.set(`${s.date} ${s.moduleId}`, (sameDay.get(`${s.date} ${s.moduleId}`) ?? 0) + 1);
+
+  // From the last place to the first: late places can only serve late exams, so the early ones are left to the exams
+  // that come first and each module still gets its share.
+  const need = (m: PlanModule) => (Math.max(m.coef, 0.5) * LEVEL_WEIGHT[m.level]) / (2 * count.get(m.id)! + 1);
+  const sessions: Session[] = [];
+  const next = new Map(active.map((m) => [m.id, m.date!]));
+  const gap = (m: PlanModule, date: string) => dayDiff(parseISO(next.get(m.id)!), parseISO(date));
+  for (const { date, start } of free.reverse()) {
+    const open = active.filter((m) => beforeExam(m, date));
+    const fresh = open.filter((m) => (sameDay.get(`${date} ${m.id}`) ?? 0) < SAME_MODULE_PER_DAY);
+    const list = fresh.length ? fresh : open;
+    if (!list.length) continue;
+    const forgotten = list.filter((m) => gap(m, date) >= MAX_GAP_DAYS);
+    const m = (forgotten.length ? forgotten : list).reduce((a, b) => (need(b) > need(a) ? b : a));
+    add(m.id, 1);
+    next.set(m.id, date);
+    sameDay.set(`${date} ${m.id}`, (sameDay.get(`${date} ${m.id}`) ?? 0) + 1);
+    sessions.push({ id: newId(), moduleId: m.id, date, start, length: rules.length, status: "planned" });
+  }
+  const all = [...kept, ...sessions].sort(byTime);
+  const coming = new Set(all.filter((s) => s.status === "planned" && !isOver(s, now)).map((s) => s.moduleId));
+  return { sessions: all, without: active.filter((m) => !coming.has(m.id)).map((m) => m.id) };
+}
+
+export type Problem = "night" | "past" | "exam" | "overlap";
+
+/** Why a session cannot go where the student puts it. */
+export function problem(s: Session, others: Session[], modules: PlanModule[], now: Date): Problem | undefined {
+  const end = s.start + s.length;
+  if (s.start < DAY_START || end > DAY_END) return "night";
+  if (hasStarted(s, now)) return "past";
+  const m = modules.find((x) => x.id === s.moduleId);
+  if ((m?.date && !beforeExam(m, s.date)) || duringExam(modules, s.date, s.start, end)) return "exam";
+  if (others.some((o) => o.id !== s.id && o.date === s.date && s.start < o.start + o.length && end > o.start)) return "overlap";
+}
+
+/** Minutes worked and still to come, for one module. */
+export function progress(sessions: Session[], moduleId: string) {
+  let done = 0, left = 0;
+  for (const s of sessions) if (s.moduleId === moduleId) {
+    if (s.status === "done" || s.status === "hard") done += s.length;
+    else if (s.status === "planned") left += s.length;
+  }
+  return { done, left };
+}

@@ -4,13 +4,13 @@ Off by default. `/api/rafiqi` answers 404 until `RAFIQI_AGENT=1` and `DATABASE_U
 
 ## Tables
 
-`npm run db:migrate` adds `rafiqi_student_state`, `rafiqi_conversations`, `rafiqi_messages`, `rafiqi_actions` and `rafiqi_usage` (migration 0007). What a person wrote is encrypted with `RAFIQI_DATA_KEYS`; ids, dates and counts are not. **Migrate before starting a version that has these tables in its code on a server with a database**: erasing an account also empties them, and is refused if they are missing.
+`npm run db:migrate` adds `rafiqi_student_state`, `rafiqi_conversations`, `rafiqi_messages`, `rafiqi_actions` and `rafiqi_usage` (migration 0008). What a person wrote is encrypted with `RAFIQI_DATA_KEYS`; ids, dates and counts are not. **Migrate before starting a version that has these tables in its code on a server with a database**: erasing an account also empties them, and is refused if they are missing.
 
 To go back:
 
 1. Unset `RAFIQI_AGENT` and put the previous version online.
 2. Save the database.
-3. Run `src/server/db/rollback/0007_rafiqi.sql`. It removes the five tables, all their content, and the mark of the migration, so that it can be applied again.
+3. Run `src/server/db/rollback/0008_rafiqi.sql`. It removes the five tables, all their content, and the mark of the migration, so that it can be applied again.
 
 ## Rules
 

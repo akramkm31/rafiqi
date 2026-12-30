@@ -71,9 +71,9 @@ describe.skipIf(!url)("Rafiqi's store, in MySQL", () => {
     const tables = async () => ((await db().execute(sql`show tables`))[0] as unknown as Record<string, string>[]).map((r) => Object.values(r)[0]);
     const before = await tables();
     expect(before.filter((t) => t.startsWith("rafiqi_"))).toHaveLength(5);
-    const down = readFileSync("src/server/db/rollback/0007_rafiqi.sql", "utf8");
+    const down = readFileSync("src/server/db/rollback/0008_rafiqi.sql", "utf8");
     const journal = JSON.parse(readFileSync("src/server/db/migrations/meta/_journal.json", "utf8")) as { entries: { tag: string; when: number }[] };
-    expect(down).toContain(String(journal.entries.find((e) => e.tag === "0007_rafiqi")!.when));
+    expect(down).toContain(String(journal.entries.find((e) => e.tag === "0008_rafiqi")!.when));
     for (const statement of down.split("--> statement-breakpoint")) await db().execute(sql.raw(statement));
     expect(await tables()).toEqual(before.filter((t) => !t.startsWith("rafiqi_")));
     await up();

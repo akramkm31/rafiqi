@@ -34,6 +34,9 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
+# answers of the model tests (npm run essai:gemini)
+/essais/
+
 # env files (can opt-in for committing if needed)
 .env*
 

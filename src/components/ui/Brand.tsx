@@ -1,15 +1,19 @@
 import Image from "next/image";
 
-/** Official wordmark. Brand rules: never distort, shadow, rotate or recolour; keep 1D clear space; ≥ 96px wide. */
-export function Wordmark({ width = 112, variant = "dark" }: { width?: number; variant?: "dark" | "light" }) {
+/** Official logo: the "r" icon with the name beside it. Never distort, rotate or recolour it.
+    The image is silent: the name is real text, so screen readers say it once.
+    On very narrow phones a header shows the icon alone; `crowded` headers (more buttons) do so earlier. */
+export function Wordmark({ width = 112, variant = "dark", crowded = false }: { width?: number; variant?: "dark" | "light"; crowded?: boolean }) {
+  const icon = Math.round(width * 0.34);
   return (
-    <Image
-      src={variant === "dark" ? "/brand/my-rafiqi-dark.png" : "/brand/my-rafiqi-light.png"}
-      alt="My Rafiqi"
-      width={width}
-      height={Math.round((width * 285) / 707)}
-      priority
-    />
+    <span
+      dir="ltr"
+      className="font-display inline-flex items-center whitespace-nowrap font-semibold leading-none"
+      style={{ gap: Math.round(icon * 0.22), fontSize: `${(icon * 0.56) / 16}rem`, color: variant === "dark" ? "#011E39" : "#fff" }}
+    >
+      <Image src="/brand/my-rafiqi-icon.png" alt="" width={icon} height={icon} priority />
+      <span className={variant === "light" ? undefined : crowded ? "max-[389px]:sr-only" : "max-[359px]:sr-only"}>My Rafiqi</span>
+    </span>
   );
 }
 

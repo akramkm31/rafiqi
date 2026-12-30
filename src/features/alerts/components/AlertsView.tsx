@@ -15,6 +15,7 @@ const META: Record<AlertItem["type"], { icon: IconId; chip: string; label: HKey 
   deadline: { icon: "clock", chip: "bg-sun-500 text-ink-900", label: "al.deadline" },
   exam: { icon: "doc", chip: "bg-danger-600 text-white", label: "al.exam" },
   admin: { icon: "shield", chip: "bg-ink-700 text-white", label: "al.admin" },
+  revision: { icon: "cap", chip: "bg-brand-700 text-white", label: "t.revision" },
 };
 
 export function whenLabel(a: AlertItem, lang: Lang) {
@@ -58,7 +59,7 @@ export function AlertsView({ lang, hub, setHub, today }: { lang: Lang; hub: HubS
       <section className={`${card} space-y-3`}>
         <FilterChips
           label={th(lang, "al.filter")} value={type} onChange={setType}
-          options={[{ id: "all", label: th(lang, "al.all") }, { id: "announce", label: th(lang, "al.announce") }, { id: "deadline", label: th(lang, "al.deadline") }, { id: "exam", label: th(lang, "al.exam") }, { id: "admin", label: th(lang, "al.admin") }]}
+          options={[{ id: "all", label: th(lang, "al.all") }, { id: "announce", label: th(lang, "al.announce") }, { id: "deadline", label: th(lang, "al.deadline") }, { id: "exam", label: th(lang, "al.exam") }, { id: "revision", label: th(lang, "t.revision") }, { id: "admin", label: th(lang, "al.admin") }]}
         />
         <FilterChips label={th(lang, "al.filter")} value={only} onChange={setOnly} options={[{ id: "all", label: th(lang, "al.all") }, { id: "unread", label: `${th(lang, "al.unread")} (${unreadCount(alerts, hub)})` }]} />
       </section>
