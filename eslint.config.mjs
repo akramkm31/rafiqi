@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Third-party OCR files copied by scripts/copy-ocr.mjs.
     "public/ocr/**",
+    // The home page: plain browser code with one compiled 3D file, not part of the React app.
+    "public/day/**",
   ]),
 ]);
 

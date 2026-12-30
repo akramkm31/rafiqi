@@ -18,7 +18,18 @@ const nextConfig = {
         // The least for every answer, files included. Pages also get the full policy with a nonce: src/proxy.ts.
         { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'" },
       ],
+    }, {
+      // The home page is always asked again, so nobody keeps an old one. Its styles and scripts have a version in their address.
+      source: "/",
+      headers: [{ key: "Cache-Control", value: "no-cache, must-revalidate" }],
+    }, {
+      source: "/day/:folder(img|fonts)/:path*",
+      headers: [{ key: "Cache-Control", value: "public, max-age=86400" }],
     }];
+  },
+  async rewrites() {
+    // The home page is a page of its own in public/day (plain HTML, CSS and JavaScript), not a React page.
+    return { beforeFiles: [{ source: "/", destination: "/day/index.html" }] };
   },
   async redirects() {
     return [{ source: "/dashboard", destination: "/accueil", permanent: false }];
