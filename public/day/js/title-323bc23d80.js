@@ -1,0 +1,1 @@
+(function(){var y=[];document.querySelectorAll('h1 .w').forEach(function(w){var t=w.offsetTop;if(y.indexOf(t)<0)y.push(t);w.style.setProperty('--l',y.indexOf(t))})})()

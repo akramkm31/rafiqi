@@ -265,3 +265,104 @@ html.hc [class*="disabled:bg-ink-100"]:disabled {
 html.hc :is(header.h-16, aside.border-ink-100) {
   border: 2px solid #14272a;
 }
+
+/* ───────── The film design: the app's own components take its colours (src/features/film) ───────── */
+@layer base {
+  .film-body {
+    color: var(--color-ink-900);
+  }
+  [class*="from-[#"],
+  .film-app :is(.bg-sun-500, .bg-sun-300) {
+    color: var(--color-ink-900);
+  }
+}
+.film-app {
+  --font-display: "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --color-brand-50: #eaf3f1;
+  --color-brand-100: #d3e8e5;
+  --color-brand-200: #a3cbc7;
+  --color-brand-500: #00595b;
+  --color-brand-600: #004a4c;
+  --color-brand-700: #00494b;
+  --color-ink-50: #f5f0e7;
+  --color-ink-100: #ddd4c4;
+  --color-ink-300: #958a79;
+  --color-ink-500: #4f5a64;
+  --color-ink-700: #24384c;
+  --color-ink-900: #011e39;
+  color-scheme: light;
+  background: #ebe5da;
+  font-family: var(--font-body);
+}
+.film-app[data-look="dark"] {
+  --color-white: #362e24;
+  --color-brand-50: #42351f;
+  --color-brand-100: #54421f;
+  --color-brand-200: #7d6229;
+  --color-brand-400: #ffc94d;
+  --color-brand-500: #ffb302;
+  --color-brand-600: #ffc233;
+  --color-brand-700: #ffd071;
+  --color-sun-50: #42351f;
+  --color-sun-100: #54421f;
+  --color-sun-300: #8a6c2c;
+  --color-sun-500: #ffb302;
+  --color-sun-600: #ffc94d;
+  --color-ink-50: #2a231a;
+  --color-ink-100: #54493b;
+  --color-ink-300: #978a78;
+  --color-ink-500: #cbbfad;
+  --color-ink-700: #e8dfd1;
+  --color-ink-900: #ffffff;
+  --color-danger-600: #ffaba2;
+  --color-danger-100: #4d2420;
+  --color-success-600: #9be5b9;
+  --color-success-100: #1d3b2b;
+  --color-calm-bg: #202a29;
+  --color-calm-line: #3f4f4d;
+  --color-calm-accent: #86d5d0;
+  color-scheme: dark;
+  background: #18130d;
+}
+/* the title and its sentence are on the film */
+.film-root :is(h1, header.px-1) {
+  display: none;
+}
+@media (min-width: 900px) {
+  /* one column beside the film: two cards side by side, not three */
+  .film-root .xl\:grid-cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.film-app dialog {
+  color: var(--color-ink-900);
+}
+/* coloured in both modes: these keep the colours they were drawn with */
+.film-app[data-look="dark"] :is([class*="from-[#"], .bg-sun-500) {
+  --color-white: #ffffff;
+  --color-ink-500: #5a7074;
+  --color-ink-700: #2e4549;
+  --color-ink-900: #0b2630;
+  --color-brand-100: #d8f1ef;
+}
+html.hc .film-app[data-look="light"] {
+  --color-ink-100: #14272a;
+  --color-ink-300: #14272a;
+  --color-ink-500: #14272a;
+  --color-ink-700: #14272a;
+}
+html.hc .film-app[data-look="dark"] {
+  --color-white: #18130d;
+  --color-ink-100: #ffffff;
+  --color-ink-300: #ffffff;
+  --color-ink-500: #ffffff;
+  --color-ink-700: #ffffff;
+}
+html.hc .film-app :focus-visible {
+  outline-color: currentColor;
+}
+html.dys .film-app {
+  --font-display: var(--font-atkinson, "Atkinson Hyperlegible"), "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-body: var(--font-atkinson, "Atkinson Hyperlegible"), "IBM Plex Sans Arabic", system-ui, sans-serif;
+}

@@ -16,6 +16,9 @@ const eslintConfig = defineConfig([
     "public/ocr/**",
     // The home page: plain browser code with one compiled 3D file, not part of the React app.
     "public/day/**",
+    // The film pages: compact browser code approved in the preview, and what film/build.mjs makes of it.
+    "film/engine/**",
+    "src/features/film/engine.js",
   ]),
 ]);
 

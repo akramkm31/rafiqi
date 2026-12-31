@@ -5,7 +5,7 @@ import { BodyRefused, clientIp, readJson } from "@/server/http";
 import { admit } from "@/server/intake";
 import { acceptablePassword, hashPassword, PASSWORD_MAX, verifyPassword } from "@/server/members/credentials";
 import { releaseTry, takeTry } from "@/server/members/limits";
-import { clearStudentCookie, deviceCookie, endStudentSession, getStudent, knownDevice, studentCookie } from "@/server/members/session";
+import { clearStudentCookie, deviceCookie, endStudentSession, getStudent, knownDevice, renewedCookie, studentCookie } from "@/server/members/session";
 
 const headers = { "Cache-Control": "no-store" };
 const fail = (error: string, status: number) => Response.json({ error }, { status, headers });
@@ -56,7 +56,9 @@ export async function GET(request: Request) {
   if (!admit("members-read", clientIp(request))) return fail("limit", 429);
   try {
     const m = await getStudent(request);
-    return m ? Response.json({ member: ownProfile(m) }, { headers }) : fail("unauthorized", 401);
+    if (!m) return fail("unauthorized", 401);
+    const renewed = await renewedCookie(request, m);
+    return Response.json({ member: ownProfile(m) }, { headers: renewed ? { ...headers, "Set-Cookie": renewed } : headers });
   } catch (e) {
     console.error("members:", e);
     return fail("server", 500);

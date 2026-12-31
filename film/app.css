@@ -1,0 +1,12 @@
+/* What only the real app needs, on top of the approved design. */
+x-html, x-body { display: block }
+.slotd, .footd { padding-inline: var(--side) }
+.slotd { padding-top: 18px }
+.footd { padding-top: 30px }
+.f h1:focus, .f h2:focus { outline: none }
+.bell { position: relative }
+.bell b { position: absolute; inset-block-start: -2px; inset-inline-end: -2px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #c8231d; color: #fff; font: 700 11px/20px var(--ff); text-align: center }
+/* inside a page: a short film, and the component brings its own title */
+.f.inner[data-p] .say { display: none }
+@media (max-width: 899px) { .f.inner[data-p] .film { height: 240px } .f.inner[data-p] .slotd { padding-top: 150px } }
+@media (min-width: 900px) { .slotd, .footd { padding-inline: 0; max-width: 520px } .f.inner[data-p] .slotd { padding-top: 100px } }

@@ -8,6 +8,7 @@ import { tc, type CKey } from "@/i18n/copyCare";
 import { AskConsent } from "@/features/consent/Consent";
 import { useConsents } from "@/hooks/useConsents";
 import { isGranted } from "@/lib/consents";
+import { takeHand } from "@/features/film/bridge";
 import type { Lang } from "@/lib/types";
 import { replyToTicket, SEND_ERRORS, trySend, useMyTickets, type SendError } from "../client";
 import { HELP_CATEGORIES, MESSAGE_MAX, type TicketView } from "../schema";
@@ -39,10 +40,12 @@ const title = (lang: Lang, t: TicketView) =>
 
 export function HelpView({ lang, who, ticketId }: { lang: Lang; who?: string; ticketId?: string }) {
   const mine = useMyTickets();
+  // Another page (a route, an adapted car) can prepare the message.
+  const [hand] = useState(takeHand);
   const answers = useConsents();
-  const [cat, setCat] = useState<(typeof HELP_CATEGORIES)[number]>("procedure");
+  const [cat, setCat] = useState<(typeof HELP_CATEGORIES)[number]>(() => HELP_CATEGORIES.find((c) => c === hand?.cat) ?? "procedure");
   const askHealth = cat === "health" && !isGranted(answers, "health");
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useState(hand?.msg ?? "");
   const [name, setName] = useState(who ?? "");
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);

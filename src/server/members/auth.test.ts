@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("next/server", async (real) => ({ ...(await real<object>()), connection: async () => {} }));
+
 let dir: string;
 const STUDENT = { id: "s1", matricule: "UNIV2024", birthDate: "2004-05-06", firstName: "Test" };
 const PASSWORD = "correct horse battery";
@@ -155,6 +157,36 @@ describe("RAF-06 student authentication", { timeout: 30_000 }, () => {
     expect((await s.who(three))?.id).toBe("s1");
     await s.members.removeMember("s1");
     expect(await s.who(three)).toBeUndefined();
+  });
+
+  it("a student stays signed in for as long as they come back, and sign-out ends every copy", async () => {
+    const s = await server();
+    const first = (await s.post(s.activation(await s.members.issueActivationCode("s1")))).cookie;
+    const { GET } = await import("@/app/api/members/route");
+    const visit = async (cookie: string) => {
+      const res = await GET(new Request("http://x.test/api/members", { headers: { cookie } }));
+      return { status: res.status, set: res.headers.get("set-cookie") };
+    };
+    expect(await visit(first)).toEqual({ status: 200, set: null }); // made today: nothing to renew
+    vi.useFakeTimers({ toFake: ["Date"] });
+    let cookie = first;
+    for (let i = 0; i < 5; i++) {
+      vi.setSystemTime(Date.now() + 300 * 86_400_000);
+      const seen = await visit(cookie);
+      expect(seen.status).toBe(200);
+      for (const flag of ["HttpOnly", "SameSite=Strict", "Max-Age=34560000"]) expect(seen.set).toContain(flag);
+      cookie = seen.set!.split(";")[0];
+    }
+    const older = cookie;
+    vi.setSystemTime(Date.now() + 2 * 86_400_000);
+    cookie = (await visit(older)).set!.split(";")[0];
+    await s.signOut(cookie);
+    expect((await visit(cookie)).status).toBe(401);
+    expect((await visit(older)).status).toBe(401);
+    // Never used again: it ends by itself.
+    const left = (await s.login()).cookie;
+    vi.setSystemTime(Date.now() + 401 * 86_400_000);
+    expect((await visit(left)).status).toBe(401);
   });
 
   it("existing students keep their record, and no hash reaches the administration screen", async () => {

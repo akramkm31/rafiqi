@@ -1,6 +1,9 @@
 /* Plain JavaScript and the webpack build on purpose: the Hostinger server's Linux is too old for
    Next's native compiler (needs glibc 2.29), so Turbopack and a TypeScript config fail there. */
 
+// The host offers HTTP/3, which nearly stops on some networks (measured 2026-12-30: films stuck for 25 s, 3 s without it).
+const stayOnHttp2 = { key: "Alt-Svc", value: "clear" };
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
@@ -21,10 +24,14 @@ const nextConfig = {
     }, {
       // The home page is always asked again, so nobody keeps an old one. Its styles and scripts have a version in their address.
       source: "/",
-      headers: [{ key: "Cache-Control", value: "no-cache, must-revalidate" }],
+      headers: [{ key: "Cache-Control", value: "no-cache, must-revalidate" }, stayOnHttp2],
     }, {
-      source: "/day/:folder(img|fonts)/:path*",
-      headers: [{ key: "Cache-Control", value: "public, max-age=86400" }],
+      source: "/day/:folder(app|brand|film|services|js|fonts)/:path*",
+      headers: [{ key: "Cache-Control", value: "public, max-age=86400" }, stayOnHttp2],
+    }, {
+      // The films of the dashboard. A changed film gets a new name.
+      source: "/film/:path*",
+      headers: [{ key: "Cache-Control", value: "public, max-age=604800" }, stayOnHttp2],
     }];
   },
   async rewrites() {

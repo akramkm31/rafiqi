@@ -6,8 +6,14 @@ import { listMembers, type Member } from "@/server/desk/members";
 
 /** Server session for a student who signed in through /api/members (students the administration added). */
 export const COOKIE = "rafiqi_student";
-const DAYS = 7;
+/**
+ * A student stays signed in until they sign out. Browsers keep a cookie 400 days at most, so it is made again on use
+ * (`renewedCookie`): only a device left unused that long has to sign in again. A sign-out, a new password, or the
+ * removal of the student still ends it at once.
+ */
+const DAYS = 400;
 const LIFETIME = DAYS * 86_400_000;
+const RENEW_AFTER = 86_400_000;
 
 const dataDir = () => process.env.RAFIQI_DATA_DIR || path.join(homedir(), ".rafiqi-data");
 /** One empty file per session ended by a sign-out. */
@@ -29,8 +35,8 @@ export const sameMac = (a: string, b: string) => a.length === b.length && timing
 
 const attrs = () => `Path=/api; HttpOnly; SameSite=Strict${process.env.NODE_ENV === "production" ? "; Secure" : ""}`;
 
-export async function studentCookie(m: Member) {
-  const value = `${Date.now() + LIFETIME}.${randomBytes(16).toString("hex")}.${m.id}`;
+export async function studentCookie(m: Member, sid = randomBytes(16).toString("hex")) {
+  const value = `${Date.now() + LIFETIME}.${sid}.${m.id}`;
   return `${COOKIE}=${value}.${(await sign(value, m)).toString("hex")}; Max-Age=${LIFETIME / 1000}; ${attrs()}`;
 }
 
@@ -78,6 +84,12 @@ export async function getStudent(request: Request): Promise<Member | undefined> 
   }
 }
 
+/** A later end for a session just checked by `getStudent`, once a day. Same session number: its sign-out ends every copy. */
+export async function renewedCookie(request: Request, m: Member): Promise<string | undefined> {
+  const c = readCookie(request);
+  return c && c.id === m.id && Number(c.exp) - Date.now() < LIFETIME - RENEW_AFTER ? studentCookie(m, c.sid) : undefined;
+}
+
 /** Ends this session on the server too, so a copied cookie stops working. */
 export async function endStudentSession(request: Request) {
   const c = readCookie(request);
@@ -86,7 +98,8 @@ export async function endStudentSession(request: Request) {
   for (const name of await readdir(endedDir())) {
     const file = path.join(endedDir(), name);
     const s = await stat(file).catch(() => undefined);
-    if (s && Date.now() - s.mtimeMs > LIFETIME) await unlink(file).catch(() => {});
+    // No copy of a session outlives this: the last one was made before its sign-out.
+    if (s && Date.now() - s.mtimeMs > LIFETIME + RENEW_AFTER) await unlink(file).catch(() => {});
   }
   await writeFile(path.join(endedDir(), c.sid), "", { mode: 0o600 });
 }

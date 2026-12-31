@@ -13,7 +13,7 @@ import { tc } from "@/i18n/copyCare";
 import { L } from "@/features/hub/kit";
 import { choices, syncConsents } from "@/lib/consents";
 import { wipeDevice } from "@/lib/keep";
-import { endServerSession, signedInAgain, signOutPending, type ServerMember } from "@/lib/session";
+import { currentMember, endServerSession, signedInAgain, signOutPending, type ServerMember } from "@/lib/session";
 
 const NO_SERVER = L("Impossible de vérifier : connexion ou serveur indisponible. Réessaie.", "Could not check: no connection or the server is unavailable. Try again.", "تعذّر التحقق: لا اتصال أو الخادم غير متاح. حاول مجدداً.");
 const CHECKING = L("Vérification…", "Checking…", "جارٍ التحقق…");
@@ -30,6 +30,7 @@ const T = {
   weak: L("Mot de passe trop court ou trop simple.", "Password too short or too simple.", "كلمة المرور قصيرة جداً أو بسيطة جداً."),
   stillOpen: L("La dernière déconnexion n'a pas été confirmée par le serveur.", "The last log-out was not confirmed by the server.", "لم يؤكد الخادم آخر تسجيل خروج."),
   retry: L("Réessayer", "Try again", "أعد المحاولة"),
+  stay: L("Tu restes connecté sur cet appareil jusqu'à ce que tu te déconnectes. Sur un ordinateur partagé, déconnecte-toi avant de partir.", "You stay signed in on this device until you log out. On a shared computer, log out before you leave.", "تبقى متصلاً على هذا الجهاز حتى تسجّل الخروج. على حاسوب مشترك، سجّل الخروج قبل أن تغادر."),
   device: L("Impossible d'enregistrer le compte sur cet appareil.", "Could not save the account on this device.", "تعذّر حفظ الحساب على هذا الجهاز."),
 };
 
@@ -93,6 +94,13 @@ function Form({ lang }: { lang: ReturnType<typeof useLang>[0] }) {
   const [password, setPassword] = useState("");
   const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Still signed in: nothing to type.
+  useEffect(() => {
+    let live = true;
+    currentMember().then((m) => { if (m && live) window.location.replace("/accueil"); }, (e) => console.error("login: could not read the session", e));
+    return () => { live = false; };
+  }, []);
 
   /** The server checks; then this device starts from what the server knows. Another person's data here is erased first. */
   const signIn = async (): Promise<Failure | null> => {
@@ -169,6 +177,7 @@ function Form({ lang }: { lang: ReturnType<typeof useLang>[0] }) {
             </div>
             {failure && <p role="alert" className="rounded-2xl bg-danger-100 px-4 py-3 text-sm font-semibold text-danger-600">{message(failure)}</p>}
             <button type="submit" className={`${btnPrimary} w-full !rounded-xl`} disabled={busy || !ready}>{busy ? CHECKING[lang] : activating ? T.activate[lang] : tc(lang, "lg.go")}</button>
+            <p className="text-sm text-ink-500">{T.stay[lang]}</p>
             <button type="button" className={`${btnGhost} w-full`} onClick={() => { setActivating(!activating); setPassword(""); setFailure(null); }}>{activating ? T.back[lang] : T.first[lang]}</button>
           </form>
           <div className="mt-5 flex flex-col gap-2 border-t border-ink-100 pt-5">
