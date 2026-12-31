@@ -8,7 +8,7 @@ export interface Message { role: "student" | "coach"; text: string }
 const TIMEOUT_MS = 40_000;
 
 /** The free model is often busy for a few seconds (429, 503): wait, then try twice more. */
-async function ask(...args: Parameters<typeof interact>) {
+export async function ask(...args: Parameters<typeof interact>) {
   for (const wait of [3_000, 8_000]) {
     try { return await interact(...args); } catch (e) {
       if (!(e instanceof Error && /^Gemini (429|503)/.test(e.message))) throw e;

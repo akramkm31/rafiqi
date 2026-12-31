@@ -26,6 +26,8 @@ const MARGIN = 7;
 /** An exam, the way there and the way back. */
 const EXAM_BEFORE = 120, EXAM_AFTER = 240;
 const SAME_MODULE_PER_DAY = 2;
+/** The other module takes the next place when it needs at least this share of the time the first one needs. */
+const TURN = 0.8;
 /** A module is seen again at least this often, even while a closer exam takes most of the time. */
 const MAX_GAP_DAYS = 4;
 const HORIZON_DAYS = 180;
@@ -114,7 +116,10 @@ export function makePlan(modules: PlanModule[], rules: Rules, known: Session[], 
     else if (s.status === "hard") add(s.moduleId, s.length / rules.length / 2);
   }
 
-  const free = places(modules, rules, kept, now).filter((_, i) => i % MARGIN !== MARGIN - 1);
+  // The day before an exam is never given up to the margin: it is the session that counts most.
+  const eves = new Set(active.map((m) => iso(addDays(parseISO(m.date!), -1))));
+  let counted = 0;
+  const free = places(modules, rules, kept, now).filter((p) => eves.has(p.date) || counted++ % MARGIN !== MARGIN - 1);
   const sameDay = new Map<string, number>();
   for (const s of kept) sameDay.set(`${s.date} ${s.moduleId}`, (sameDay.get(`${s.date} ${s.moduleId}`) ?? 0) + 1);
 
@@ -124,13 +129,25 @@ export function makePlan(modules: PlanModule[], rules: Rules, known: Session[], 
   const sessions: Session[] = [];
   const next = new Map(active.map((m) => [m.id, m.date!]));
   const gap = (m: PlanModule, date: string) => dayDiff(parseISO(next.get(m.id)!), parseISO(date));
+  /** The session placed just before, in this backwards walk: the one that follows in time. */
+  let after: { date: string; moduleId: string } | undefined;
   for (const { date, start } of free.reverse()) {
     const open = active.filter((m) => beforeExam(m, date));
     const fresh = open.filter((m) => (sameDay.get(`${date} ${m.id}`) ?? 0) < SAME_MODULE_PER_DAY);
     const list = fresh.length ? fresh : open;
     if (!list.length) continue;
+    const tomorrow = iso(addDays(parseISO(date), 1));
+    // The day before its exam, a module gets the latest place of the day if it has none yet.
+    const eve = list.find((m) => m.date === tomorrow && !sameDay.get(`${date} ${m.id}`));
     const forgotten = list.filter((m) => gap(m, date) >= MAX_GAP_DAYS);
-    const m = (forgotten.length ? forgotten : list).reduce((a, b) => (need(b) > need(a) ? b : a));
+    const pool = forgotten.length ? forgotten : list;
+    const best = pool.reduce((a, b) => (need(b) > need(a) ? b : a));
+    // Two modules in turn rather than the same one twice in a row, unless the other one needs much less time.
+    const others = pool.filter((m) => m.id !== best.id);
+    const second = others.length ? others.reduce((a, b) => (need(b) > need(a) ? b : a)) : undefined;
+    const turn = after?.date === date && after.moduleId === best.id && second && need(second) >= TURN * need(best);
+    const m = eve ?? (turn ? second : best);
+    after = { date, moduleId: m.id };
     add(m.id, 1);
     next.set(m.id, date);
     sameDay.set(`${date} ${m.id}`, (sameDay.get(`${date} ${m.id}`) ?? 0) + 1);

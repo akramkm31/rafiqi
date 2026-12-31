@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, iso, parseISO } from "@/lib/demo";
-import { BREAK, DAY_END, DAY_START, makePlan, problem, progress, toMinutes, toTime, type PlanModule, type Rules, type Session } from "./planning";
+import { BREAK, DAY_END, DAY_START, makePlan, problem, progress, toMinutes, toTime, type PlanModule, type Rules, type Session, type Slot } from "./planning";
 
 /** Friday 1 January 2027, 10:00. */
 const now = new Date(2027, 0, 1, 10, 0);
@@ -64,7 +64,8 @@ describe("revision planning", () => {
 
   it("leaves a margin", () => {
     const one = rules({ slots: everyDay("17:00", "17:45") });
-    expect(plan([mod("a", { date: day(14) })], one).sessions).toHaveLength(12);
+    // 14 places: the day before the exam is kept, one of the 13 others is left empty.
+    expect(plan([mod("a", { date: day(14) })], one).sessions).toHaveLength(13);
   });
 
   it("does not use time that has gone today", () => {
@@ -125,4 +126,29 @@ it("adds up the progress and writes times", () => {
   expect(progress([session({ status: "done" }), session({ status: "hard" }), session({ status: "missed" }), session()], "a")).toEqual({ done: 90, left: 45 });
   expect(toTime(toMinutes("07:05"))).toBe("07:05");
   expect(iso(parseISO(day(3)))).toBe(day(3));
+});
+
+describe("the day before an exam, and turns", () => {
+  const mods: PlanModule[] = [
+    { id: "AN", coef: 4, level: 3, date: "2027-01-12" },
+    { id: "PH", coef: 3, level: 2, date: "2027-01-14" },
+    { id: "AL", coef: 2, level: 1, date: "2027-01-18" },
+  ];
+  const slots: Slot[] = [0, 1, 2, 3, 4, 6].map((day) => ({ id: `s${day}`, day, from: 17 * 60, to: 20 * 60 }));
+  let n = 0;
+  const plan = makePlan(mods, { slots, length: 45, perDay: 120 }, [], new Date(2026, 11, 30, 10, 30), () => `x${n++}`).sessions;
+
+  it("always gives a module a session the day before its exam, when that day has free time", () => {
+    expect(plan.some((s) => s.date === "2027-01-11" && s.moduleId === "AN")).toBe(true);
+    expect(plan.some((s) => s.date === "2027-01-13" && s.moduleId === "PH")).toBe(true);
+    expect(plan.some((s) => s.date === "2027-01-17" && s.moduleId === "AL")).toBe(true);
+  });
+
+  it("alternates two modules of the same weight within a day", () => {
+    let k = 0;
+    const even = makePlan([{ id: "x", coef: 2, level: 2, date: "2027-01-20" }, { id: "y", coef: 2, level: 2, date: "2027-01-21" }],
+      { slots, length: 45, perDay: 120 }, [], new Date(2026, 11, 30, 10, 30), () => `y${k++}`).sessions;
+    const twice = even.filter((s, i) => i > 0 && even[i - 1].date === s.date && even[i - 1].moduleId === s.moduleId);
+    expect(twice).toEqual([]);
+  });
 });

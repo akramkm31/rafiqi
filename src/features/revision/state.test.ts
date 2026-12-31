@@ -28,7 +28,7 @@ it("writes an exam once in the calendar, moves it and removes it", () => {
 it("changes the plan only when the student accepts, and keeps what is behind them", () => {
   const done = s("1", "2026-12-30", { status: "done" }), waiting = s("2", "2026-12-31"), old = s("3", "2027-01-03"), fresh = s("4", "2027-01-04");
   const r = { ...emptyRevision, sessions: [done, waiting, old], proposal: [fresh, s("5", "2026-12-31")] };
-  expect(accept(r, now)).toEqual({ ...r, sessions: [done, waiting, fresh], proposal: undefined });
+  expect(accept(r, now)).toEqual({ ...r, sessions: [done, waiting, fresh], proposal: undefined, proposalKey: undefined });
   expect(accept(emptyRevision, now)).toBe(emptyRevision);
 });
 

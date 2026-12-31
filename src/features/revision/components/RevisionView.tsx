@@ -10,13 +10,13 @@ import { addDays, dayDiff, iso, parseISO } from "@/lib/demo";
 import type { HubState } from "@/lib/storage";
 import type { Lang } from "@/lib/types";
 import { toIcs } from "../ics";
-import { assignNotions, type Priority } from "../study";
-import { Chat } from "./Chat";
+import { assignNotions } from "../study";
 import { ModuleStudy } from "./ModuleStudy";
-import { Timer } from "./Timer";
+import { Tutor } from "./Tutor";
 import { byTime, isComing, isOver, makePlan, problem, progress, toMinutes, toTime, type Level, type PlanModule, type Problem, type Session, type Status } from "../planning";
 import { accept, examId, planModules, revisionOf, withExam, type Revision } from "../state";
-import { S, T } from "../texts";
+import { inputsKey, setup, type Missing, type Step } from "../steps";
+import { S, T, W } from "../texts";
 
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ""));
 const DAYS_SHOWN = 7;
@@ -44,21 +44,26 @@ export function RevisionView({ lang, hub, setHub }: { lang: Lang; hub: HubState;
   const names = new Map(modules.map((m) => [m.id, m.name]));
   const known = (s: Session) => names.has(s.moduleId);
   const toCome = list.filter((m) => m.date && m.date > iso(now));
-  const ready = toCome.length > 0 && r.slots.length > 0;
+  const coming0 = r.sessions.filter((s) => isComing(s, now) && known(s));
+  const steps = setup(list, r.levels, r.slots, coming0.length > 0);
+  const ready = steps.canPlan && toCome.length > 0;
+  const key = inputsKey(list, r.slots, r.length, r.perDay);
 
-  const coming = r.sessions.filter((s) => isComing(s, now) && known(s)).sort(byTime);
+  const coming = coming0.sort(byTime);
   const waiting = r.sessions.filter((s) => s.status === "planned" && isOver(s, now) && known(s)).sort(byTime);
-  const proposal = r.proposal?.filter((s) => isComing(s, now) && known(s)).sort(byTime);
+  // A proposal made before the modules, exams or free time changed is not shown: it could forget one of them.
+  const stale = !!r.proposal && r.proposalKey !== key;
+  const proposal = stale ? undefined : r.proposal?.filter((s) => isComing(s, now) && known(s)).sort(byTime);
   const behind = r.sessions.filter((s) => !isComing(s, now));
 
   const propose = (sessions: Session[]) => makePlan(list, r, sessions, now, newId).sessions.filter((s) => isComing(s, now));
-  const start = () => { save({ proposal: propose(r.sessions.filter(known)) }); setSaid(T.proposed[lang]); };
+  const start = () => { if (!ready) return; save({ proposal: propose(r.sessions.filter(known)), proposalKey: key }); setSaid(T.proposed[lang]); };
 
   const mark = (id: string, status: Status) => {
     const sessions = r.sessions.map((s) => (s.id === id ? { ...s, status } : s));
     // Time to find again: a new plan is proposed, never applied on its own.
     const again = status === "missed" && ready;
-    save({ sessions, ...(again && { proposal: propose(sessions.filter(known)) }) });
+    save({ sessions, ...(again && { proposal: propose(sessions.filter(known)), proposalKey: key }) });
     setSaid(again ? T.missedAgain[lang] : T.noted[lang]);
   };
 
@@ -70,19 +75,11 @@ export function RevisionView({ lang, hub, setHub }: { lang: Lang; hub: HubState;
         ...r, sessions: r.sessions.filter((s) => s.moduleId !== id), proposal: r.proposal?.filter((s) => s.moduleId !== id),
         notions: r.notions.filter((n) => n.moduleId !== id), cards: r.cards.filter((x) => x.moduleId !== id),
         sheets: Object.fromEntries(Object.entries(r.sheets).filter(([k]) => k !== id)),
+        courses: Object.fromEntries(Object.entries(r.courses).filter(([k]) => k !== id)),
+        mastery: Object.fromEntries(Object.entries(r.mastery).filter(([k]) => !r.courses[id]?.notions.some((n) => n.id === k))),
+        levels: Object.fromEntries(Object.entries(r.levels).filter(([k]) => k !== id)),
       },
     });
-  };
-
-  /** The module the student confirmed after their files were read: created if new, with its notions. */
-  const addFromFiles = (name: string, found: { name: string; priority: Priority }[]) => {
-    const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-    const existing = modules.find((m) => same(m.name, name));
-    const id = existing?.id ?? newId();
-    if (!existing) setModules([...modules, { id, name, coef: 1 }]);
-    const fresh = found.filter((n) => !r.notions.some((x) => x.moduleId === id && same(x.name, n.name)));
-    save({ notions: [...r.notions, ...fresh.map((n) => ({ id: newId(), moduleId: id, ...n }))] });
-    return fresh.length;
   };
 
   const download = () => {
@@ -106,8 +103,7 @@ export function RevisionView({ lang, hub, setHub }: { lang: Lang; hub: HubState;
     <Page lang={lang} title={T.title[lang]} sub={T.sub[lang]}>
       <p role="status" className={said ? "rounded-2xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm font-semibold" : "sr-only"}>{said}</p>
 
-      <Chat lang={lang} examNow={examNow} onModule={addFromFiles} />
-
+      <Stepper lang={lang} step={steps.step} />
       {waiting.length > 0 && (
         <Section title={T.how[lang]}>
           <ul className="divide-y divide-ink-100">
@@ -126,6 +122,26 @@ export function RevisionView({ lang, hub, setHub }: { lang: Lang; hub: HubState;
         </Section>
       )}
 
+
+      <Modules lang={lang} now={now} modules={modules} list={list} levels={r.levels} missing={new Map(steps.modules.map((m) => [m.id, m.missing]))} onRemove={removeModule}
+        onAdd={(name) => setModules([...modules, { id: newId(), name, coef: 1 }])}
+        onCoef={(id, coef) => setModules(modules.map((m) => (m.id === id ? { ...m, coef } : m)))}
+        onLevel={(id, level) => save({ levels: { ...r.levels, [id]: level } })}
+        onExam={(m, date, time) => setHub({ events: withExam(hub.events, m, date, time) })}
+        study={(m) => <ModuleStudy lang={lang} moduleId={m.id} name={m.name} r={r} save={save} />} />
+
+
+      {steps.step > 1 ? <FreeTime lang={lang} r={r} save={save} /> : <Locked title={T.free[lang]} text={W.freeLocked[lang]} />}
+
+      <Section title={W.planTitle[lang]}>
+        {ready ? (
+          <>
+            <p className="text-sm text-ink-700">{fill(W.recap[lang], { m: list.length, e: toCome.length, s: r.slots.length, l: r.length, d: hours(r.perDay) })}</p>
+            <button type="button" className={`${coming.length || proposal ? btnSecondary : btnPrimary} mt-3`} onClick={start}>{(coming.length || proposal ? T.redo : T.make)[lang]}</button>
+          </>
+        ) : <p className="text-sm text-ink-700">{W.planLocked[lang]}</p>}
+        {stale && <div className="mt-3"><Note tone="warn">{W.stale[lang]}</Note></div>}
+      </Section>
       {proposal && (
         <Section title={T.proposal[lang]} className="ring-2 ring-brand-500">
           <p className="mb-3 text-ink-700">{T.proposalText[lang]}</p>
@@ -152,8 +168,6 @@ export function RevisionView({ lang, hub, setHub }: { lang: Lang; hub: HubState;
         <Note tone="warn">{S.leftOut[lang]} <span dir="auto">{leftOut.map((n) => `${n.name} (${names.get(n.moduleId)})`).join(lang === "ar" ? "، " : ", ")}</span></Note>
       )}
 
-      <Timer lang={lang} />
-
       {r.sessions.some(known) && (
         <Section title={T.progress[lang]}>
           <ul className="space-y-4">
@@ -175,21 +189,13 @@ export function RevisionView({ lang, hub, setHub }: { lang: Lang; hub: HubState;
         </Section>
       )}
 
-      <Modules lang={lang} now={now} modules={modules} list={list} onRemove={removeModule}
-        onAdd={(name) => setModules([...modules, { id: newId(), name, coef: 1 }])}
-        onCoef={(id, coef) => setModules(modules.map((m) => (m.id === id ? { ...m, coef } : m)))}
-        onLevel={(id, level) => save({ levels: { ...r.levels, [id]: level } })}
-        onExam={(m, date, time) => setHub({ events: withExam(hub.events, m, date, time) })}
-        study={(m) => <ModuleStudy lang={lang} moduleId={m.id} name={m.name} r={r} save={save} />} />
 
-      <FreeTime lang={lang} r={r} save={save} />
-
-      <div className="space-y-2">
-        <button type="button" className={coming.length || proposal ? btnSecondary : btnPrimary} disabled={!ready} onClick={() => { start(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
-          {(coming.length || proposal ? T.redo : T.make)[lang]}
-        </button>
-        {!ready && <p className="text-sm text-ink-700">{(toCome.length ? T.needSlot : T.needExam)[lang]}</p>}
-      </div>
+      {steps.step === 4 ? (
+        <Section title={W.tutorTitle[lang]}>
+          <Tutor lang={lang} r={r} setRevision={(revision) => setHub({ revision })} examNow={examNow}
+            modules={toCome.map((m) => ({ id: m.id, name: names.get(m.id) ?? "" }))} firstModule={coming[0]?.moduleId} />
+        </Section>
+      ) : <Locked title={W.tutorTitle[lang]} text={W.tutorLocked[lang]} />}
 
       <Note>{T.pressure[lang]} <a href="#aide" className="font-semibold text-brand-700 underline underline-offset-4">{c(lang, "help")}</a></Note>
     </Page>
@@ -290,15 +296,17 @@ function Lengths({ lang, value, onChange }: { lang: Lang; value: number; onChang
 
 /* ───────────────────────── Settings ───────────────────────── */
 
-function Modules({ lang, now, modules, list, onAdd, onRemove, onCoef, onLevel, onExam, study }: {
+function Modules({ lang, now, modules, list, levels, missing, onAdd, onRemove, onCoef, onLevel, onExam, study }: {
   study: (m: Module) => React.ReactNode;
+  /** The difficulties the student chose. */ levels: Record<string, Level>;
+  /** What each incomplete module still lacks. */ missing: Map<string, Missing[]>;
   lang: Lang; now: Date; modules: Module[]; list: PlanModule[]; onAdd: (name: string) => void; onRemove: (id: string) => void;
   onCoef: (id: string, coef: number) => void; onLevel: (id: string, level: Level) => void; onExam: (m: Module, date: string, time: string) => void;
 }) {
   const [name, setName] = useState("");
   return (
     <Section title={T.modules[lang]}>
-      <p className="mb-3 text-sm text-ink-700">{T.modulesText[lang]}</p>
+      <p className="mb-3 text-sm text-ink-700">{W.examsFirst[lang]} {T.modulesText[lang]}</p>
       <ul className="space-y-3">
         {modules.map((m, i) => {
           const p = list[i];
@@ -317,12 +325,14 @@ function Modules({ lang, now, modules, list, onAdd, onRemove, onCoef, onLevel, o
                 <Field label={T.coef[lang]}><input type="number" min={1} max={20} inputMode="numeric" value={m.coef || ""} onChange={(e) => onCoef(m.id, Math.max(0, Number(e.target.value)))} className={inputBase} /></Field>
                 <div className="col-span-2 sm:col-span-1">
                   <Field label={T.level[lang]}>
-                    <select value={p.level} onChange={(e) => onLevel(m.id, Number(e.target.value) as Level)} className={inputBase}>
+                    <select value={levels[m.id] ?? ""} required onChange={(e) => onLevel(m.id, Number(e.target.value) as Level)} className={inputBase}>
+                      {levels[m.id] === undefined && <option value="" disabled>{W.chooseLevel[lang]}</option>}
                       {([1, 2, 3] as const).map((n) => <option key={n} value={n}>{T.levels[n][lang]}</option>)}
                     </select>
                   </Field>
                 </div>
               </div>
+              {missing.has(m.id) && <p className="mt-2 text-sm font-semibold text-danger-600">{fill(W.stillMissing[lang], { list: missing.get(m.id)!.map((k) => W.missing[k][lang]).join(lang === "ar" ? "، " : ", ") })}</p>}
               {study(m)}
             </li>
           );
@@ -393,6 +403,36 @@ function FreeTime({ lang, r, save }: { lang: Lang; r: Revision; save: (p: Partia
           </select>
         </Field>
       </div>
+    </Section>
+  );
+}
+
+/* ───────────────────────── Steps ───────────────────────── */
+
+function Stepper({ lang, step }: { lang: Lang; step: Step }) {
+  return (
+    <nav aria-label={W.steps[lang]} className="rounded-[28px] bg-white p-4 shadow-e2">
+      <p className="text-sm font-semibold text-ink-500">{fill(W.stepOf[lang], { n: step })}</p>
+      <ol className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {([1, 2, 3, 4] as const).map((n) => {
+          const state = n < step ? "finished" : n === step ? "current" : "locked";
+          return (
+            <li key={n} aria-current={n === step ? "step" : undefined}
+              className={`flex items-center gap-2 rounded-2xl px-3 py-2 text-sm font-semibold ${state === "current" ? "bg-brand-500 text-white" : state === "finished" ? "bg-success-50 text-success-700" : "bg-ink-50 text-ink-500"}`}>
+              <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-white/80 text-ink-900">{state === "finished" ? <Icon name="check" size={14} /> : n}</span>
+              <span>{W.stepNames[n][lang]}<span className="sr-only"> ({W[state][lang]})</span></span>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+function Locked({ title, text }: { title: string; text: string }) {
+  return (
+    <Section title={title} className="opacity-70">
+      <p className="flex items-center gap-2 text-sm text-ink-700"><Icon name="clock" size={16} />{text}</p>
     </Section>
   );
 }

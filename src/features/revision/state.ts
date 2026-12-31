@@ -2,6 +2,7 @@ import type { Module } from "@/features/hub/grades";
 import { readStored } from "@/features/hub/kit";
 import type { HubEvent, HubState } from "@/lib/storage";
 import type { Card, Notion } from "./study";
+import type { Course, Mastery } from "./tutor";
 import { byTime, isComing, toTime, type Level, type PlanModule, type Session, type Slot } from "./planning";
 
 /**
@@ -16,12 +17,18 @@ export interface Revision {
   sessions: Session[];
   /** Sessions to come of a plan the student has not accepted yet. */
   proposal?: Session[];
+  /** What the proposal was worked out from (steps.ts inputsKey): a proposal from other inputs is not shown. */
+  proposalKey?: string;
+  /** What the tutor drew from each module's documents, by module id. */
+  courses: Record<string, Course>;
+  /** How far the student is with each notion of the tutor, by notion id. */
+  mastery: Record<string, Mastery>;
   notions: Notion[];
   cards: Card[];
   /** The last sheet of each module, written by the student. */
   sheets: Record<string, string>;
 }
-export const emptyRevision: Revision = { levels: {}, slots: [], length: 45, perDay: 120, sessions: [], notions: [], cards: [], sheets: {} };
+export const emptyRevision: Revision = { levels: {}, slots: [], length: 45, perDay: 120, sessions: [], notions: [], cards: [], sheets: {}, courses: {}, mastery: {} };
 export const revisionOf = (hub: HubState): Revision => ({ ...emptyRevision, ...hub.revision });
 
 export const examId = (moduleId: string) => `rev-${moduleId}`;
@@ -44,7 +51,7 @@ export function planModules(hub: HubState, modules: Module[]): PlanModule[] {
 /** Accepting a plan replaces the sessions to come and nothing else. */
 export function accept(r: Revision, now: Date): Revision {
   if (!r.proposal) return r;
-  return { ...r, sessions: [...r.sessions.filter((s) => !isComing(s, now)), ...r.proposal.filter((s) => isComing(s, now))], proposal: undefined };
+  return { ...r, sessions: [...r.sessions.filter((s) => !isComing(s, now)), ...r.proposal.filter((s) => isComing(s, now))], proposal: undefined, proposalKey: undefined };
 }
 
 /** The accepted sessions, for the calendar and the alerts. Those of a module deleted since are left out. */
