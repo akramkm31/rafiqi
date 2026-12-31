@@ -1,8 +1,13 @@
 import type { Module } from "@/features/hub/grades";
 import { readStored } from "@/features/hub/kit";
 import type { HubEvent, HubState } from "@/lib/storage";
+import type { Lang } from "@/lib/types";
+import type { Range } from "./freetime";
+import type { Spoken } from "./darja";
+import type { BoostKind } from "./motivation";
 import type { Card, Notion } from "./study";
 import type { Course, Mastery } from "./tutor";
+import { examId, partsOf } from "./exams";
 import { byTime, isComing, toTime, type Level, type PlanModule, type Session, type Slot } from "./planning";
 
 /**
@@ -11,7 +16,13 @@ import { byTime, isComing, toTime, type Level, type PlanModule, type Session, ty
  */
 export interface Revision {
   levels: Record<string, Level>;
+  /** What the student said they do not know yet, by module id. A likely date may still be given. */
+  unknown: Record<string, { date?: boolean; coef?: boolean }>;
   slots: Slot[];
+  /** The student changed their week. Until then a plan is made from the usual one (freetime.ts weekOf). */
+  ownWeek?: boolean;
+  /** The free time of one date, when it is not that of its weekday. */
+  days: Record<string, Range[]>;
   length: number;
   perDay: number;
   sessions: Session[];
@@ -19,32 +30,41 @@ export interface Revision {
   proposal?: Session[];
   /** What the proposal was worked out from (steps.ts inputsKey): a proposal from other inputs is not shown. */
   proposalKey?: string;
+  /** The same for the plan kept: the student is told when it no longer fits their exams or free time. */
+  planKey?: string;
   /** What the tutor drew from each module's documents, by module id. */
   courses: Record<string, Course>;
   /** How far the student is with each notion of the tutor, by notion id. */
   mastery: Record<string, Mastery>;
+  /** What the assistant speaks once the student wrote in another language than the page (`page`). A new page language starts afresh. */
+  speaks?: { in: Spoken; page: Lang };
+  /** The kind of encouraging words the student prefers, and their own. Never sent anywhere. */
+  boost?: { kind?: BoostKind; mine?: string };
   notions: Notion[];
   cards: Card[];
   /** The last sheet of each module, written by the student. */
   sheets: Record<string, string>;
 }
-export const emptyRevision: Revision = { levels: {}, slots: [], length: 45, perDay: 120, sessions: [], notions: [], cards: [], sheets: {}, courses: {}, mastery: {} };
+export const emptyRevision: Revision = { levels: {}, unknown: {}, slots: [], days: {}, length: 45, perDay: 180, sessions: [], notions: [], cards: [], sheets: {}, courses: {}, mastery: {} };
 export const revisionOf = (hub: HubState): Revision => ({ ...emptyRevision, ...hub.revision });
 
-export const examId = (moduleId: string) => `rev-${moduleId}`;
-export const examOf = (hub: HubState, moduleId: string) => hub.events.find((e) => e.id === examId(moduleId));
-
-/** The calendar's events with this exam written, moved, or removed when it has no date. */
+/** The calendar's events with the module's first exam written, moved, or removed when it has no date. */
 export function withExam(events: HubEvent[], module: { id: string; name: string }, date: string, time: string): HubEvent[] {
   const rest = events.filter((e) => e.id !== examId(module.id));
   return date ? [...rest, { id: examId(module.id), date, time: time || undefined, type: "exam", title: module.name }] : rest;
 }
 
 export function planModules(hub: HubState, modules: Module[]): PlanModule[] {
-  const { levels } = revisionOf(hub);
+  const { levels, unknown } = revisionOf(hub);
+  // A coefficient the student does not know counts as an average one, neither favoured nor forgotten.
+  const known = modules.filter((m) => m.coef > 0);
+  const average = known.length ? known.reduce((n, m) => n + m.coef, 0) / known.length : 1;
   return modules.map((m) => {
-    const exam = examOf(hub, m.id);
-    return { id: m.id, coef: m.coef, level: levels[m.id] ?? 2, date: exam?.date, time: exam?.time };
+    const exams = partsOf(hub.events, m.id).map((p) => ({ date: p.date, time: p.time || undefined, end: p.end || undefined }));
+    return {
+      id: m.id, coef: m.coef > 0 ? m.coef : unknown[m.id]?.coef ? average : 0, level: levels[m.id] ?? 2, ...exams.at(-1),
+      ...(exams.length > 1 && { exams }), ...(!exams.length && unknown[m.id]?.date && { waiting: true }),
+    };
   });
 }
 

@@ -7,6 +7,7 @@ import type { Lang } from "@/lib/types";
 import type { Revision } from "../state";
 import { reviewOrder, type Card, type Priority } from "../study";
 import { S } from "../texts";
+import { printText } from "./print";
 
 /** One module's notions, own cards and last sheet. Everything here is written by the student. */
 export function ModuleStudy({ lang, moduleId, name, r, save }: { lang: Lang; moduleId: string; name: string; r: Revision; save: (p: Partial<Revision>) => void }) {
@@ -26,16 +27,7 @@ export function ModuleStudy({ lang, moduleId, name, r, save }: { lang: Lang; mod
   };
 
   const print = () => {
-    const w = window.open("", "_blank", "width=700,height=800");
-    if (!w) return;
-    // Written as text, never as HTML: what the student typed stays text.
-    const title = w.document.createElement("h1"), body = w.document.createElement("pre");
-    title.textContent = name;
-    body.textContent = [sheet, ...notions.map((n) => `• ${n.name}`)].join("\n");
-    body.style.cssText = "white-space:pre-wrap;font:14px/1.5 system-ui";
-    w.document.body.dir = lang === "ar" ? "rtl" : "ltr";
-    w.document.body.append(title, body);
-    w.print();
+    printText(name, [sheet, ...notions.map((n) => `• ${n.name}`)].join("\n"), lang === "ar");
   };
 
   return (

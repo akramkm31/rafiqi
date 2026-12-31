@@ -1,4 +1,5 @@
 import { BlockList, isIP } from "node:net";
+import { SITE_URL } from "@/lib/site";
 
 /** Small helpers shared by the public API routes. */
 
@@ -106,4 +107,14 @@ export async function readJson(request: Request, max: number, timeoutMs = BODY_T
   } catch {
     return null;
   }
+}
+
+/** The cookie is SameSite=Strict, but a sibling domain counts as the same "site": the request must come from our page. */
+export function fromOurPage(request: Request): boolean {
+  const site = request.headers.get("sec-fetch-site");
+  if (site) return site === "same-origin";
+  try {
+    const host = new URL(request.headers.get("origin") ?? "").host;
+    return host === new URL(SITE_URL).host || host === request.headers.get("host");
+  } catch { return false; }
 }

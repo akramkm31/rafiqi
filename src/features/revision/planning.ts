@@ -13,9 +13,17 @@ export interface Session {
   /** Placed or moved by the student: a new plan never touches it. */
   fixed?: boolean;
 }
-/** `date` and `time` are those of the exam. Without a time, the whole day is left free. */
-export interface PlanModule { id: string; coef: number; level: Level; date?: string; time?: string }
-export interface Rules { slots: Slot[]; length: number; perDay: number }
+export interface ExamTime { date: string; time?: string; end?: string }
+/**
+ * `date`, `time` and `end` are those of the exam, or of the last one when there are several: `exams` then holds them all.
+ * Without a time, the whole day is left free. `waiting`: the date is not announced, so the module is left out of the plan.
+ */
+export interface PlanModule { id: string; coef: number; level: Level; date?: string; time?: string; end?: string; exams?: ExamTime[]; waiting?: boolean }
+export const examTimes = (m: PlanModule): ExamTime[] => m.exams ?? (m.date ? [{ date: m.date, time: m.time, end: m.end }] : []);
+/** The next exam from today on, or the last one when all are over. */
+export const nextExam = (m: PlanModule, today: string) => examTimes(m).find((e) => e.date >= today)?.date ?? m.date;
+/** `days`: the free time of one date, in place of that weekday's: an empty list is a day off. */
+export interface Rules { slots: Slot[]; days?: Record<string, [number, number][]>; length: number; perDay: number }
 
 /** No revision at night, whatever the free time says. */
 export const DAY_START = 6 * 60;
@@ -23,8 +31,8 @@ export const DAY_END = 23 * 60;
 export const BREAK = 15;
 /** One place in seven stays empty, to absorb what goes wrong. */
 const MARGIN = 7;
-/** An exam, the way there and the way back. */
-const EXAM_BEFORE = 120, EXAM_AFTER = 240;
+/** The way to the exam, the exam and the way back; from its end when it is known. */
+const EXAM_BEFORE = 120, EXAM_AFTER = 240, WAY_BACK = 120;
 const SAME_MODULE_PER_DAY = 2;
 /** The other module takes the next place when it needs at least this share of the time the first one needs. */
 const TURN = 0.8;
@@ -48,18 +56,19 @@ export const isComing = (s: Session, now: Date) => s.status === "planned" && !ha
 const beforeExam = (m: PlanModule, date: string) => !!m.date && date < m.date;
 
 function duringExam(modules: PlanModule[], date: string, start: number, end: number) {
-  return modules.some((m) => {
-    if (m.date !== date) return false;
-    if (!m.time) return true;
-    const at = toMinutes(m.time);
-    return start < at + EXAM_AFTER && end > at - EXAM_BEFORE;
-  });
+  return modules.some((m) => examTimes(m).some((e) => {
+    if (e.date !== date) return false;
+    if (!e.time) return true;
+    const at = toMinutes(e.time);
+    return start < (e.end ? toMinutes(e.end) + WAY_BACK : at + EXAM_AFTER) && end > at - EXAM_BEFORE;
+  }));
 }
 
-/** The free time of a weekday, inside the allowed hours, overlaps merged. */
-function freeTime(slots: Slot[], day: number): [number, number][] {
+/** The free time of a date, inside the allowed hours, overlaps merged. */
+export function freeRanges({ slots, days }: Pick<Rules, "slots" | "days">, date: string): [number, number][] {
   const out: [number, number][] = [];
-  const ranges = slots.filter((s) => s.day === day).map((s): [number, number] => [Math.max(s.from, DAY_START), Math.min(s.to, DAY_END)]);
+  const day = parseISO(date).getDay();
+  const ranges = (days?.[date] ?? slots.filter((s) => s.day === day).map((s): [number, number] => [s.from, s.to])).map(([from, to]): [number, number] => [Math.max(from, DAY_START), Math.min(to, DAY_END)]);
   for (const [from, to] of ranges.filter(([a, b]) => a < b).sort((a, b) => a[0] - b[0])) {
     const last = out.at(-1);
     if (last && from <= last[1]) last[1] = Math.max(last[1], to);
@@ -69,16 +78,17 @@ function freeTime(slots: Slot[], day: number): [number, number][] {
 }
 
 /** Every place where a session could go, in order of time. */
-function places(modules: PlanModule[], { slots, length, perDay }: Rules, taken: Session[], now: Date) {
+function places(modules: PlanModule[], rules: Rules, taken: Session[], now: Date) {
   const out: { date: string; start: number }[] = [];
+  const { length, perDay } = rules;
   const last = modules.reduce((d, m) => (m.date && m.date > d ? m.date : d), "");
   if (length <= 0) return out;
   for (let i = 0; i < HORIZON_DAYS; i++) {
-    const day = addDays(now, i), date = iso(day);
+    const date = iso(addDays(now, i));
     if (date >= last) break;
     const today = taken.filter((s) => s.date === date).sort(byTime);
     let used = today.reduce((n, s) => n + s.length, 0);
-    for (const [from, to] of freeTime(slots, day.getDay())) {
+    for (const [from, to] of freeRanges(rules, date)) {
       let start = from;
       while (start + length <= to && used + length <= perDay) {
         const at = start;
@@ -117,7 +127,7 @@ export function makePlan(modules: PlanModule[], rules: Rules, known: Session[], 
   }
 
   // The day before an exam is never given up to the margin: it is the session that counts most.
-  const eves = new Set(active.map((m) => iso(addDays(parseISO(m.date!), -1))));
+  const eves = new Set(active.flatMap((m) => examTimes(m).map((e) => iso(addDays(parseISO(e.date), -1)))));
   let counted = 0;
   const free = places(modules, rules, kept, now).filter((p) => eves.has(p.date) || counted++ % MARGIN !== MARGIN - 1);
   const sameDay = new Map<string, number>();
@@ -138,7 +148,7 @@ export function makePlan(modules: PlanModule[], rules: Rules, known: Session[], 
     if (!list.length) continue;
     const tomorrow = iso(addDays(parseISO(date), 1));
     // The day before its exam, a module gets the latest place of the day if it has none yet.
-    const eve = list.find((m) => m.date === tomorrow && !sameDay.get(`${date} ${m.id}`));
+    const eve = list.find((m) => examTimes(m).some((e) => e.date === tomorrow) && !sameDay.get(`${date} ${m.id}`));
     const forgotten = list.filter((m) => gap(m, date) >= MAX_GAP_DAYS);
     const pool = forgotten.length ? forgotten : list;
     const best = pool.reduce((a, b) => (need(b) > need(a) ? b : a));

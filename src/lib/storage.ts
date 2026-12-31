@@ -70,7 +70,9 @@ export const saveDash = (d: DashState) => { writeKept(DASH_KEY, JSON.stringify(d
 
 const HUB_KEY = "rafiqi.hub.v1";
 
-export interface HubEvent { id: string; date: string; time?: string; type: "class" | "exam" | "deadline" | "sport" | "culture" | "academic"; title: string }
+export type ExamKind = "written" | "practical" | "oral" | "other";
+/** `end`, `place` and `kind` are given for exams only; no kind means a written exam. */
+export interface HubEvent { id: string; date: string; time?: string; end?: string; place?: string; kind?: ExamKind; type: "class" | "exam" | "deadline" | "sport" | "culture" | "academic"; title: string }
 export interface HubProf { id: string; name: string; dept: string; role?: string; email: string }
 export interface HubState {
   read: string[];

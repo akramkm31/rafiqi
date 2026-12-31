@@ -1,3 +1,5 @@
+import { sameName } from "./names";
+
 /**
  * The tutor's rules, with no AI: which notion comes next, when a notion counts as mastered, how a new explanation
  * differs from the last one, and the progress shown to the student. The AI writes the explanations and the questions;
@@ -20,6 +22,7 @@ export interface TNotion {
   /** An exercise of the TDs that practises it, if any. */
   exercise?: string;
 }
+export interface Source { id: string; kind: DocKind; name: string }
 /** What the documents of one module became: the tutor's knowledge base and its teaching order. */
 export interface Course {
   moduleId: string;
@@ -31,6 +34,8 @@ export interface Course {
   /** Why this order, in one or two sentences, for the student. */
   strategy: string;
   analysedAt: string;
+  /** The files the course was drawn from. Undefined for a course made before they were listed. */
+  sources?: Source[];
 }
 
 export type MasteryState = "new" | "learning" | "mastered";
@@ -45,6 +50,14 @@ export interface Mastery {
   correct: number;
   /** What the last wrong answers showed the student had not understood. */
   gaps: string[];
+  /** Evaluations not all right since the last success: past a few, the student may set the notion aside for later. */
+  streak?: number;
+  /** Set aside by the student: taught again after the other notions, never dropped. */
+  later?: boolean;
+  /** Recall checks passed since the notion was mastered: each one pushes the next further away. */
+  reviews?: number;
+  /** When a mastered notion should be checked again ("YYYY-MM-DD"): memory fades without it. */
+  due?: string;
 }
 
 /** Ways of explaining, tried in turn: when one did not work, the next one is different. */
@@ -55,6 +68,24 @@ export type Approach = (typeof APPROACHES)[number];
 export const VALIDATION_SIZE = 3;
 /** After this many evaluations not all right, the notion is shown as a weak point. */
 export const WEAK_AFTER = 2;
+/** After this many evaluations in a row not all right, the tutor offers a break from this notion. */
+export const PAUSE_AFTER = 3;
+/** Days before each recall check of a mastered notion: 1, then 3, 7 and 14. */
+export const REVIEW_DAYS = [1, 3, 7, 14];
+
+const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const inDays = (today: Date, n: number) => isoDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() + n));
+/**
+ * When to check a mastered notion again. Never after its exam: a check that would fall later is brought back to the day
+ * before, the last useful moment. Undefined when no day is left between today and the exam.
+ */
+export function dueDate(reviews: number, today: Date, exam?: string): string | undefined {
+  const due = inDays(today, REVIEW_DAYS[Math.min(reviews, REVIEW_DAYS.length - 1)]);
+  if (!exam || due < exam) return due;
+  const [y, m, d] = exam.split("-").map(Number);
+  const eve = isoDay(new Date(y, m - 1, d - 1));
+  return eve > isoDay(today) ? eve : undefined;
+}
 
 export const freshMastery = (notionId: string): Mastery => ({ notionId, state: "new", explained: 0, failedRounds: 0, asked: 0, correct: 0, gaps: [] });
 export const masteryOf = (all: Record<string, Mastery>, notionId: string) => all[notionId] ?? freshMastery(notionId);
@@ -67,12 +98,24 @@ export function approachFor(n: TNotion, m: Mastery): Approach {
 
 /**
  * The notion to work on now: one already started and not mastered first, so the student finishes what they began,
- * then the first new one in the teaching order. Undefined when everything is mastered.
+ * then the first new one in the teaching order, then those set aside. Undefined when everything is mastered.
  */
 export function nextNotion(course: Course, all: Record<string, Mastery>): TNotion | undefined {
   const open = course.notions.filter((n) => masteryOf(all, n.id).state !== "mastered");
-  return open.find((n) => masteryOf(all, n.id).state === "learning") ?? open[0];
+  const later = (n: TNotion) => !!masteryOf(all, n.id).later;
+  return open.find((n) => masteryOf(all, n.id).state === "learning" && !later(n)) ?? open.find((n) => !later(n)) ?? open[0];
 }
+
+/** Mastered notions whose recall check is due, the oldest first: checked before anything new. */
+export function dueReviews(course: Course, all: Record<string, Mastery>, today: Date): TNotion[] {
+  const day = isoDay(today);
+  return course.notions
+    .filter((n) => { const m = masteryOf(all, n.id); return m.state === "mastered" && !!m.due && m.due <= day; })
+    .sort((a, b) => masteryOf(all, a.id).due!.localeCompare(masteryOf(all, b.id).due!));
+}
+
+/** The student sets a notion aside after several tries: it comes back after the others, with its gaps kept. */
+export const postponed = (m: Mastery): Mastery => ({ ...m, later: true, streak: 0 });
 
 export const explained = (m: Mastery): Mastery => ({ ...m, explained: m.explained + 1, state: m.state === "new" ? "learning" : m.state });
 
@@ -80,11 +123,13 @@ export const explained = (m: Mastery): Mastery => ({ ...m, explained: m.explaine
  * The result of one evaluation. Mastered only when every answer is right and there were enough questions; otherwise
  * the notion stays in learning, and the gaps found are kept for the next explanation and the next questions.
  */
-export function evaluated(m: Mastery, results: { correct: boolean; gap?: string }[]): Mastery {
+export function evaluated(m: Mastery, results: { correct: boolean; gap?: string }[], today = new Date(), exam?: string): Mastery {
   const right = results.filter((r) => r.correct).length;
   const all = results.length >= VALIDATION_SIZE && right === results.length;
   // The same misunderstanding seen in two answers is one gap.
   const gaps = [...new Set(results.flatMap((r) => (!r.correct && r.gap?.trim() ? [r.gap.trim().slice(0, 200)] : [])))];
+  // A recall check passed pushes the next one further; a failed one sends the notion back to learning.
+  const reviews = m.state === "mastered" ? (m.reviews ?? 0) + 1 : 0;
   return {
     ...m,
     state: all ? "mastered" : "learning",
@@ -92,11 +137,15 @@ export function evaluated(m: Mastery, results: { correct: boolean; gap?: string 
     correct: m.correct + right,
     failedRounds: all ? m.failedRounds : m.failedRounds + 1,
     gaps: all ? [] : gaps.slice(0, 5),
+    streak: all ? 0 : (m.streak ?? 0) + 1,
+    later: all ? false : m.later,
+    reviews: all ? reviews : 0,
+    due: all ? dueDate(reviews, today, exam) : undefined,
   };
 }
 
 /** The student starts a notion again, for instance before the exam: its history stays, its mastery does not. */
-export const reopened = (m: Mastery): Mastery => ({ ...m, state: "learning", gaps: [] });
+export const reopened = (m: Mastery): Mastery => ({ ...m, state: "learning", gaps: [], reviews: 0, due: undefined });
 
 const WEIGHT: Record<Priority, number> = { 1: 3, 2: 2, 3: 1 };
 
@@ -108,6 +157,8 @@ export interface Progress {
   todo: TNotion[];
   /** Not mastered after several evaluations, or with gaps left: the points to work on. */
   weak: { notion: TNotion; gaps: string[] }[];
+  /** Mastered notions whose recall check is due today or before. */
+  due: TNotion[];
   /** Right answers out of all answers given, 0 to 100; undefined before the first evaluation. */
   successRate?: number;
   asked: number;
@@ -115,7 +166,7 @@ export interface Progress {
 }
 
 /** Progress counts notions validated, never time spent or pages read. */
-export function progressOf(course: Course, all: Record<string, Mastery>): Progress {
+export function progressOf(course: Course, all: Record<string, Mastery>, today = new Date()): Progress {
   const by = (s: MasteryState) => course.notions.filter((n) => masteryOf(all, n.id).state === s);
   const total = course.notions.reduce((t, n) => t + WEIGHT[n.priority], 0);
   const done = by("mastered").reduce((t, n) => t + WEIGHT[n.priority], 0);
@@ -130,6 +181,7 @@ export function progressOf(course: Course, all: Record<string, Mastery>): Progre
       const m = masteryOf(all, n.id);
       return m.state !== "mastered" && (m.failedRounds >= WEAK_AFTER || m.gaps.length) ? [{ notion: n, gaps: m.gaps }] : [];
     }),
+    due: dueReviews(course, all, today),
     successRate: asked ? Math.round((100 * correct) / asked) : undefined,
     asked,
     chapters: course.chapters.map((chapter) => {
@@ -148,8 +200,23 @@ export type Question = McqQuestion | OpenQuestion;
 /** A multiple-choice answer is checked here, without AI. */
 export const mcqRight = (q: McqQuestion, choice: number | undefined) => choice === q.answer;
 
-/** Questions as the AI wrote them, kept only if they can be used: a choice question with its answer among its choices. */
-export function usableQuestions(raw: unknown[], newId: () => string): Question[] {
+/** Questions asked for: some may be dropped, when their answer is not found again (server/revision/tutor.ts). */
+export const QUIZ_SIZE = 5;
+
+/** Enough questions, and one the student cannot pass by picking at random. */
+export const fullEvaluation = (qs: Question[]) => qs.length >= VALIDATION_SIZE && qs.some((q) => q.kind === "open");
+
+function shuffled<T>(list: T[], random: () => number): T[] {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) { const k = Math.floor(random() * (i + 1)); [out[i], out[k]] = [out[k], out[i]]; }
+  return out;
+}
+
+/**
+ * Questions as the AI wrote them, kept only if they can be used: a choice question with its answer among its choices.
+ * The choices are mixed again, because a model tends to put the right one in the same place.
+ */
+export function usableQuestions(raw: unknown[], newId: () => string, random = Math.random): Question[] {
   const out: Question[] = [];
   for (const r of raw) {
     if (!r || typeof r !== "object") continue;
@@ -161,7 +228,8 @@ export function usableQuestions(raw: unknown[], newId: () => string): Question[]
       const choices = x.choices.filter((c): c is string => typeof c === "string" && !!c.trim()).map((c) => c.trim().slice(0, 200)).slice(0, 5);
       const answer = Number(x.answer);
       if (choices.length >= 2 && Number.isInteger(answer) && answer >= 0 && answer < choices.length && new Set(choices).size === choices.length) {
-        out.push({ kind: "mcq", id: newId(), q, choices, answer, explain });
+        const mixed = shuffled(choices, random);
+        out.push({ kind: "mcq", id: newId(), q, choices: mixed, answer: mixed.indexOf(choices[answer]), explain });
       }
     } else if (x.kind === "open" && typeof x.expected === "string" && x.expected.trim()) {
       out.push({ kind: "open", id: newId(), q, expected: x.expected.trim().slice(0, 800), explain });
@@ -174,12 +242,14 @@ export function usableQuestions(raw: unknown[], newId: () => string): Question[]
 
 /** What the analysis of the documents returns (server/revision/tutor.ts), as far as the course needs it. */
 export interface AnalysisIn {
+  /** The module's title as the documents give it. */ module?: string;
   strategy: string;
   exerciseTypes: string[];
   chapters: { title: string; notions: { name: string; priority: number; complex: boolean; keyPoints: string; exercise?: string }[] }[];
 }
 
-const MAX_NOTIONS = 20;
+/** For one reading. */
+const MAX_NOTIONS = 30;
 
 /** The course kept on the device: ids given, lengths capped, empty names dropped, the teaching order kept. */
 export function courseFrom(a: AnalysisIn, moduleId: string, newId: () => string, now: Date): Course {
@@ -206,4 +276,52 @@ export function courseFrom(a: AnalysisIn, moduleId: string, newId: () => string,
     exerciseTypes: a.exerciseTypes.map((t) => t.trim().slice(0, 100)).filter(Boolean).slice(0, 8),
     strategy: a.strategy.trim().slice(0, 600), analysedAt: now.toISOString(),
   };
+}
+
+const MAX_POINTS = 1_400;
+/** What two files say of one notion. A TD must not replace what the course explained. */
+const joined = (old: string, more: string) => (!more || old.includes(more) ? old : more.includes(old) ? more : `${old}\n${more}`).slice(0, MAX_POINTS);
+
+/**
+ * A new analysis over an earlier one. A notion found again keeps its id, and so its mastery: adding a TD never makes the
+ * student start over. `keepOld`: only the new files were read, so what they say is added to what was known.
+ */
+export function mergeCourse(made: Course, old: Course | undefined, keepOld: boolean): Course {
+  if (!old) return made;
+  const before = new Map(old.notions.map((n) => [sameName(n.name), n]));
+  if (!keepOld) return { ...made, notions: made.notions.map((n) => ({ ...n, id: before.get(sameName(n.name))?.id ?? n.id })) };
+  const found = new Map(made.notions.map((n) => [sameName(n.name), n]));
+  const notions = old.notions.map((n): TNotion => {
+    const more = found.get(sameName(n.name));
+    return more ? { ...n, priority: Math.min(n.priority, more.priority) as Priority, complex: n.complex || more.complex, keyPoints: joined(n.keyPoints, more.keyPoints), exercise: n.exercise ?? more.exercise } : n;
+  });
+  const chapters = [...old.chapters];
+  for (const n of made.notions) {
+    if (before.has(sameName(n.name))) continue;
+    const title = made.chapters.find((c) => c.id === n.chapterId)?.title ?? "";
+    let home = chapters.find((c) => sameName(c.title) === sameName(title));
+    if (!home) { home = { id: n.chapterId, title }; chapters.push(home); }
+    notions.push({ ...n, chapterId: home.id });
+  }
+  return { ...old, chapters, notions, exerciseTypes: [...new Set([...old.exerciseTypes, ...made.exerciseTypes])].slice(0, 8), strategy: old.strategy || made.strategy, analysedAt: made.analysedAt };
+}
+
+/** What kind of file a name suggests. The student can change it. */
+export function kindOf(name: string): DocKind {
+  const s = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/corrig|correction|solution|حل|تصحيح/.test(s)) return "td_solution";
+  if (/(?:^|[^a-z])(?:td|tp)s?(?=$|[^a-z])|serie|exerc|\bexo|examen|sujet|سلسلة|تمارين|تمرين|امتحان|اعمال/.test(s)) return "td";
+  return "course";
+}
+
+/** Files read together: what one request can hold. A file bigger than that alone is left out by the caller. */
+export function batches<T extends { size: number }>(files: T[], max: number): T[][] {
+  const out: T[][] = [];
+  let room = 0;
+  for (const f of files) {
+    if (!out.length || f.size > room) { out.push([]); room = max; }
+    out.at(-1)!.push(f);
+    room -= f.size;
+  }
+  return out;
 }

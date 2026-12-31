@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  approachFor, courseFrom, evaluated, explained, freshMastery, mcqRight, nextNotion, progressOf, reopened, usableQuestions,
+import { batches, kindOf,
+  approachFor, courseFrom, mergeCourse, dueDate, dueReviews, evaluated, explained, freshMastery, fullEvaluation, PAUSE_AFTER, postponed, mcqRight, nextNotion, progressOf, reopened, usableQuestions,
   type Course, type Mastery, type TNotion,
 } from "./tutor";
 
@@ -80,11 +80,16 @@ describe("questions", () => {
       { kind: "open", q: "Définis une limite.", expected: "…", explain: "" },
       { kind: "open", q: "no expected" },
       "junk", null,
-    ], ids());
+    ], ids(), () => 0);
     expect(qs.map((q) => q.q)).toEqual(["2+2 ?", "Définis une limite."]);
     const mcq = qs[0];
-    expect(mcq.kind === "mcq" && mcqRight(mcq, 1)).toBe(true);
-    expect(mcq.kind === "mcq" && mcqRight(mcq, 0)).toBe(false);
+    if (mcq.kind !== "mcq") throw new Error("a choice question was expected");
+    // The choices were mixed: the right one is still the right one, at its new place.
+    expect(mcq.choices).toEqual(["4", "3"]);
+    expect([mcqRight(mcq, 0), mcqRight(mcq, 1), mcqRight(mcq, undefined)]).toEqual([true, false, false]);
+    expect(fullEvaluation([mcq, mcq, mcq])).toBe(false);
+    expect(fullEvaluation([mcq, mcq, qs[1]])).toBe(true);
+    expect(fullEvaluation(qs)).toBe(false);
   });
 });
 
@@ -104,4 +109,83 @@ describe("courseFrom", () => {
     expect(c.notions[1].exercise).toBe("TD1 ex2");
     expect(c).toMatchObject({ strategy: "Limites d'abord.", exerciseTypes: ["calculer une limite"], moduleId: "m" });
   });
+});
+
+describe("spaced recall and breaks", () => {
+  const today = new Date(2027, 0, 5, 10);
+  const all3 = [{ correct: true }, { correct: true }, { correct: true }];
+
+  it("brings a mastered notion back after 1, 3, 7 then 14 days", () => {
+    let m = evaluated(explained(freshMastery("a")), all3, today);
+    expect(m).toMatchObject({ state: "mastered", reviews: 0, due: "2027-01-06" });
+    expect(dueReviews(course, { a: m }, today)).toEqual([]);
+    expect(dueReviews(course, { a: m }, new Date(2027, 0, 6)).map((x) => x.id)).toEqual(["a"]);
+    m = evaluated(m, all3, new Date(2027, 0, 6));
+    expect(m).toMatchObject({ reviews: 1, due: "2027-01-09" });
+    m = evaluated(m, all3, new Date(2027, 0, 9));
+    expect(m.due).toBe("2027-01-16");
+    m = evaluated(evaluated(m, all3, new Date(2027, 0, 16)), all3, new Date(2027, 0, 30));
+    expect(m.due).toBe("2027-02-13");
+  });
+
+  it("sends a forgotten notion back to learning, with what was forgotten", () => {
+    const m = evaluated(evaluated(explained(freshMastery("a")), all3, today), [{ correct: false, gap: "oublie la condition" }, { correct: true }, { correct: true }], today);
+    expect(m).toMatchObject({ state: "learning", reviews: 0, due: undefined, gaps: ["oublie la condition"] });
+  });
+
+  it("lets the student set a notion aside after several tries, and teaches it after the others", () => {
+    let a = explained(freshMastery("a"));
+    for (let i = 0; i < PAUSE_AFTER; i++) a = evaluated(a, [{ correct: false }, { correct: true }, { correct: true }], today);
+    expect(a.streak).toBe(PAUSE_AFTER);
+    a = postponed(a);
+    expect(nextNotion(course, { a })?.id).toBe("b");
+    const done = { ...freshMastery("x"), state: "mastered" as const };
+    expect(nextNotion(course, { a, b: { ...done, notionId: "b" }, c: { ...done, notionId: "c" } })?.id).toBe("a");
+    expect(evaluated(a, all3, today)).toMatchObject({ later: false, streak: 0, state: "mastered" });
+  });
+
+  it("counts due recalls in the progress", () => {
+    const a = { ...freshMastery("a"), state: "mastered" as const, due: "2027-01-04" };
+    expect(progressOf(course, { a }, today).due.map((x) => x.id)).toEqual(["a"]);
+  });
+});
+
+describe("recalls before the exam", () => {
+  const today = new Date(2027, 0, 5);
+  it("never plans a recall after the exam: the day before is the last one", () => {
+    expect(dueDate(0, today, "2027-01-20")).toBe("2027-01-06");
+    expect(dueDate(2, today, "2027-01-10")).toBe("2027-01-09");
+    expect(dueDate(1, today, "2027-01-08")).toBe("2027-01-07");
+    expect(dueDate(3, new Date(2027, 1, 27), "2027-03-01")).toBe("2027-02-28");
+  });
+  it("plans none when no day is left", () => {
+    expect(dueDate(0, today, "2027-01-06")).toBeUndefined();
+    expect(evaluated(explained(freshMastery("a")), [{ correct: true }, { correct: true }, { correct: true }], today, "2027-01-06")).toMatchObject({ state: "mastered", due: undefined });
+  });
+});
+
+describe("a second analysis", () => {
+  const made: Course = { ...course, chapters: [{ id: "x1", title: "limites" }], notions: [n("new", { name: "A", chapterId: "x1" }), n("new2", { name: "Continuité", chapterId: "x1" })] };
+  it("keeps the mastery of a notion found again, and drops the others when every file was read", () => {
+    expect(mergeCourse(made, course, false).notions.map((x) => x.id)).toEqual(["a", "new2"]);
+    expect(mergeCourse(made, undefined, false)).toBe(made);
+  });
+  it("adds what new files say to the earlier notions, and puts new ones in the chapter of the same name", () => {
+    const more = { ...made, notions: [{ ...made.notions[0], keyPoints: "méthode du TD", exercise: "ex 3" }, made.notions[1]] };
+    const old = { ...course, notions: course.notions.map((x) => (x.id === "a" ? { ...x, keyPoints: "définition" } : x)) };
+    const c = mergeCourse(more, old, true);
+    expect(c.notions.map((x) => [x.id, x.chapterId])).toEqual([["a", "c1"], ["b", "c1"], ["c", "c2"], ["new2", "c1"]]);
+    expect(c.notions[0]).toMatchObject({ keyPoints: "définition\nméthode du TD", exercise: "ex 3" });
+    expect(c.chapters.map((x) => x.id)).toEqual(["c1", "c2"]);
+  });
+});
+
+it("guesses the kind of a file from its name", () => {
+  expect(["Chap1 Limites.pdf", "TD2.pdf", "td-3_corrigé.pdf", "Série 4.pdf", "سلسلة 1.pdf", "etude.pdf"].map(kindOf)).toEqual(["course", "td", "td_solution", "td", "td", "course"]);
+});
+
+it("splits any number of files into requests that fit", () => {
+  const files = [6, 6, 6, 1, 14].map((size) => ({ size }));
+  expect(batches(files, 14).map((b) => b.map((f) => f.size))).toEqual([[6, 6], [6, 1], [14]]);
+  expect(batches([], 14)).toEqual([]);
 });

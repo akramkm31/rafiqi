@@ -1,9 +1,8 @@
 import { z } from "zod";
 import { STOPS } from "@/features/rafiqi/safety";
-import { SITE_URL } from "@/lib/site";
 import { Refused, refusedResponse, withBudget } from "@/server/assistant/budget";
 import { takeClientQuota } from "@/server/assistant/rateLimit";
-import { BodyRefused, clientIp, readJson } from "@/server/http";
+import { BodyRefused, clientIp, fromOurPage, readJson } from "@/server/http";
 import { admit } from "@/server/intake";
 import { hasConsent } from "@/server/members/consent";
 import { getStudent } from "@/server/members/session";
@@ -24,16 +23,6 @@ const MAX_ANSWER = 6_000;
 
 const reply = (body: object, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const isOpen = () => process.env.REVISION_AI === "1" && !!process.env.DATABASE_URL && !!provider();
-
-/** The cookie is SameSite=Strict, but a sibling domain counts as the same "site": the request must come from our page. */
-function fromOurPage(request: Request): boolean {
-  const site = request.headers.get("sec-fetch-site");
-  if (site) return site === "same-origin";
-  try {
-    const host = new URL(request.headers.get("origin") ?? "").host;
-    return host === new URL(SITE_URL).host || host === request.headers.get("host");
-  } catch { return false; }
-}
 
 const age = (birthDate: string, now = new Date()) => {
   const b = new Date(`${birthDate}T00:00:00Z`);

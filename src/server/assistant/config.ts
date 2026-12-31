@@ -35,6 +35,8 @@ export const limits = () => ({
     dailyBudget: usd("AI_REVISION_DAILY_BUDGET_USD", 1),
     monthlyBudget: usd("AI_REVISION_MONTHLY_BUDGET_USD", 15),
   },
+  /** The revision assistant on its own page (/revision): per access code and per day. Its money is that of "revision". */
+  tutor: { calls: count("AI_TUTOR_CODE_DAILY", 150), readings: count("AI_TUTOR_CODE_READINGS", 40) },
   concurrent: count("AI_MAX_CONCURRENT", 5, 1000),
 });
 

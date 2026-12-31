@@ -66,11 +66,12 @@ export const newId = () => Math.random().toString(36).slice(2, 9);
 
 /* ───────── Building blocks ───────── */
 
-export function Page({ lang, title, sub, back = "services", children }: { lang: Lang; title: string; sub?: string; back?: string | null; children: React.ReactNode }) {
+/** `bare` hides the heading from view, for a screen that takes the whole place, without unmounting what is in the page. */
+export function Page({ lang, title, sub, back = "services", bare = false, children }: { lang: Lang; title: string; sub?: string; back?: string | null; bare?: boolean; children: React.ReactNode }) {
   return (
     <div className="space-y-5">
-      <header className="px-1">
-        {back && (
+      <header className={bare ? "sr-only" : "px-1"}>
+        {back && !bare && (
           <a href={`#${back}`} className="-ms-2 mb-1 inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-sm font-semibold text-brand-700 hover:bg-brand-50">
             <Icon name="back" size={18} />
             {c(lang, "back")}

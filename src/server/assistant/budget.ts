@@ -68,6 +68,9 @@ export function worstCost(model: string, inputTokens: number, maxTokens: number,
   return Math.ceil(attempts * (inputTokens * Math.max(input, minInput) + maxTokens * Math.max(output, minOutput)));
 }
 
+/** The API answered with an error: nothing is billed. For providers other than Claude, whose SDK has its own error. */
+export class NotBilled extends Error {}
+
 export class Refused extends Error {
   constructor(public reason: "daily_requests" | "budget" | "feature_budget" | "busy") {
     super(reason);
@@ -96,12 +99,12 @@ export const periods = (now: Date) => {
   };
 };
 
-type Call = { kind: AiKind; model: string; inputTokens: number; maxTokens: number; timeoutMs: number };
+type Call = { kind: AiKind; model: string; inputTokens: number; maxTokens: number; timeoutMs: number; /** Times it can be billed, when the caller does not leave the retries to the SDK. */ attempts?: number };
 
 async function reserve(call: Call, now: Date) {
   const max = limits();
   const p = periods(now);
-  const amount = worstCost(call.model, call.inputTokens, call.maxTokens, 1 + maxRetries());
+  const amount = worstCost(call.model, call.inputTokens, call.maxTokens, call.attempts ?? 1 + maxRetries());
   const id = randomUUID();
   const leaseUntil = new Date(now.getTime() + call.timeoutMs * (1 + maxRetries()) + 30_000);
   try {
@@ -164,7 +167,7 @@ export async function withBudget<T>(call: Call, run: (report: (response: Usage) 
     throw error;
   } finally {
     // An HTTP error from the API is not billed. A timeout or a lost connection might be.
-    const outcome = used ? "done" : failure instanceof Anthropic.APIError && failure.status ? "free" : "unknown";
+    const outcome = used ? "done" : failure instanceof NotBilled || (failure instanceof Anthropic.APIError && failure.status) ? "free" : "unknown";
     // The answer is still good if this write fails: the reservation then stays counted in full.
     await settle(reservation, now, outcome, used).catch((e) => console.error("assistant: cost not recorded:", e instanceof Error ? e.name : "error"));
   }

@@ -1,5 +1,5 @@
 import "server-only";
-import type { Usage } from "@/server/assistant/budget";
+import { NotBilled, type Usage } from "@/server/assistant/budget";
 import type { Provider, Question } from "./ia";
 
 /**
@@ -42,7 +42,7 @@ export async function interact(key: string, model: string, request: object, time
     signal: AbortSignal.timeout(timeoutMs),
   });
   const body = (await res.json().catch(() => ({}))) as Interaction;
-  if (!res.ok) throw new Error(`Gemini ${res.status}: ${body.error?.message?.slice(0, 300) ?? "no detail"}`);
+  if (!res.ok) throw new NotBilled(`Gemini ${res.status}: ${body.error?.message?.slice(0, 300) ?? "no detail"}`);
   const u = body.usage ?? {};
   // Thinking is billed as output.
   report?.({ model, usage: { input_tokens: u.total_input_tokens, output_tokens: (u.total_output_tokens ?? 0) + (u.total_thought_tokens ?? 0) } });
@@ -68,7 +68,7 @@ export async function voice(key: string, model: string, text: string): Promise<s
     signal: AbortSignal.timeout(60_000),
   });
   const body = (await res.json().catch(() => ({}))) as Interaction;
-  if (!res.ok) throw new Error(`Gemini ${res.status}: ${body.error?.message?.slice(0, 300) ?? "no detail"}`);
+  if (!res.ok) throw new NotBilled(`Gemini ${res.status}: ${body.error?.message?.slice(0, 300) ?? "no detail"}`);
   const audio = (body.steps ?? []).flatMap((s) => (s.type === "model_output" ? s.content ?? [] : [])).find((c) => c.type === "audio")?.data;
   if (!audio) throw new Error("Gemini gave no sound");
   return audio;

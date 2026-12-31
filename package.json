@@ -19,6 +19,7 @@
     "admin:add": "node scripts/add-desk-admin.mjs",
     "check:address": "node scripts/check-client-address.mjs",
     "keys:new": "node scripts/new-keys.mjs",
+    "revision:codes": "node scripts/revision-codes.mjs",
     "totp:renew": "node scripts/renew-totp.mjs",
     "audit:check": "npm audit --audit-level=moderate"
   },

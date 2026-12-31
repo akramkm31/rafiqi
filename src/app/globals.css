@@ -26,6 +26,10 @@
   --color-ink-700: #2e4549;
   --color-ink-900: #0b2630;
 
+  /* Night: the revision assistant on its own page */
+  --color-night-900: #071634;
+  --color-night-800: #0b2048;
+
   /* Semantic */
   --color-danger-600: #b3261e;
   --color-danger-100: #fbe4e2;
@@ -264,4 +268,59 @@ html.hc [class*="disabled:bg-ink-100"]:disabled {
 }
 html.hc :is(header.h-16, aside.border-ink-100) {
   border: 2px solid #14272a;
+}
+
+/* ───────── /revision: navy, electric blue and yellow, plain and firm type ───────── */
+.nuit {
+  background: linear-gradient(180deg, #eef3fc, #f8faff 40rem);
+}
+html:not(.hc) .nuit {
+  --color-brand-50: #eef4ff;
+  --color-brand-100: #dbe7ff;
+  --color-brand-200: #b4ccfb;
+  --color-brand-400: #5b93f0;
+  --color-brand-500: #1d56c4;
+  --color-brand-600: #1747a6;
+  --color-brand-700: #0f3178;
+  --color-sun-50: #fff9e8;
+  --color-sun-100: #ffefc2;
+  --color-sun-300: #ffdb80;
+  --color-sun-500: #ffc845;
+  --color-sun-600: #f0b21f;
+  --color-ink-50: #f2f6fd;
+  --color-ink-100: #dfe7f5;
+  --color-ink-300: #9fb0cd;
+  --color-ink-500: #52648a;
+  --color-ink-700: #2b3b5e;
+  --color-ink-900: #071634;
+}
+html:not(.dys) .nuit {
+  --font-display: var(--font-nunito, "Nunito Sans"), var(--font-cairo, "Cairo"), system-ui, sans-serif;
+}
+.nuit :is(h1, h2, h3, .font-display) {
+  font-weight: 700;
+}
+.nuit :is(h1, h2):not(:lang(ar)) {
+  letter-spacing: -0.02em;
+}
+.nuit .rounded-\[28px\] {
+  border-radius: 22px;
+}
+.nuit .shadow-e2 {
+  box-shadow: 0 0 0 1px rgb(7 22 52 / 0.06), 0 10px 30px -12px rgb(7 22 52 / 0.18);
+}
+.nuit :is(button, a).rounded-full.bg-brand-500 {
+  box-shadow: none;
+}
+.nuit .on-night :focus-visible {
+  outline-color: #ffc845;
+}
+/* The verses, in a letter that carries every vowel sign clearly. */
+.font-quran {
+  font-family: var(--font-plex-ar, "IBM Plex Sans Arabic"), serif;
+}
+/* The scene melts into the night on every side it does not fill. */
+.night-scene {
+  mask-image: linear-gradient(to right, transparent, #000 35%, #000 72%, transparent), linear-gradient(#000 80%, transparent);
+  mask-composite: intersect;
 }

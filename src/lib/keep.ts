@@ -1,4 +1,5 @@
 import { allows, CONSENT_KEY, recordChoice, syncConsents, type Purpose } from "@/lib/consents";
+import { wipeFiles } from "@/lib/files";
 
 /**
  * The only door to browser storage for anything about a person. Without the "save" consent a value lives in
@@ -74,6 +75,7 @@ export const removeKept = (key: string) => {
 
 /** Puts every value where the current answers say it belongs. */
 function settle() {
+  if (!allows("save")) wipeFiles();
   const keys = attempt(() => new Set([...personalKeys(localStorage), ...personalKeys(sessionStorage)])) ?? new Set<string>();
   for (const key of keys) {
     const raw = readKept(key);
@@ -135,6 +137,7 @@ function forgetAccess() {
 
 /** Everything about the person on this device: storage, and pages an old version saved for offline use. */
 export function wipeDevice() {
+  wipeFiles();
   for (const s of [() => localStorage, () => sessionStorage]) attempt(() => { for (const k of [...personalKeys(s()), CONSENT_KEY]) s().removeItem(k); });
   if (typeof caches !== "undefined") void caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).catch(() => {});
 }

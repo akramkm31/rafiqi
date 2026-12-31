@@ -16,9 +16,11 @@ Durations are in the code (`RETENTION` in `src/server/desk/store.ts`, `src/serve
 | Send counters | nobody: names are keyed fingerprints | after 30 days |
 | Administration log | super administrators | not automatic: random ids only, no message |
 
+The revision assistant (`/revision`) keeps a daily counter per access code number, erased after its day, and the cost of each call without the code. No course, answer or name. Files and answers go to Google (Gemini) to be answered: `docs/revision.md`.
+
 ## On the student's device
 
-Nothing after the tab is closed, unless the student agrees to keep it. Disability, health, home address and identity each need their own yes as well. The home address goes after 180 days. Signing out or erasing empties the device.
+Nothing after the tab is closed, unless the student agrees to keep it. Disability, health, home address and identity each need their own yes as well. The home address goes after 180 days. Signing out or erasing empties the device. The course files and the conversations of "Mes révisions" follow the same rule: kept on the device only with that agreement, erased with the rest.
 
 ## When a student erases their data
 
