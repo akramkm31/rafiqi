@@ -120,16 +120,16 @@ export function Exams({ lang, now, modules, list, events, r, missing, onSave, on
               <li key={m.id} className="flex gap-3 py-4 sm:gap-4">
                 <DateTile lang={lang} date={date} muted={over} />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start justify-between gap-2 max-sm:min-h-16 max-sm:gap-0">
                     <div className="min-w-0 pt-0.5">
-                      <h3 className="text-lg leading-snug break-words"><bdi>{m.name}</bdi></h3>
+                      <h3 className="text-base leading-snug break-words max-[359px]:text-sm sm:text-lg"><bdi>{m.name}</bdi></h3>
                       {date && <p className="text-sm text-ink-700">{over ? T.examPast[lang] : inDays(lang, date, now)}{r.unknown[m.id]?.date && ` · ${E.notSure[lang]}`}</p>}
                       {more && parts.map((p, i) => (
                         <p key={i} className="text-sm text-ink-500">{parts.length > 1 && <><span className="font-semibold">{E.kinds[p.kind][lang]}</span> {fmt(lang, p.date, { day: "numeric", month: "short" })} </>}{p.time && <Hours from={p.time} to={p.end} />}{p.place && <> · <bdi>{p.place}</bdi></>}</p>
                       ))}
                     </div>
                     <div className="flex shrink-0">
-                      <button type="button" className={btnGhost} onClick={() => form(m.id)}>{E.edit[lang]}<span className="sr-only"> {m.name}</span></button>
+                      <button type="button" className={`${btnGhost} max-sm:w-11 max-sm:px-0`} onClick={() => form(m.id)}><Icon name="edit" size={18} className="sm:hidden" /><span className="max-sm:sr-only">{E.edit[lang]}</span><span className="sr-only"> {m.name}</span></button>
                       <button type="button" aria-label={`${c(lang, "remove")} ${m.name}`} aria-expanded={asking === m.id} className="grid size-11 place-items-center rounded-full text-ink-500 hover:bg-ink-50" onClick={() => setAsking(asking === m.id ? undefined : m.id)}><Icon name="x" size={18} /></button>
                     </div>
                   </div>
@@ -139,7 +139,8 @@ export function Exams({ lang, now, modules, list, events, r, missing, onSave, on
                       <button type="button" aria-pressed={!!r.unknown[m.id]?.date} onClick={() => onQuick([m.id], { unknownDate: !r.unknown[m.id]?.date })} className={chip(!!r.unknown[m.id]?.date)}>{K.notAnnounced[lang]}</button>
                     </div>
                   )}
-                  <div className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-2">
+                  {/* On a phone these rows start under the date: the taps need the width. */}
+                  <div className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-2 max-sm:-ms-17 max-sm:mt-3 max-sm:[&>*]:w-full">
                     <Coef lang={lang} name={m.name} value={m.coef} unknown={!m.coef && !!r.unknown[m.id]?.coef} lacks={lacks.includes("coef")} onPick={(q) => onQuick([m.id], q)} />
                     <LevelPick lang={lang} name={m.name} value={r.levels[m.id]} lacks={lacks.includes("level")} onPick={(level) => onQuick([m.id], { level })} />
                   </div>

@@ -61,9 +61,9 @@ function Shell() {
   };
 
   return (
-    <div className="nuit min-h-dvh text-ink-900">
-      <header className="on-night border-b border-white/15 bg-night-900 text-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+    <div className="nuit min-h-dvh text-ink-900 max-sm:has-[[data-lesson]]:flex max-sm:has-[[data-lesson]]:h-dvh max-sm:has-[[data-lesson]]:flex-col">
+      <header className="hide-typing on-night border-b border-white/15 bg-night-900 text-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-1 sm:py-3">
           <div className="flex items-center gap-3 sm:gap-4">
             <span className="max-sm:hidden"><Wordmark width={96} variant="light" /></span>
             <span aria-hidden="true" className="h-7 w-px bg-white/25 max-sm:hidden" />
@@ -77,7 +77,7 @@ function Shell() {
           </div>
         </div>
       </header>
-      <main>
+      <main className="max-sm:has-[[data-lesson]]:flex max-sm:has-[[data-lesson]]:min-h-0 max-sm:has-[[data-lesson]]:flex-1 max-sm:has-[[data-lesson]]:flex-col max-sm:has-[[data-lesson]]:overflow-y-auto">
         {leaving && state === "in" && (
           <section className={`${card} mx-auto my-5 max-w-4xl`}>
             <p className="max-w-prose">{A.leaveText[lang]}</p>
@@ -163,10 +163,10 @@ function Inside({ lang }: { lang: Lang }) {
   return (
     <AloneContext value={true}>
       <RevisionView lang={lang} hub={hub} setHub={setHub} notice={!saved && (
-        <Note tone="warn">
-          <span className="flex flex-wrap items-center justify-between gap-x-3">{A.notKept[lang]}
-            <button type="button" className={`${btnGhost} -mx-3 font-bold`} onClick={() => void setConsent("save", true)}>{A.keepNow[lang]}</button></span>
-        </Note>
+        <div role="note" className="hide-typing flex items-center justify-between gap-x-3 rounded-2xl bg-sun-50 px-3 text-xs sm:border sm:border-sun-300 sm:px-4 sm:py-1 sm:text-sm max-sm:has-[~[data-lesson]]:rounded-none">
+          <span className="min-w-0 flex-1">{A.notKept[lang]}</span>
+          <button type="button" className={`${btnGhost} -me-3 shrink-0 font-bold max-sm:max-w-36 max-sm:text-xs`} onClick={() => void setConsent("save", true)}>{A.keepNow[lang]}</button>
+        </div>
       )} />
     </AloneContext>
   );

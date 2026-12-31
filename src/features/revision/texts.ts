@@ -94,7 +94,7 @@ export const S = {
   print: L("Imprimer ou enregistrer en PDF", "Print or save as PDF", "اطبع أو احفظ PDF"),
 
   who: { student: L("Toi :", "You:", "أنت:"), coach: L("Assistant :", "Assistant:", "المساعد:") },
-  examNow: L("Tu as un examen en ce moment : pas d'aide pendant l'examen. Bon courage.", "You have an exam now: no help during an exam. Good luck.", "لديك امتحان الآن: لا مساعدة أثناء الامتحان. بالتوفيق."),
+  examNow: L("Tu as un examen en ce moment : pas d'aide pendant l'examen. Bon courage. Si ce n'est pas l'heure, corrige-la dans « Examens ».", "You have an exam now: no help during an exam. Good luck. If this is not the time, correct it in “Exams”.", "لديك امتحان الآن: لا مساعدة أثناء الامتحان. بالتوفيق. إن لم يكن هذا وقته، صحّح الساعة في «الامتحانات»."),
   open: { sos: L("Urgence", "Emergency", "طوارئ"), safe: L("Espace confidentiel", "Private space", "فضاء سري"), aide: L("Demander de l'aide", "Ask for help", "اطلب المساعدة") },
 };
 
@@ -140,6 +140,7 @@ export const U = {
   score: L("{ok} sur {n} justes", "{ok} of {n} right", "{ok} من {n} صحيحة"),
   mastered: L("Bravo, tu maîtrises « {n} ». On passe à la suite.", "Well done, you have mastered “{n}”. On to the next one.", "أحسنت، لقد اكتسبت «{n}». ننتقل إلى ما يليه."),
   allDone: L("Tu as validé toutes les notions de ce module. Tu peux reprendre une notion pour la revoir avant l'examen.", "You have validated every notion of this module. You can reopen one to review it before the exam.", "لقد اكتسبت كل مفاهيم هذه المادة. يمكنك فتح مفهوم من جديد لمراجعته قبل الامتحان."),
+  lastOne: L("C'est la dernière notion qui te reste. Fais une pause : on la reprend quand tu veux.", "This is the last notion you have left. Take a break: we pick it up again whenever you want.", "هذا آخر مفهوم متبقٍّ لك. خذ استراحة، ونعود إليه متى شئت."),
   reopen: L("Revoir", "Review", "راجع"),
 
   percent: L("{p} % des notions validées", "{p}% of notions validated", "{p}٪ من المفاهيم مكتسبة"),
@@ -207,6 +208,7 @@ export const A = {
   sent: L("Tes fichiers et tes réponses sont envoyés à Google (Gemini). N'ajoute rien avec des noms, des notes ou des informations personnelles. L'assistant peut se tromper : en cas de doute, ton cours a raison.", "Your files and answers are sent to Google (Gemini). Add nothing with names, marks or personal information. The assistant can be wrong: if in doubt, your course is right.", "تُرسل ملفاتك وأجوبتك إلى Google (Gemini). لا تضف شيئاً فيه أسماء أو علامات أو معلومات شخصية. قد يخطئ المساعد: عند الشك، درسك هو المرجع."),
   fileSent: L("Le fichier est envoyé à Google (Gemini) pour être lu, et n'est pas gardé ici. N'envoie pas un fichier avec des noms d'étudiants.", "The file is sent to Google (Gemini) to be read, and is not kept here. Do not send a file with students' names.", "يُرسل الملف إلى Google (Gemini) لقراءته، ولا يُحفظ هنا. لا ترسل ملفاً فيه أسماء طلبة."),
   help: L("En cas de danger ou de détresse :", "In danger or distress:", "في حالة خطر أو ضيق:"),
+  calls: { "14": L("protection civile", "civil protection", "الحماية المدنية"), "17": L("police", "police", "الشرطة") },
   limit: L("Tu as atteint la limite d'aujourd'hui avec ton code. Repose-toi : le tuteur revient demain.", "You have reached today's limit with your code. Take a rest: the tutor is back tomorrow.", "بلغت حد اليوم برمزك. خذ قسطاً من الراحة: يعود الأستاذ غداً."),
   budget: L("Le tuteur a atteint son maximum pour le moment, pour tous les étudiants. Ton planning et tes cours restent accessibles. Réessaie demain.", "The tutor has reached its maximum for now, for all students. Your plan and courses stay available. Try again tomorrow.", "بلغ الأستاذ حده الأقصى حالياً لجميع الطلبة. برنامجك ودروسك تبقى متاحة. أعد المحاولة غداً."),
   access: L("Ton code n'est plus ouvert ici. Entre-le de nouveau.", "Your code is no longer open here. Enter it again.", "رمزك لم يعد مفتوحاً هنا. أدخله من جديد."),
@@ -295,6 +297,7 @@ export const K = {
 
   hello: L("Prêt à réviser {m} ?", "Ready to revise {m}?", "هل أنت مستعد لمراجعة {m}؟"),
   helloText: L("Je t'explique, tu me réponds avec tes mots, et je t'évalue quand tu es prêt. Écris comme tu parles : français, arabe, darja ou anglais.", "I explain, you answer in your own words, and I test you when you are ready. Write the way you speak: French, Arabic, darja or English.", "أشرح لك، تجيبني بكلماتك، وأقيّمك عندما تكون مستعداً. اكتب كما تتكلم: بالعربية أو الدارجة أو الفرنسية أو الإنجليزية."),
+  soon: L("Ton examen est tout proche : on voit d'abord les notions essentielles.", "Your exam is very close: we start with the essential notions.", "امتحانك قريب جداً: نبدأ بالمفاهيم الأساسية."),
   begin: L("Commencer : {n}", "Start: {n}", "ابدأ: {n}"),
   goOn: L("Continuer : {n}", "Continue: {n}", "تابع: {n}"),
   drop: L("Dépose tes cours, on commence tout de suite", "Drop your courses and we start right away", "ضع دروسك لنبدأ فوراً"),

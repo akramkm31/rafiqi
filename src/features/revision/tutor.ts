@@ -70,6 +70,8 @@ export const VALIDATION_SIZE = 3;
 export const WEAK_AFTER = 2;
 /** After this many evaluations in a row not all right, the tutor offers a break from this notion. */
 export const PAUSE_AFTER = 3;
+/** With the exam today or tomorrow there is no time to stay on one notion: the break is offered at the first failure. */
+export const pauseAfter = (soon: boolean) => (soon ? 1 : PAUSE_AFTER);
 /** Days before each recall check of a mastered notion: 1, then 3, 7 and 14. */
 export const REVIEW_DAYS = [1, 3, 7, 14];
 
@@ -99,9 +101,12 @@ export function approachFor(n: TNotion, m: Mastery): Approach {
 /**
  * The notion to work on now: one already started and not mastered first, so the student finishes what they began,
  * then the first new one in the teaching order, then those set aside. Undefined when everything is mastered.
+ * `soon`: the exam is today or tomorrow, so the essential notions come first, in case there is no time for the others.
+ * `skip`: the notion just set aside, not to be given back at once.
  */
-export function nextNotion(course: Course, all: Record<string, Mastery>): TNotion | undefined {
-  const open = course.notions.filter((n) => masteryOf(all, n.id).state !== "mastered");
+export function nextNotion(course: Course, all: Record<string, Mastery>, { soon = false, skip }: { soon?: boolean; skip?: string } = {}): TNotion | undefined {
+  const open = course.notions.filter((n) => n.id !== skip && masteryOf(all, n.id).state !== "mastered");
+  if (soon) open.sort((a, b) => a.priority - b.priority);
   const later = (n: TNotion) => !!masteryOf(all, n.id).later;
   return open.find((n) => masteryOf(all, n.id).state === "learning" && !later(n)) ?? open.find((n) => !later(n)) ?? open[0];
 }
@@ -225,9 +230,10 @@ export function usableQuestions(raw: unknown[], newId: () => string, random = Ma
     const explain = typeof x.explain === "string" ? x.explain.trim().slice(0, 800) : "";
     if (!q) continue;
     if (x.kind === "mcq" && Array.isArray(x.choices)) {
-      const choices = x.choices.filter((c): c is string => typeof c === "string" && !!c.trim()).map((c) => c.trim().slice(0, 200)).slice(0, 5);
+      const choices = x.choices.map((c) => (typeof c === "string" ? c.trim().slice(0, 200) : "")).slice(0, 5);
       const answer = Number(x.answer);
-      if (choices.length >= 2 && Number.isInteger(answer) && answer >= 0 && answer < choices.length && new Set(choices).size === choices.length) {
+      // An empty choice taken out would move the answer to its neighbour: the whole question goes.
+      if (choices.length >= 2 && choices.every(Boolean) && Number.isInteger(answer) && answer >= 0 && answer < choices.length && new Set(choices).size === choices.length) {
         const mixed = shuffled(choices, random);
         out.push({ kind: "mcq", id: newId(), q, choices: mixed, answer: mixed.indexOf(choices[answer]), explain });
       }
@@ -306,12 +312,16 @@ export function mergeCourse(made: Course, old: Course | undefined, keepOld: bool
   return { ...old, chapters, notions, exerciseTypes: [...new Set([...old.exerciseTypes, ...made.exerciseTypes])].slice(0, 8), strategy: old.strategy || made.strategy, analysedAt: made.analysedAt };
 }
 
+const SHEET = /(?:^|[^a-z])(?:td|tp)s?(?=$|[^a-z])|serie|exerc|\bexo|examen|sujet|سلسلة|تمارين|تمرين|امتحان|اعمال (?:موجه|تطبيقي)/;
+/** Chapters whose title holds a word of the exercise sheets: "Séries numériques", "Chimie des solutions". */
+const CHAPTER = /series?[ _-]*(?:numeri|entiere|tempor|chrono|statist|alternee|geometri|harmoni|(?:de|d')[ _-]*(?:fourier|fonction|taylor|laurent|nombre))/g;
 /** What kind of file a name suggests. The student can change it. */
 export function kindOf(name: string): DocKind {
-  const s = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  if (/corrig|correction|solution|حل|تصحيح/.test(s)) return "td_solution";
-  if (/(?:^|[^a-z])(?:td|tp)s?(?=$|[^a-z])|serie|exerc|\bexo|examen|sujet|سلسلة|تمارين|تمرين|امتحان|اعمال/.test(s)) return "td";
-  return "course";
+  const s = name.replace(/\.\w+$/, "").normalize("NFKD").replace(/[\u0300-\u036f\u064b-\u0655]/g, "").replace(/’/g, "'").toLowerCase().replace(CHAPTER, " ");
+  const sheet = SHEET.test(s);
+  // "حل" as a word only: it is also inside "تحليل", analysis. "Solution" alone is a chapter of chemistry.
+  if (/corrig|correction|تصحيح|(?:^|[^\p{L}])(?:ال)?حل(?:ول)?(?=$|[^\p{L}])/u.test(s) || (/solution/.test(s) && (sheet || /^[^a-z]*solutions?[^a-z]*$/.test(s)))) return "td_solution";
+  return sheet ? "td" : "course";
 }
 
 /** Files read together: what one request can hold. A file bigger than that alone is left out by the caller. */

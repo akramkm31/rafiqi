@@ -42,6 +42,17 @@ const HORIZON_DAYS = 180;
 const LEVEL_WEIGHT: Record<Level, number> = { 1: 1, 2: 1.5, 3: 2 };
 
 export const toMinutes = (time: string) => { const [h, m] = time.split(":").map(Number); return h * 60 + m; };
+/** Without an hour, an exam is taken to be during the day: the night before it is when the assistant is needed most. */
+const EXAM_FROM = 8 * 60, EXAM_TO = 17 * 60;
+/** An exam under way: no help then. Until its end, or four hours when that is not given. */
+export function duringOwnExam(modules: PlanModule[], now: Date): boolean {
+  const at = minutesOf(now);
+  return modules.some((m) => examTimes(m).some((e) => {
+    if (e.date !== iso(now)) return false;
+    const from = e.time ? toMinutes(e.time) : EXAM_FROM;
+    return at >= from && at < (!e.time ? EXAM_TO : e.end ? toMinutes(e.end) : from + 240);
+  }));
+}
 export const toTime = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 const minutesOf = (d: Date) => d.getHours() * 60 + d.getMinutes();
 

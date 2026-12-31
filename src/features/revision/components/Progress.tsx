@@ -79,7 +79,7 @@ export function ProgressView({ lang, r, modules, current, onCurrent, onStudy, on
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2"><h2 className="text-2xl"><bdi>{shown.m.name}</bdi></h2>
             {shown.p.mastered.length === shown.course.notions.length && <button type="button" className={btnPrimary} onClick={onSummary}><Icon name="doc" size={20} />{K.seeSummary[lang]}</button>}</div>
           <WeakPoints lang={lang} progress={shown.p} />
-          <NotionPath lang={lang} course={shown.course} mastery={r.mastery} nextId={(shown.p.due[0] ?? nextNotion(shown.course, r.mastery))?.id} onStudy={onStudy} />
+          <NotionPath lang={lang} course={shown.course} mastery={r.mastery} nextId={(shown.p.due[0] ?? nextNotion(shown.course, r.mastery, { soon: shown.m.soon }))?.id} onStudy={onStudy} />
         </>
       )}
       {shown && !shown.course && known.length > 0 && <section className={`${card} text-center`}><p className="text-ink-700">{K.noLesson[lang]}</p><button type="button" className={`${btnPrimary} mt-3`} onClick={onChat}>{K.toChat[lang]}</button></section>}

@@ -11,7 +11,7 @@ import { useAlone } from "../alone";
 import { isExamOf, withExams, type ModuleDraft } from "../exams";
 import { toIcs } from "../ics";
 import { bareTitle, sameName } from "../names";
-import { byTime, examTimes, isComing, isOver, makePlan, nextExam, toMinutes, type Session, type Status } from "../planning";
+import { byTime, duringOwnExam, isComing, isOver, makePlan, nextExam, type Session, type Status } from "../planning";
 import { accept, planModules, revisionOf, withExam, type Revision } from "../state";
 import { weekOf } from "../freetime";
 import { inputsKey, setup, weighed } from "../steps";
@@ -70,17 +70,20 @@ export function RevisionView({ lang, hub, setHub, notice }: { lang: Lang; hub: H
   function examLabel(date: string) { const n = dayDiff(parseISO(date), now); return n === 0 ? T.examToday[lang] : n === 1 ? T.examTomorrow[lang] : fill(T.examIn[lang], { n }); }
 
   /* ── The module being worked on, shared by the assistant, the folders and the progress ── */
-  const study: StudyModule[] = list.filter((m) => !m.date || m.date >= today).map((m) => { const date = nextExam(m, today); return { id: m.id, name: names.get(m.id) ?? "", exam: date ? examLabel(date) : undefined, date }; })
-    .sort((a, b) => (a.date ?? "9").localeCompare(b.date ?? "9"));
+  // A module whose exam is over stays last when it was worked on: its lessons and its sheet serve again for a resit.
+  const study: StudyModule[] = list.filter((m) => !m.date || m.date >= today || r.courses[m.id]).map((m) => {
+    const next = nextExam(m, today), past = !!next && next < today, date = past ? undefined : next;
+    return { id: m.id, name: names.get(m.id) ?? "", exam: date ? examLabel(date) : undefined, date, past, soon: !!date && dayDiff(parseISO(date), now) <= 1 };
+  }).sort((a, b) => Number(a.past) - Number(b.past) || (a.date ?? "9").localeCompare(b.date ?? "9"));
   const [picked, setPicked] = useState<string>();
   const ofToday = coming.find((s) => s.date === today)?.moduleId;
-  const current = picked === "" ? "" : (study.find((m) => m.id === picked) ?? study.find((m) => m.id === ofToday) ?? study.find((m) => r.courses[m.id]) ?? study[0])?.id ?? "";
+  const current = picked === "" ? "" : (study.find((m) => m.id === picked) ?? study.find((m) => m.id === ofToday) ?? study.find((m) => r.courses[m.id] && !m.past) ?? study[0])?.id ?? "";
 
   const store = useDocs();
   const folders = useFolders({ lang, read: () => live.current.r, change, store });
   const tutor = useTutor({
     lang, read: () => live.current.r, change, moduleId: current,
-    nameOf: (id) => live.current.modules.find((m) => m.id === id)?.name ?? "", dateOf: (id) => study.find((m) => m.id === id)?.date,
+    nameOf: (id) => live.current.modules.find((m) => m.id === id)?.name ?? "", dateOf: (id) => study.find((m) => m.id === id)?.date, soonOf: (id) => !!study.find((m) => m.id === id)?.soon,
   });
   const go = (t: Tab) => { setTab(t); setSaid(""); window.scrollTo({ top: 0 }); };
 
@@ -170,9 +173,8 @@ export function RevisionView({ lang, hub, setHub, notice }: { lang: Lang; hub: H
     setSaid(fill(K.added[lang], { n: rows.length }));
   };
 
-  // No explanation during the student's own exam: from its start, for four hours; the whole day without a time.
-  const minutes = now.getHours() * 60 + now.getMinutes();
-  const examNow = list.some((m) => examTimes(m).some((e) => e.date === today && (!e.time || (minutes >= toMinutes(e.time) && minutes < toMinutes(e.time) + 240))));
+  // No explanation during the student's own exam.
+  const examNow = duringOwnExam(list, now);
   const nearest = toCome.map((m) => ({ name: names.get(m.id) ?? "", date: nextExam(m, today)! })).sort((a, b) => a.date.localeCompare(b.date))[0];
 
   const body = (
@@ -197,20 +199,22 @@ export function RevisionView({ lang, hub, setHub, notice }: { lang: Lang; hub: H
       {tab === "courses" && <Library lang={lang} r={r} change={change} store={store} folders={folders} modules={study} current={current} onCurrent={setPicked} onFiles={(f) => void addFiles(f)} onStudy={() => go("chat")} />}
       {tab === "progress" && <ProgressView lang={lang} r={r} modules={study} current={current} onCurrent={setPicked} onChat={() => go("chat")} onStudy={(n) => { go("chat"); void tutor.study(current, n); }} onSummary={() => { go("chat"); void tutor.summarise(current); }} />}
 
-      {alone && tab !== "chat" && <Note>{A.help[lang]} {["14", "17"].map((n) => <a key={n} href={`tel:${n}`} className="mx-1 font-semibold text-brand-700 underline underline-offset-4">{n}</a>)}</Note>}
+      {alone && tab !== "chat" && <Note>{A.help[lang]} {(["14", "17"] as const).map((n, i) => <span key={n}>{i > 0 && " · "}<a href={`tel:${n}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-brand-700 underline underline-offset-4"><bdi>{n}</bdi> ({A.calls[n][lang]})</a></span>)}</Note>}
       {!alone && <Note>{T.pressure[lang]} <a href="#aide" className="font-semibold text-brand-700 underline underline-offset-4">{c(lang, "help")}</a></Note>}
     </>
   );
   const tabs = <Tabs lang={lang} tab={tab} onGo={go} next={nearest && { name: nearest.name, when: inDays(nearest.date) }} marks={{ exams: ready.modules.length, agenda: waiting.length }} />;
   if (!alone) return <Page lang={lang} title={T.title[lang]} sub={T.sub[lang]}><div className="overflow-clip rounded-3xl">{tabs}</div>{body}</Page>;
 
+  // On a phone the lesson takes the whole screen, down to its writing box: nothing else scrolls (Alone.tsx, "data-lesson").
+  const lesson = tab === "chat" ? "max-sm:flex max-sm:min-h-0 max-sm:flex-1 max-sm:flex-col" : "";
   return (
     <>
-      {tab === "chat" && !modules.length && !tutor.chats.length ? <Hero lang={lang} /> : <h1 className="sr-only">{K.tab[tab][lang]}</h1>}
+      {tab === "chat" && !modules.length && !tutor.chats.length ? <div className="max-sm:sr-only"><Hero lang={lang} /></div> : <h1 className="sr-only">{K.tab[tab][lang]}</h1>}
       {tabs}
-      <div className="mx-auto max-w-6xl gap-6 px-2 py-3 sm:px-4 sm:py-5 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="min-w-0 space-y-4">{body}</div>
-        <aside className="mt-5 space-y-5 lg:mt-0">
+      <div className={`mx-auto w-full max-w-6xl gap-6 sm:px-4 sm:py-5 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] ${lesson || "px-2 py-3"}`}>
+        <div className={`min-w-0 ${lesson ? `sm:space-y-4 ${lesson}` : "space-y-4"}`}>{body}</div>
+        <aside className={`mt-5 space-y-5 lg:mt-0 ${lesson && "max-sm:hidden"}`}>
           {tab === "chat" && <section className={`${card} hidden max-h-96 overflow-y-auto lg:block`}><History lang={lang} tutor={tutor} modules={study} onOpen={(x) => { setPicked(x.moduleId); tutor.open(x); }} /></section>}
           <BoostCard lang={lang} now={now} value={r.boost ?? {}} onChange={(boost) => save({ boost })} />
         </aside>

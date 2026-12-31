@@ -16,7 +16,7 @@ import { errorText, TUTOR_URL } from "./FileRead";
 
 export interface Stop { text: Record<Lang, string>; actions: StopAction[] }
 interface Reply { answer?: string; action?: string; notion?: string; questions?: unknown[]; results?: Result[]; error?: string; stop?: Stop }
-export interface StudyModule { id: string; name: string; /** When its exam is, said to the student. */ exam?: string; date?: string }
+export interface StudyModule { id: string; name: string; /** When its exam is, said to the student. */ exam?: string; date?: string; /** Its exam is today or tomorrow. */ soon: boolean; /** Its exams are over. */ past: boolean }
 
 export const speaks = (r: Revision, lang: Lang): Spoken => (r.speaks?.page === lang ? r.speaks.in : lang);
 
@@ -28,9 +28,9 @@ const PER_SHEET = 10;
  * is right. The AI says what a message calls for; tutor.ts alone decides that a notion is mastered. `read` and `change`
  * give what the revision is at that moment: an answer comes seconds after the question.
  */
-export function useTutor({ lang, read, change, nameOf, dateOf, moduleId }: {
+export function useTutor({ lang, read, change, nameOf, dateOf, soonOf, moduleId }: {
   lang: Lang; read: () => Revision; change: (f: (r: Revision) => Revision) => void;
-  nameOf: (id: string) => string; /** The next exam of a module. */ dateOf: (id: string) => string | undefined; moduleId: string;
+  nameOf: (id: string) => string; /** The next exam of a module. */ dateOf: (id: string) => string | undefined; /** Its exam is today or tomorrow. */ soonOf: (id: string) => boolean; moduleId: string;
 }) {
   const [chats, setChats] = useState<Chat[]>(loadChats);
   const all = useRef(chats);
@@ -52,6 +52,7 @@ export function useTutor({ lang, read, change, nameOf, dateOf, moduleId }: {
     setChats(all.current);
     if (!saveChats(all.current)) setNote(K.notSaved[lang]);
   };
+  const saving = useRef<ReturnType<typeof setTimeout>>(undefined);
   const edit = (id: string, f: (x: Chat) => Chat) => put((list) => list.map((x) => (x.id === id ? { ...f(x), at: new Date().toISOString() } : x)));
   const add = (id: string, item: Item) => edit(id, (x) => ({ ...x, items: [...x.items, item] }));
   const get = (id?: string) => all.current.find((x) => x.id === id);
@@ -124,15 +125,15 @@ export function useTutor({ lang, read, change, nameOf, dateOf, moduleId }: {
   };
 
   /** Recalls due come first, without any explanation: remembering alone is the exercise. Then the next notion. */
-  const next = async (id: string) => {
+  const next = async (id: string, skip?: string) => {
     const x = get(id), course = x && courseOf(x.moduleId);
     if (!course) return;
     const due = dueReviews(course, read().mastery, new Date())[0];
     if (due) return evaluate(id, due, true);
-    const n = nextNotion(course, read().mastery);
+    const n = nextNotion(course, read().mastery, { soon: soonOf(x.moduleId), skip });
     // What was not understood last time, maybe days ago, is where the new explanation starts.
     if (n) return explain(id, n, mastery(n.id).gaps);
-    add(id, { kind: "text", id: newId(), role: "tutor", text: U.allDone[lang] });
+    add(id, { kind: "text", id: newId(), role: "tutor", text: (skip ? U.lastOne : U.allDone)[lang] });
   };
 
   /** The module's sheet: the one already written is opened again. Long modules take several calls, shown together. */
@@ -162,7 +163,7 @@ export function useTutor({ lang, read, change, nameOf, dateOf, moduleId }: {
     const id = begin(moduleId, said);
     const x = get(id)!;
     const course = courseOf(x.moduleId);
-    const n = course && (course.notions.find((k) => k.id === x.notionId) ?? nextNotion(course, read().mastery) ?? course.notions[0]);
+    const n = course && (course.notions.find((k) => k.id === x.notionId) ?? nextNotion(course, read().mastery, { soon: soonOf(x.moduleId) }) ?? course.notions[0]);
     const heard = languageOf(said, speaks(read(), lang));
     if (heard) change((r) => ({ ...r, speaks: { in: heard, page: lang } }));
     const mine = newId(), quiz = openQuiz(x);
@@ -201,9 +202,17 @@ export function useTutor({ lang, read, change, nameOf, dateOf, moduleId }: {
   };
 
   /** Set aside, and taught again after the others. */
-  async function later(id: string, n: TNotion) { setMastery(postponed(mastery(n.id))); return next(id); }
+  async function later(id: string, n: TNotion) { setMastery(postponed(mastery(n.id))); return next(id, n.id); }
 
   const setQuiz = (id: string, quizId: string, p: Partial<QuizItem>) => edit(id, (x) => ({ ...x, items: x.items.map((i) => (i.kind === "quiz" && i.id === quizId ? { ...i, ...p } : i)) }));
+
+  /** Each letter typed: shown at once, written to the device when the student pauses. Every conversation is written together, too much for each key on a phone. */
+  const answer = (id: string, quiz: QuizItem, questionId: string, value: string | number) => {
+    all.current = all.current.map((x) => (x.id === id ? { ...x, items: x.items.map((i) => (i.kind === "quiz" && i.id === quiz.id ? { ...i, answers: { ...i.answers, [questionId]: value } } : i)) } : x));
+    setChats(all.current);
+    clearTimeout(saving.current);
+    saving.current = setTimeout(() => { if (get(id)) edit(id, (x) => x); }, 500);
+  };
 
   /** The assistant reads what is left to read. False when it could not: nothing is lost, the student asks again. */
   const readAnswers = async (id: string, quiz: QuizItem) => {
@@ -220,6 +229,8 @@ export function useTutor({ lang, read, change, nameOf, dateOf, moduleId }: {
     const heard = now === "dz" || now === "ar" ? undefined : languageOf(list.flatMap((i) => (quiz.questions[i].kind === "open" ? [String(quiz.answers[quiz.questions[i].id])] : [])).join("\n"), now);
     const written = heard === "dz" || heard === "ar" ? heard : undefined;
     const reply = await call(id, { mode: "grade", ...(written && { teach: written }), notion: sent(x.moduleId, n), items }, U.checking[lang]);
+    // An answer about the student's own distress is not kept, like a message (chats.ts).
+    if (reply.stop) setQuiz(id, quiz.id, { answers: Object.fromEntries(Object.entries(quiz.answers).filter(([k]) => !list.some((i) => quiz.questions[i].id === k && quiz.questions[i].kind === "open"))) });
     if (!reply.results || reply.results.length !== list.length) return undefined;
     if (written) change((r) => ({ ...r, speaks: { in: written, page: lang } }));
     const marks = { ...quiz.marks, ...Object.fromEntries(list.map((i, k) => [quiz.questions[i].id, reply.results![k]])) };
@@ -266,8 +277,9 @@ export function useTutor({ lang, read, change, nameOf, dateOf, moduleId }: {
 
   return {
     chats, chat, busy, note, stop, draft, retry: retry && retry.chat === chat?.id ? retry.run : undefined, setDraft, send, checkAnswer, onward, contest,
-    move: (id: string, quiz: QuizItem, p: Pick<Partial<QuizItem>, "answers" | "at">) => setQuiz(id, quiz.id, p),
-    start: (mod: string) => { if (!working.current) { const n = courseOf(mod) && nextNotion(courseOf(mod), read().mastery); return next(begin(mod, n?.name ?? nameOf(mod))); } },
+    answer,
+    move: (id: string, quiz: QuizItem, p: Pick<QuizItem, "at">) => setQuiz(id, quiz.id, p),
+    start: (mod: string) => { if (!working.current) { const n = courseOf(mod) && nextNotion(courseOf(mod), read().mastery, { soon: soonOf(mod) }); return next(begin(mod, n?.name ?? nameOf(mod))); } },
     study: (mod: string, n: TNotion) => { if (!working.current) return explain(begin(mod, n.name, true), n, mastery(n.id).gaps); },
     summarise,
     check: (id: string, n: TNotion) => evaluate(id, n),

@@ -180,6 +180,34 @@ describe("a second analysis", () => {
   });
 });
 
+it("never teaches at once the notion just set aside, even when all of them are", () => {
+  const aside = (id: string) => postponed(explained(freshMastery(id)));
+  const all = { a: aside("a"), b: aside("b"), c: aside("c") };
+  expect(nextNotion(course, all, { skip: "a" })?.id).toBe("b");
+  const done = { ...freshMastery("x"), state: "mastered" as const };
+  expect(nextNotion(course, { a: all.a, b: done, c: done }, { skip: "a" })).toBeUndefined();
+});
+
+it("starts with the essential notions when the exam is today or tomorrow, in the teaching order otherwise", () => {
+  const late: Course = { ...course, notions: [n("x", { priority: 3 }), n("y", { priority: 1 }), n("z", { priority: 1 })] };
+  expect(nextNotion(late, {})?.id).toBe("x");
+  expect(nextNotion(late, {}, { soon: true })?.id).toBe("y");
+  // A notion begun is still finished first.
+  expect(nextNotion(late, { x: explained(freshMastery("x")) }, { soon: true })?.id).toBe("x");
+  expect(late.notions.map((k) => k.id)).toEqual(["x", "y", "z"]);
+});
+
+it("drops a question with an empty choice: its answer would be the wrong one", () => {
+  expect(usableQuestions([{ kind: "mcq", q: "2 + 1 ?", choices: ["", "3", "4"], answer: 1, explain: "" }], ids())).toEqual([]);
+});
+
+it("does not take a chapter for an exercise sheet or its solution", () => {
+  const courses = ["Séries numériques.pdf", "Series_entieres chap2.pdf", "Séries de Fourier.pdf", "Chimie des solutions.pdf", "Solutions aqueuses.pdf", "التحليل الرياضي.pdf", "مرحلة أولى.pdf", "إدارة الأعمال.pdf"];
+  expect(courses.filter((f) => kindOf(f) !== "course")).toEqual([]);
+  expect(["Série 1 séries numériques.pdf", "TD séries entières.pdf", "serie_n°2.pdf", "أعمال موجهة 1.pdf"].filter((f) => kindOf(f) !== "td")).toEqual([]);
+  expect(["Solution TD 2.pdf", "solution serie 1.pdf", "solutions.pdf", "حل السلسلة 2.pdf", "الحلول.pdf"].filter((f) => kindOf(f) !== "td_solution")).toEqual([]);
+});
+
 it("guesses the kind of a file from its name", () => {
   expect(["Chap1 Limites.pdf", "TD2.pdf", "td-3_corrigé.pdf", "Série 4.pdf", "سلسلة 1.pdf", "etude.pdf"].map(kindOf)).toEqual(["course", "td", "td_solution", "td", "td", "course"]);
 });

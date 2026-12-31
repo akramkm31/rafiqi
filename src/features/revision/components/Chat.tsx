@@ -10,7 +10,7 @@ import { useAlone } from "../alone";
 import { openQuiz, lastQuiz, type Chat as Talk, type QuizItem } from "../chats";
 import type { Revision } from "../state";
 import { K, S, U } from "../texts";
-import { masteryOf, nextNotion, PAUSE_AFTER, progressOf, type Course } from "../tutor";
+import { masteryOf, nextNotion, PAUSE_AFTER, pauseAfter, progressOf, type Course } from "../tutor";
 import { sideOf } from "../darja";
 import { useAiOpen } from "./FileRead";
 import { printText } from "./print";
@@ -44,7 +44,7 @@ export function Chat({ lang, r, tutor, modules, moduleId, onModule, onFiles, rea
   const progress = course && progressOf(course, r.mastery);
   const complete = !!course && progress?.mastered.length === course.notions.length;
   const summed = chat?.items.some((x) => x.kind === "text" && x.summary);
-  const following = course && (progress?.due[0] ?? nextNotion(course, r.mastery));
+  const following = course && (progress?.due[0] ?? nextNotion(course, r.mastery, { soon: mod?.soon }));
 
   // A new message is read from its first line. An explanation that follows a correction waits below it.
   const log = useRef<HTMLDivElement>(null);
@@ -63,16 +63,23 @@ export function Chat({ lang, r, tutor, modules, moduleId, onModule, onFiles, rea
   }, [spot, stay, chat?.id]);
   useEffect(() => { if (here) log.current?.scrollTo({ top: log.current.scrollHeight }); }, [here]);
 
+  // The numbers to call are never left under the edge of the conversation.
+  const help = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = log.current, it = help.current;
+    if (stop && box && it) box.scrollTop += it.getBoundingClientRect().top - box.getBoundingClientRect().top - 16;
+  }, [stop]);
+
   if (open === undefined) return null;
   if (!open) return <Note>{U.closed[lang]}</Note>;
 
   return (
-    <section aria-label={K.tab.chat[lang]} className={`flex ${tight ? "h-[calc(100dvh-16.5rem)]" : "h-[calc(100dvh-10.5rem)]"} min-h-[27rem] flex-col overflow-hidden rounded-3xl bg-white shadow-e2`}>
+    <section aria-label={K.tab.chat[lang]} data-lesson={alone || undefined} className={`flex ${alone ? "max-sm:h-auto max-sm:min-h-60 max-sm:flex-1 max-sm:rounded-none max-sm:shadow-none" : ""} ${tight ? "h-[calc(100dvh-16.5rem)]" : "h-[calc(100dvh-10.5rem)]"} min-h-[27rem] flex-col overflow-hidden rounded-3xl bg-white shadow-e2`}>
       <div className="on-night bg-night-800 text-white">
-        <div className="flex items-center gap-1 px-3 py-2 sm:px-4">
+        <div className="flex items-center gap-1 px-3 py-1 sm:px-4 sm:py-2">
           <div className="min-w-0 flex-1">
             <select aria-label={U.module[lang]} value={mod ? moduleId : NEW} disabled={here} onChange={(e) => onModule(e.target.value === NEW ? "" : e.target.value)}
-              className="-ms-1 min-h-9 max-w-full truncate rounded-lg bg-night-800 px-1 font-display text-lg">
+              className="-ms-1 min-h-9 max-w-full truncate rounded-lg bg-night-800 px-1 font-display text-base sm:text-lg">
               {modules.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               <option value={NEW}>{modules.length ? `+ ${K.newModule[lang]}` : K.newModule[lang]}</option>
             </select>
@@ -86,17 +93,18 @@ export function Chat({ lang, r, tutor, modules, moduleId, onModule, onFiles, rea
       </div>
       {timer && <div className="border-b border-ink-100 p-2"><Timer lang={lang} compact /></div>}
 
-      <div ref={log} className="relative flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
+      <div ref={log} className="relative flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 py-4 sm:px-6 sm:py-5">
         {past ? <History lang={lang} tutor={tutor} modules={modules} onOpen={(x) => { onModule(x.moduleId); tutor.open(x); setPast(false); }} />
           : examNow ? <p className="font-semibold">{S.examNow[lang]}</p> : (
           <>
             {!items.length && !here && !complete && (
               <div className="grid min-h-full content-center justify-items-center gap-4 py-4 text-center">
-                <span className="grid size-16 place-items-center rounded-full bg-night-800"><Bolt size={34} /></span>
+                <span className="grid size-16 place-items-center rounded-full bg-night-800 max-sm:hidden"><Bolt size={34} /></span>
                 {course ? (
                   <>
                     <h2 className="text-2xl">{fill(K.hello[lang], { m: mod?.name ?? "" })}</h2>
-                    <p className="max-w-md text-ink-700">{K.helloText[lang]}</p>
+                    {/* One text or the other: the button stays in view. */}
+                    <p className="max-w-md text-ink-700">{(mod?.soon ? K.soon : K.helloText)[lang]}</p>
                     {following && <button type="button" className={`${btnPrimary} max-w-full py-2`} onClick={() => void tutor.start(moduleId)}><span>{fill((progress?.mastered.length || progress?.learning.length ? K.goOn : K.begin)[lang], { n: following.name })}</span></button>}
                   </>
                 ) : reading ? <div className="grid justify-items-center gap-1"><Thinking text={reading} /><p className="text-sm text-ink-500">{K.mayStay[lang]}</p></div> : (
@@ -117,26 +125,26 @@ export function Chat({ lang, r, tutor, modules, moduleId, onModule, onFiles, rea
                 if (x.summary) return <li key={x.id} {...end}><Sheet lang={lang} text={x.text} name={mod?.name ?? ""} /></li>;
                 return x.role === "student"
                   ? <li key={x.id} {...end} dir="auto" className="ms-auto w-fit max-w-[85%] animate-msg-in whitespace-pre-wrap break-words rounded-3xl rounded-ee-md bg-brand-500 px-4 py-2.5 text-white"><span className="sr-only">{S.who.student[lang]} </span><bdi>{x.text}</bdi></li>
-                  : <li key={x.id} {...end} className="flex animate-msg-in gap-3"><span aria-hidden="true" className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-night-800"><Bolt size={17} /></span><div className="min-w-0 max-w-prose flex-1"><span className="sr-only">{S.who.coach[lang]} </span><Said text={x.text} className="whitespace-pre-wrap break-words text-base leading-relaxed sm:text-lg" /></div></li>;
+                  : <li key={x.id} {...end} className="flex animate-msg-in gap-3"><span aria-hidden="true" className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-night-800 max-sm:hidden"><Bolt size={17} /></span><div className="min-w-0 max-w-prose flex-1"><span className="sr-only">{S.who.coach[lang]} </span><Said text={x.text} className="whitespace-pre-wrap break-words text-base leading-relaxed sm:text-lg" /></div></li>;
               })}
             </ol>
 
-            {m && !quiz && !here && m.state !== "mastered" && (m.streak ?? 0) >= PAUSE_AFTER && (
-              <div className="space-y-3"><BoostStuck lang={lang} n={m.streak ?? 0} mine={r.boost?.mine} />
+            {m && !quiz && !here && m.state !== "mastered" && (m.streak ?? 0) >= pauseAfter(!!mod?.soon) && (
+              <div className="space-y-3">{(m.streak ?? 0) >= PAUSE_AFTER && <BoostStuck lang={lang} n={m.streak ?? 0} mine={r.boost?.mine} />}
                 <button type="button" className={btnSecondary} onClick={() => void tutor.later(chat!.id, notion!)}>{U.pause[lang]}</button></div>
             )}
             {/* After every explanation. Writing it works too: the assistant reads it in the message. */}
             {chat && notion && m && !quiz && !here && !reading && last?.kind === "text" && !last.summary && (m.explained > 0 || m.state === "mastered") && (
-              <div className="ps-11">
+              <div className="sm:ps-11">
                 <button type="button" disabled={!!busy} className={`${m.state === "mastered" ? btnSecondary : btnPrimary} max-w-full py-2`} onClick={() => void tutor.check(chat.id, notion)}><Icon name="check" size={20} /><span>{(m.streak ? K.again : K.understood)[lang]}</span></button>
                 {m.state !== "mastered" && <p className="mt-2 text-sm text-ink-500">{K.orAskMore[lang]}</p>}
               </div>
             )}
             {quiz && chat && (
-              <div data-last className="rounded-3xl border-2 border-brand-200 bg-brand-50/50 p-4 sm:p-5">
-                <QuizStep lang={lang} title={fill(quiz.recall ? U.recallTitle[lang] : K.quiz[lang], { n: notion?.name ?? "" })} intro={(quiz.recall ? U.recallText : K.quizText)[lang]}
+              <div data-last className="rounded-3xl border-2 border-brand-200 bg-brand-50/50 p-3 sm:p-5">
+                <QuizStep lang={lang} title={fill(quiz.recall ? U.recallTitle[lang] : K.quiz[lang], { n: notion?.name ?? "" })} known={items.some((x) => x.kind === "quiz" && !!x.results)} intro={(quiz.recall ? U.recallText : K.quizText)[lang]}
                   questions={quiz.questions} index={quiz.at} answers={quiz.answers} marks={quiz.marks ?? {}} busy={!!busy} onMove={(at) => tutor.move(chat.id, quiz, { at })}
-                  onAnswer={(id, v) => tutor.move(chat.id, quiz, { answers: { ...quiz.answers, [id]: v } })} onCheck={() => void tutor.checkAnswer(chat.id, quiz)} onNext={() => tutor.onward(chat.id, quiz)} />
+                  onAnswer={(id, v) => tutor.answer(chat.id, quiz, id, v)} onCheck={() => void tutor.checkAnswer(chat.id, quiz)} onNext={() => tutor.onward(chat.id, quiz)} />
               </div>
             )}
             {reading && (items.length > 0 || here || course) && <div className="rounded-2xl bg-brand-50 p-4"><Thinking text={reading} /><p className="mt-1 text-sm text-ink-500">{K.mayStay[lang]}</p></div>}
@@ -153,7 +161,7 @@ export function Chat({ lang, r, tutor, modules, moduleId, onModule, onFiles, rea
             )}
             {items.length > 0 && !here && !reading && !course && <FileButton lang={lang} label={K.attach[lang]} onFiles={onFiles} />}
             {stop && (
-              <div>
+              <div ref={help} role="alert">
                 <Note tone="warn">{stop.text[lang]}</Note>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {stop.actions.map((a) => "call" in a ? <a key={a.call} href={`tel:${a.call}`} className={btnSecondary}>{a.call}</a>
@@ -218,7 +226,7 @@ function Sheet({ lang, name, text }: { lang: Lang; name: string; text: string })
 
 function Composer({ lang, value, busy, note, onChange, onSend, onFiles }: { lang: Lang; value: string; busy: boolean; note?: string; onChange: (v: string) => void; onSend: () => void; onFiles: (f: File[]) => void }) {
   return (
-    <form className="border-t border-ink-100 p-3" onSubmit={(e) => { e.preventDefault(); if (value.trim() && !busy) onSend(); }}>
+    <form className="hide-answering border-t border-ink-100 p-2 sm:p-3" onSubmit={(e) => { e.preventDefault(); if (value.trim() && !busy) onSend(); }}>
       <div className="flex items-end gap-1 rounded-3xl border-2 border-ink-100 bg-white p-1 focus-within:border-brand-500">
         <label title={K.attach[lang]} className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-brand-700 focus-within:ring-2 focus-within:ring-brand-500 hover:bg-brand-50">
           <Icon name="doc" size={22} /><FileInput label={K.attach[lang]} onFiles={onFiles} />
@@ -228,7 +236,7 @@ function Composer({ lang, value, busy, note, onChange, onSend, onFiles }: { lang
           className="field-sizing-content max-h-36 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 text-base outline-none placeholder:text-ink-500" />
         <button type="submit" aria-label={U.send[lang]} disabled={!value.trim() || busy} className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-500 text-white hover:bg-brand-600 disabled:bg-ink-100 disabled:text-ink-500"><Icon name="send" size={20} className="rtl:-scale-x-100" /></button>
       </div>
-      <p className="mt-1.5 px-2 text-center text-xs text-ink-500">{note ?? U.checkCourse[lang]}</p>
+      <p className="hide-typing mt-1 px-2 text-center text-xs text-ink-500 sm:mt-1.5">{note ?? U.checkCourse[lang]}</p>
     </form>
   );
 }

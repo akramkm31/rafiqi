@@ -151,7 +151,7 @@ function DayPanel(p: DayProps) {
   const put = (s: Session) => { onSessions([...sessions.filter((x) => x.id !== s.id), { ...s, fixed: true }]); setOpen(undefined); };
   const form = (session?: Session) => <SessionForm lang={lang} now={now} date={date} modules={list} names={names} session={session} others={[...r.sessions, ...sessions]} onSave={put} onCancel={() => setOpen(undefined)} />;
   return (
-    <div id="rv-day" aria-live="polite" className="mt-4 scroll-my-20 rounded-3xl bg-ink-50 p-4 sm:p-5">
+    <div id="rv-day" aria-live="polite" className="mt-4 scroll-my-20 rounded-3xl bg-ink-50 p-3 max-sm:-mx-2 sm:p-5">
       <h3 className="text-lg first-letter:uppercase">{date === iso(now) ? `${T.today[lang]}, ` : ""}{fullDate(lang, date)}</h3>
       {exams.map((e) => <p key={e.id + e.time} className="mt-2 flex items-center gap-2 rounded-2xl bg-sun-500 px-4 py-2.5 font-bold text-night-900"><Icon name="cap" size={20} />{K.legend.exam[lang]} · <bdi>{e.name}</bdi>{e.time && <bdi dir="ltr" className="ms-auto tabular-nums">{e.time}{e.end && ` – ${e.end}`}</bdi>}</p>)}
       <ul className="mt-3 space-y-2">
@@ -159,9 +159,9 @@ function DayPanel(p: DayProps) {
           <li key={s.id} className="rounded-2xl bg-white p-2 ps-3">
             <div className="flex flex-wrap items-center gap-x-3">
               <span aria-hidden="true" className={`h-9 w-2 rounded ${tint.get(s.moduleId)}`} />
-              <p className="min-w-0 flex-1 basis-36"><span className="block font-semibold"><bdi>{names.get(s.moduleId)}</bdi></span><span className="block text-sm text-ink-500">{span(s)}{notions.has(s.id) && <> · <bdi>{notions.get(s.id)}</bdi></>}</span></p>
+              <p className="min-w-0 flex-1 basis-28 sm:basis-36"><span className="block font-semibold"><bdi>{names.get(s.moduleId)}</bdi></span><span className="block text-sm text-ink-500">{span(s)}{notions.has(s.id) && <> · <bdi>{notions.get(s.id)}</bdi></>}</span></p>
               <div className="flex">
-                <button type="button" className={btnGhost} aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? undefined : s.id)}>{T.move[lang]}<span className="sr-only"> {names.get(s.moduleId)} {span(s)}</span></button>
+                <button type="button" className={`${btnGhost} max-sm:w-11 max-sm:px-0`} aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? undefined : s.id)}><Icon name="edit" size={18} className="sm:hidden" /><span className="max-sm:sr-only">{T.move[lang]}</span><span className="sr-only"> {names.get(s.moduleId)} {span(s)}</span></button>
                 <button type="button" aria-label={`${c(lang, "remove")} ${names.get(s.moduleId)} ${toTime(s.start)}`} title={c(lang, "remove")} className="grid size-11 place-items-center rounded-full text-ink-500 hover:bg-danger-100 hover:text-danger-600" onClick={() => onSessions(sessions.filter((x) => x.id !== s.id))}><Icon name="x" size={18} /></button>
               </div>
             </div>

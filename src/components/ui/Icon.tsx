@@ -1,6 +1,6 @@
 import type { IconName } from "@/features/assistant/data";
 
-export type IconId = IconName | "send" | "mic" | "back" | "chev" | "access" | "undo" | "menu";
+export type IconId = IconName | "send" | "mic" | "back" | "chev" | "access" | "undo" | "menu" | "edit";
 
 const P: Record<IconId, React.ReactNode> = {
   pin: <><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></>,
@@ -35,6 +35,7 @@ const P: Record<IconId, React.ReactNode> = {
   access: <><circle cx="12" cy="4.5" r="1.8" /><path d="M5 8.5l7 1.5 7-1.5M12 10v5M9 21l3-6 3 6" /></>,
   undo: <path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  edit: <path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z M13.5 7l3.5 3.5" />,
 };
 
 /** Line icons: 24px grid, 2px stroke, round caps (same family as the brand's app-icon set). */

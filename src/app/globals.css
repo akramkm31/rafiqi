@@ -315,6 +315,14 @@ html:not(.dys) .nuit {
 .nuit .on-night :focus-visible {
   outline-color: #ffc845;
 }
+/* A phone with its keyboard open: what is being written, and what it answers, keep the little room left.
+   The whole lesson counts, not the box alone: a tap on its button must not move the button. */
+@media (max-width: 639px) and (max-height: 30rem) {
+  .nuit:has([data-lesson]:focus-within) .hide-typing,
+  .nuit:has([data-lesson] form:not(.hide-answering):focus-within) .hide-answering {
+    display: none;
+  }
+}
 /* The verses, in a letter that carries every vowel sign clearly. */
 .font-quran {
   font-family: var(--font-plex-ar, "IBM Plex Sans Arabic"), serif;

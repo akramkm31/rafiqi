@@ -113,8 +113,8 @@ function Why({ lang, q, res }: { lang: Lang; q: Question; res: Result }) {
 }
 
 /** One question on the screen at a time, corrected as soon as it is answered. The answer is then final. */
-export function QuizStep({ lang, title, intro, questions, index, answers, marks, busy, onAnswer, onMove, onCheck, onNext }: {
-  lang: Lang; /** Only when it adds to the name of the notion, already above. */ title?: string; intro: string; questions: Question[]; index: number; answers: Answers; marks: Record<string, Result>; busy: boolean;
+export function QuizStep({ lang, title, intro, known, questions, index, answers, marks, busy, onAnswer, onMove, onCheck, onNext }: {
+  lang: Lang; /** Only when it adds to the name of the notion, already above. */ title?: string; intro: string; /** They already had an evaluation here: a phone keeps its room for the question. */ known: boolean; questions: Question[]; index: number; answers: Answers; marks: Record<string, Result>; busy: boolean;
   onAnswer: (id: string, value: string | number) => void; onMove: (index: number) => void; onCheck: () => void; onNext: () => void;
 }) {
   const heading = useRef<HTMLParagraphElement>(null), after = useRef<HTMLDivElement>(null);
@@ -136,22 +136,22 @@ export function QuizStep({ lang, title, intro, questions, index, answers, marks,
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (!answered || busy) return; if (mark) onNext(); else onCheck(); }}>
       {title && <h3 className="font-semibold" dir="auto">{title}</h3>}
-      {index === 0 && <p className="mt-1 text-sm text-ink-700">{intro}</p>}
-      <div className="mt-5 flex items-center justify-between gap-3 text-sm text-ink-500">
+      {index === 0 && <p className={`mt-1 text-sm text-ink-700 ${known ? "max-sm:hidden" : ""}`}>{intro}</p>}
+      <div className="mt-2 flex items-center justify-between gap-3 text-sm text-ink-500 sm:mt-5">
         <p>{fill(V.question[lang], { i: index + 1, n: questions.length })}</p>
         <span aria-hidden="true" className="flex gap-1.5">
           {questions.map((x, k) => <span key={x.id} className={`size-2.5 rounded-full ${marks[x.id] ? (marks[x.id].correct ? "bg-success-600" : "bg-danger-600") : k === index ? "bg-brand-500" : "bg-ink-300"}`} />)}
         </span>
       </div>
-      <p ref={heading} tabIndex={-1} id={`q-${q.id}`} className="mt-1 whitespace-pre-wrap text-lg font-semibold outline-none" dir="auto">{q.q}</p>
+      <p ref={heading} tabIndex={-1} id={`q-${q.id}`} className="mt-1 whitespace-pre-wrap text-base font-semibold outline-none sm:text-lg" dir="auto">{q.q}</p>
       {q.kind === "mcq" ? (
-        <div role="radiogroup" aria-labelledby={`q-${q.id}`} className="mt-4 space-y-2">
+        <div role="radiogroup" aria-labelledby={`q-${q.id}`} className="mt-3 space-y-2 sm:mt-4">
           {q.choices.map((text, k) => {
             const right = !!mark && k === q.answer, wrong = !!mark && k === given && !right;
             const look = right ? "border-success-600 bg-success-100 font-semibold" : wrong ? "border-danger-600 bg-danger-100 font-semibold"
               : mark ? "border-ink-100 text-ink-500" : given === k ? "cursor-pointer border-brand-500 bg-brand-50 font-semibold" : "cursor-pointer border-ink-100 hover:bg-ink-50";
             return (
-              <label key={k} dir="auto" className={`flex min-h-13 items-center gap-3 rounded-2xl border-2 px-4 py-3 focus-within:ring-2 focus-within:ring-brand-500 focus-within:ring-offset-2 ${look}`}>
+              <label key={k} dir="auto" className={`flex min-h-11 items-center gap-3 rounded-2xl border-2 px-3 py-2 focus-within:ring-offset-2 sm:min-h-13 sm:px-4 sm:py-3 focus-within:ring-2 focus-within:ring-brand-500 ${look}`}>
                 <input type="radio" name={q.id} checked={given === k} disabled={busy || !!mark} onChange={() => onAnswer(q.id, k)} className="size-5 shrink-0 accent-brand-500" />
                 <span className="min-w-0 flex-1">{text}</span>
                 {(right || wrong) && <Icon name={right ? "check" : "x"} size={20} className={`shrink-0 ${right ? "text-success-600" : "text-danger-600"}`} />}
@@ -160,8 +160,8 @@ export function QuizStep({ lang, title, intro, questions, index, answers, marks,
           })}
         </div>
       ) : (
-        <textarea aria-labelledby={`q-${q.id}`} placeholder={U.yourAnswer[lang]} disabled={busy} readOnly={!!mark} maxLength={2000} rows={mark ? 3 : 5} dir="auto" value={String(given ?? "")} onChange={(e) => onAnswer(q.id, e.target.value)}
-          className="mt-4 w-full rounded-2xl border border-ink-300 bg-white px-4 py-3 text-base placeholder:text-ink-500 focus:border-brand-500" />
+        <textarea aria-labelledby={`q-${q.id}`} placeholder={U.yourAnswer[lang]} disabled={busy} readOnly={!!mark} maxLength={2000} rows={3} dir="auto" value={String(given ?? "")} onChange={(e) => onAnswer(q.id, e.target.value)}
+          className="mt-3 w-full rounded-2xl border border-ink-300 bg-white px-3 py-2.5 text-base sm:mt-4 sm:min-h-36 sm:px-4 sm:py-3 placeholder:text-ink-500 focus:border-brand-500" />
       )}
       <div ref={after}>
       <div role="status">
@@ -172,7 +172,7 @@ export function QuizStep({ lang, title, intro, questions, index, answers, marks,
           </div>
         )}
       </div>
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 sm:mt-5">
         {index > 0 ? <button type="button" className={btnGhost} disabled={busy} onClick={() => onMove(index - 1)}>{V.previous[lang]}</button> : <span />}
         <button type="submit" className={btnPrimary} disabled={!answered || busy}>{(!mark ? K.checkOne : last ? K.seeResult : V.nextQuestion)[lang]}</button>
       </div>

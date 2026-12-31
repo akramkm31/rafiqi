@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, iso, parseISO } from "@/lib/demo";
-import { BREAK, DAY_END, DAY_START, makePlan, problem, progress, toMinutes, toTime, type PlanModule, type Rules, type Session, type Slot } from "./planning";
+import { BREAK, DAY_END, DAY_START, duringOwnExam, makePlan, problem, progress, toMinutes, toTime, type PlanModule, type Rules, type Session, type Slot } from "./planning";
 
 /** Friday 1 January 2027, 10:00. */
 const now = new Date(2027, 0, 1, 10, 0);
@@ -12,6 +12,18 @@ const mod = (id: string, p: Partial<PlanModule> = {}): PlanModule => ({ id, coef
 const plan = (modules: PlanModule[], r = rules(), known: Session[] = [], at = now) => makePlan(modules, r, known, at, ids());
 const count = (list: Session[], id: string) => list.filter((s) => s.moduleId === id).length;
 const session = (p: Partial<Session> = {}): Session => ({ id: "x", moduleId: "a", date: day(1), start: 1020, length: 45, status: "planned", ...p });
+
+describe("the student's own exam", () => {
+  const during = (p: Partial<PlanModule>, h: number, m = 0) => duringOwnExam([mod("a", { date: day(0), ...p })], new Date(2027, 0, 1, h, m));
+  it("without an hour, leaves the assistant open the night before and in the evening", () => {
+    expect([0, 3, 7, 8, 12, 16, 17, 21].map((h) => during({}, h))).toEqual([false, false, false, true, true, true, false, false]);
+  });
+  it("closes it from the start to the end, or for four hours", () => {
+    expect([during({ time: "09:00" }, 8, 59), during({ time: "09:00" }, 9), during({ time: "09:00" }, 12, 59), during({ time: "09:00" }, 13)]).toEqual([false, true, true, false]);
+    expect([during({ time: "09:00", end: "10:30" }, 10, 29), during({ time: "09:00", end: "10:30" }, 10, 30)]).toEqual([true, false]);
+    expect(during({ date: day(1) }, 12)).toBe(false);
+  });
+});
 
 describe("revision planning", () => {
   it("stays in the free time, with breaks, under the daily limit", () => {

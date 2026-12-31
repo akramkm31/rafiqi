@@ -47,7 +47,7 @@ const TABS: [Tab, IconId][] = [["chat", "chat"], ["agenda", "clock"], ["exams", 
 /** Every space, open at any time. `marks`: how many things wait for the student in one of them. */
 export function Tabs({ lang, tab, next, marks, onGo }: { lang: Lang; tab: Tab; next?: { name: string; when: string }; marks: Partial<Record<Tab, number>>; onGo: (t: Tab) => void }) {
   return (
-    <div className="on-night sticky top-0 z-20 bg-night-900 text-white shadow-e2">
+    <div className="hide-typing on-night sticky top-0 z-20 bg-night-900 text-white shadow-e2">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-1 sm:px-4">
         <nav aria-label={K.tabs[lang]} className="min-w-0 flex-1">
           <ul className="grid grid-cols-5 lg:flex lg:gap-1">
@@ -56,7 +56,7 @@ export function Tabs({ lang, tab, next, marks, onGo }: { lang: Lang; tab: Tab; n
               return (
                 <li key={t} className="min-w-0">
                   <button type="button" aria-current={here ? "page" : undefined} onClick={() => onGo(t)}
-                    className={`flex min-h-15 w-full flex-col items-center justify-center gap-0.5 border-b-4 px-1 pt-1 text-xs font-semibold lg:flex-row lg:gap-2 lg:px-4 lg:text-base ${here ? "border-sun-500 text-white" : "border-transparent text-brand-100 hover:text-white"}`}>
+                    className={`flex min-h-13 w-full flex-col items-center justify-center gap-0.5 border-b-4 px-1 pt-1 text-xs max-sm:px-0 max-[359px]:text-[11px] sm:min-h-15 font-semibold lg:flex-row lg:gap-2 lg:px-4 lg:text-base ${here ? "border-sun-500 text-white" : "border-transparent text-brand-100 hover:text-white"}`}>
                     <span className="relative"><Icon name={icon} size={21} className={here ? "text-sun-500" : ""} />{!!n && <span className="absolute -end-2.5 -top-1.5 grid lg:-start-2 lg:end-auto h-4 min-w-4 place-items-center rounded-full bg-sun-500 px-1 text-[11px] font-bold text-night-900"><span aria-hidden="true">{n}</span></span>}</span>
                     <span className="max-w-full truncate">{K.tab[t][lang]}</span>
                   </button>
