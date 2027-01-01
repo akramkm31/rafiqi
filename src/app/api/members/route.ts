@@ -5,6 +5,7 @@ import { BodyRefused, clientIp, readJson } from "@/server/http";
 import { admit } from "@/server/intake";
 import { acceptablePassword, hashPassword, PASSWORD_MAX, verifyPassword } from "@/server/members/credentials";
 import { releaseTry, takeTry } from "@/server/members/limits";
+import { clearConsentCookie } from "@/server/members/consent";
 import { clearStudentCookie, deviceCookie, endStudentSession, getStudent, knownDevice, renewedCookie, studentCookie } from "@/server/members/session";
 
 const headers = { "Cache-Control": "no-store" };
@@ -69,7 +70,10 @@ export async function GET(request: Request) {
 export async function DELETE(request: Request) {
   try {
     await endStudentSession(request);
-    return Response.json({ ok: true }, { headers: { ...headers, "Set-Cookie": clearStudentCookie() } });
+    const response = Response.json({ ok: true }, { headers });
+    response.headers.append("Set-Cookie", clearStudentCookie());
+    response.headers.append("Set-Cookie", clearConsentCookie()); // the next student on this device answers for themselves
+    return response;
   } catch (e) {
     console.error("members:", e);
     return fail("server", 500);

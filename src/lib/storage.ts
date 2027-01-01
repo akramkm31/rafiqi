@@ -1,5 +1,5 @@
 import type { Revision } from "@/features/revision/state";
-import { LANG_KEY, prepareStorage, readKept, removeKept, writeKept } from "@/lib/keep";
+import { LANG_KEY, prepareStorage, readKept, writeKept } from "@/lib/keep";
 import type { FlowState, Lang, Prefs } from "@/lib/types";
 
 /* What each part of the app keeps. Where it goes (this tab, or this device) is decided in lib/keep.ts. */
@@ -15,7 +15,8 @@ const safe = <T,>(fn: () => T): T | undefined => {
 
 export function saveFlow(state: FlowState) {
   if (typeof window === "undefined" || !state.started) return;
-  writeKept(FLOW_KEY, JSON.stringify(state));
+  // The answers only: the conversation itself is never kept.
+  writeKept(FLOW_KEY, JSON.stringify({ ...state, messages: [], past: [] }));
 }
 
 export function loadFlow(): FlowState | undefined {
@@ -30,11 +31,11 @@ export function loadFlow(): FlowState | undefined {
     const list = (v: unknown) => (Array.isArray(v) ? (v as string[]) : []);
     const p = s.profile;
     const profile = { ...p, seeking: list(p.seeking), offering: list(p.offering), access: list(p.access), accessPrefs: list(p.accessPrefs) };
-    return { ...s, profile, past: Array.isArray(s.past) ? s.past : [], misses: s.misses ?? 0 };
+    const flow: FlowState = { ...s, profile, messages: [], past: [], misses: s.misses ?? 0 };
+    if (s.messages.length) saveFlow(flow); // kept by an older version
+    return flow;
   });
 }
-
-export const clearFlow = () => removeKept(FLOW_KEY);
 
 export function loadPrefs(): Prefs {
   if (typeof window === "undefined") return defaultPrefs;

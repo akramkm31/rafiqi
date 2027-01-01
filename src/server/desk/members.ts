@@ -106,9 +106,9 @@ export const setConsents = (id: string, consents: Choices) => change((all) => {
   m.consents = consents;
 });
 
-/** What the student's own device may know. Never a hash, never the birth date. */
+/** What the student's own device may know. Never a hash, never the birth date. The id is random and opens nothing. */
 export const ownProfile = (m: Member) =>
-  ({ matricule: m.matricule, firstName: m.firstName, lastName: m.lastName, status: m.verifiedAt ? "verified" as const : "pending" as const });
+  ({ id: m.id, matricule: m.matricule, firstName: m.firstName, lastName: m.lastName, status: m.verifiedAt ? "verified" as const : "pending" as const });
 
 export function removeMember(id: string) {
   return change((all) => {

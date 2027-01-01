@@ -27,6 +27,8 @@ export async function consentCookie({ granted, refused }: Told, now = Date.now()
   return `${COOKIE}=${value}.${await signText(`consent.${value}`)}${age}; ${cookieAttributes()}`;
 }
 
+export const clearConsentCookie = () => `${COOKIE}=; Max-Age=0; ${cookieAttributes()}`;
+
 async function fromCookie(request: Request): Promise<Choices> {
   const [v, granted, refused, at, mac] = cookieValue(request, COOKIE)?.split(".") ?? [];
   if (v !== POLICY_VERSION || !mac || !sameMac(mac, await signText(`consent.${v}.${granted}.${refused}.${at}`))) return {};

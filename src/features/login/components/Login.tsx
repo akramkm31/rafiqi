@@ -5,12 +5,11 @@ import { useEffect, useId, useState } from "react";
 import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
 import { useHydrated } from "@/hooks/useHydrated";
 import { useLang } from "@/hooks/useLang";
-import { loadAccount, normalizeMatricule, saveAccount } from "@/lib/account";
+import { loadAccount } from "@/lib/account";
 import { tc } from "@/i18n/copyCare";
 import { FilmDoor, FilmWait } from "@/features/film/FilmDoor";
 import { L } from "@/features/hub/kit";
-import { choices, syncConsents } from "@/lib/consents";
-import { wipeDevice } from "@/lib/keep";
+import { startAs } from "@/lib/owner";
 import { currentMember, endServerSession, signedInAgain, signOutPending, type ServerMember } from "@/lib/session";
 
 const NO_SERVER = L("Impossible de vérifier : connexion ou serveur indisponible. Réessaie.", "Could not check: no connection or the server is unavailable. Try again.", "تعذّر التحقق: لا اتصال أو الخادم غير متاح. حاول مجدداً.");
@@ -89,7 +88,7 @@ function Form({ lang }: { lang: ReturnType<typeof useLang>[0] }) {
     return () => { live = false; };
   }, []);
 
-  /** The server checks; then this device starts from what the server knows. Another person's data here is erased first. */
+  /** The server checks; then this device starts from what the server knows. Another person's data here is erased first (lib/owner.ts). */
   const signIn = async (): Promise<Failure | null> => {
     try {
       const res = await fetch("/api/members", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(activating ? { matricule: mat, birthDate: birth, code, password } : { matricule: mat, password }) });
@@ -97,14 +96,9 @@ function Form({ lang }: { lang: ReturnType<typeof useLang>[0] }) {
       if (res.status >= 500) return "network";
       if (!res.ok) return ((await res.json()) as { error?: string }).error === "password" ? "weak" : "no";
       const { member } = (await res.json()) as { member: ServerMember };
-      const same = (m?: string) => normalizeMatricule(m ?? "") === member.matricule;
       signedInAgain();
-      const here = loadAccount();
-      if (here?.matricule && !same(here.matricule)) wipeDevice();
-      if (Object.keys(choices()).length) void syncConsents();
-      if (same(here?.matricule)) return null;
-      saveAccount({ ...member, createdAt: new Date().toISOString() });
-      return same(loadAccount()?.matricule) ? null : "device";
+      await startAs(member);
+      return loadAccount()?.matricule ? null : "device";
     } catch (err) {
       console.error("login: member check failed", err);
       return "network";

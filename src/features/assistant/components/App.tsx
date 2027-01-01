@@ -12,7 +12,8 @@ import { extractNext, extractOptions } from "@/features/assistant/extract";
 import { isReport } from "@/features/assistant/sensitive";
 import { dashboardRoute, filledCount, initialState, nextStep, prefillFromAccount, progress, reducer } from "@/features/assistant/flow";
 import { loadAccount } from "@/lib/account";
-import { clearFlow, detectLang, loadFlow, saveFlow } from "@/lib/storage";
+import { watchOwner } from "@/lib/owner";
+import { detectLang, loadFlow, saveFlow, saveLang } from "@/lib/storage";
 import type { Lang, StepId } from "@/lib/types";
 import { usePrefs } from "@/hooks/usePrefs";
 import { Composer } from "@/features/assistant/components/Composer";
@@ -34,7 +35,7 @@ export function App() {
   const router = useRouter();
   const hydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
   const { prefs, setPrefs, reduceMotion } = usePrefs();
-  const [state, dispatch] = useReducer(reducer, undefined, () => loadFlow() ?? initialState(detectLang()));
+  const [state, dispatch] = useReducer(reducer, undefined, () => initialState(loadFlow()?.profile.language ?? detectLang()));
   const [profileOpen, setProfileOpen] = useState(false);
   const [safeOpen, setSafeOpen] = useState(false);
   // Without Claude on the server there is nothing to agree to, so nothing is asked.
@@ -59,12 +60,15 @@ export function App() {
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   }, [lang]);
 
-  // Kept for this tab, or on the device with the consent to save: lib/keep.ts.
+  // Every visit is a new conversation. Only its result is kept, for the dashboard, once the student has checked it:
+  // for this tab, or on the device with the consent to save (lib/keep.ts). Until then the former profile stays.
+  const checked = !!state.answered.recap;
   useEffect(() => {
-    if (hydrated) saveFlow(state);
-  }, [state, hydrated]);
+    if (hydrated && checked) saveFlow(state);
+  }, [state, hydrated, checked]);
+  useEffect(() => watchOwner(), []);
 
-  const setLang = (l: Lang) => dispatch({ type: "SET_LANG", lang: l });
+  const setLang = (l: Lang) => { saveLang(l); dispatch({ type: "SET_LANG", lang: l }); };
 
   /** Start the chat; if the student already scanned their card, their details are reused, not asked again. */
   const startChat = () => dispatch({ type: "START", prefill: prefillFromAccount(loadAccount(), lang) });
@@ -72,7 +76,8 @@ export function App() {
   /** For people who don't want the assistant: open their space with whatever is already known. */
   const skipAssistant = () => {
     pending.current?.abort();
-    saveFlow(reducer(state, { type: "START", prefill: prefillFromAccount(loadAccount(), lang) }));
+    // A conversation left in the middle does not replace a complete profile.
+    if (checked || !loadFlow()) saveFlow(reducer(state, { type: "START", prefill: prefillFromAccount(loadAccount(), lang) }));
     router.push("/accueil");
   };
 
@@ -138,7 +143,6 @@ export function App() {
   };
 
   const restart = () => {
-    clearFlow();
     cancelPending();
     dispatch({ type: "RESET", lang });
   };

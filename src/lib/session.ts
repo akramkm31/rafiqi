@@ -1,4 +1,5 @@
 import { SIGNED_OUT_KEY, wipeDevice } from "@/lib/keep";
+import { announce } from "@/lib/owner";
 
 /**
  * Signing out: the server ends the session first, then this device forgets the person. Nothing is put aside to be
@@ -29,10 +30,11 @@ export const signedInAgain = () => { attempt(() => localStorage.removeItem(SIGNE
 export async function logout(): Promise<boolean> {
   const closed = await endServerSession();
   wipeDevice();
+  announce();
   return closed;
 }
 
-export interface ServerMember { matricule: string; firstName?: string; lastName?: string; status: "verified" | "pending" }
+export interface ServerMember { id: string; matricule: string; firstName?: string; lastName?: string; status: "verified" | "pending" }
 
 /** Who the server says is signed in. Undefined: nobody. Throws when it cannot be asked. */
 export async function currentMember(): Promise<ServerMember | undefined> {
@@ -52,7 +54,7 @@ export async function eraseEverything(input: { account: boolean; password?: stri
   try {
     const res = await fetch("/api/account", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "erase", ...input }), signal: AbortSignal.timeout(20_000) });
     const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
-    if (res.ok && body?.ok === true) { wipeDevice(); return "done"; }
+    if (res.ok && body?.ok === true) { wipeDevice(); announce(); return "done"; }
     if (res.status === 429) return "limit";
     if (body?.error === "password") return "password";
     if (res.status === 401) return "session";

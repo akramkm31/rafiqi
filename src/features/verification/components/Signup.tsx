@@ -14,6 +14,8 @@ import { ts, type SKey } from "@/i18n/copySignup";
 import { detectLang, loadFlow } from "@/lib/storage";
 import { FilmDoor, FilmWait } from "@/features/film/FilmDoor";
 import { L } from "@/features/hub/kit";
+import { startNew } from "@/lib/owner";
+import { currentMember } from "@/lib/session";
 import type { Lang } from "@/lib/types";
 import { QrScanner } from "@/features/verification/components/QrScanner";
 import { StatusBadge } from "@/features/verification/components/StatusBadge";
@@ -57,6 +59,8 @@ function Flow() {
   const router = useRouter();
   const [existing] = useState<Account | undefined>(() => loadAccount());
   const [upgrading] = useState(() => window.location.hash === "#scan" && !!existing && existing.status !== "visitor");
+  // A new account never starts with the details of the one found on this device.
+  const mine = upgrading ? existing : undefined;
   const [lang, setLang] = useState<Lang>(() => loadFlow()?.profile.language ?? detectLang());
   const [step, setStep] = useState<Step>(upgrading ? "scan" : "choose");
   const [card, setCard] = useState<ParsedCard | null>(null);
@@ -76,7 +80,16 @@ function Flow() {
     h?.focus({ preventScroll: true });
   }, [step]);
 
+  // Still signed in: that account stays open until its sign-out.
+  useEffect(() => {
+    if (upgrading) return;
+    let live = true;
+    currentMember().then((m) => { if (m && live) window.location.replace("/accueil"); }, (e) => console.error("signup: could not read the session", e));
+    return () => { live = false; };
+  }, [upgrading]);
+
   const finish = (a: Account) => {
+    if (!upgrading) startNew(a.matricule);
     saveAccount(a);
     setAccount(a);
     setStep("done");
@@ -91,15 +104,16 @@ function Flow() {
   /** A card read here proves nothing: the account stays "pending" until a person of the team has seen the card. */
   const confirmCard = (f: CardFields) => {
     if (!card) return;
-    const base: Partial<Account> = existing ?? {};
+    const base: Partial<Account> = mine ?? {};
     setCard({ ...card, fields: f });
     finish({
-      ...base, status: "pending", createdAt: existing?.createdAt ?? new Date().toISOString(), cardHost: card.host,
+      ...base, status: "pending", createdAt: mine?.createdAt ?? new Date().toISOString(), cardHost: card.host,
       lastName: f.lastName ?? base.lastName, firstName: f.firstName ?? base.firstName, matricule: f.matricule ?? base.matricule, university: f.university ?? base.university, field: f.field ?? base.field, level: f.level ?? base.level, lastNameAr: f.lastNameAr ?? base.lastNameAr, firstNameAr: f.firstNameAr ?? base.firstNameAr, branch: f.branch ?? base.branch, birthDate: f.birthDate ?? base.birthDate,
     });
   };
 
   const visitor = () => {
+    startNew();
     saveAccount({ status: "visitor", createdAt: new Date().toISOString() });
     router.push(new URLSearchParams(window.location.search).get("next") === "chat" ? "/bienvenue?chat=1" : "/accueil");
   };
@@ -127,7 +141,7 @@ function Flow() {
         )}
 
         {step === "form" && identity && (
-          <FormStep lang={lang} fromCard={card} existing={existing} onBack={() => setStep("choose")} onDone={finish} />
+          <FormStep lang={lang} fromCard={card} existing={mine} onBack={() => setStep("choose")} onDone={finish} />
         )}
 
         {step === "done" && account && <Done lang={lang} account={account} />}

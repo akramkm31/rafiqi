@@ -9,7 +9,8 @@ export const LANG_KEY = "rafiqi.lang";
 export const SIGNED_OUT_KEY = "rafiqi.signedout";
 const ACCOUNT = "rafiqi.account.v1", FLOW = "rafiqi.flow.v1", TOOLS = "rafiqi.tools.v1", DEMO = "rafiqi.demo.v1";
 /** Not about a person: the language of the device, the answers themselves, and a sign-out still to finish. */
-const NOT_PERSONAL = new Set([LANG_KEY, CONSENT_KEY, SIGNED_OUT_KEY]);
+const ASIDE = "rafiqi.aside.v1", ASIDE_DAYS = 30;
+const NOT_PERSONAL = new Set([LANG_KEY, CONSENT_KEY, SIGNED_OUT_KEY, ASIDE]);
 /** Written by older versions. Whole profiles anyone could reopen, or a "verified" business account: erased on sight. */
 const RETIRED = ["rafiqi.saved.v1"];
 
@@ -133,9 +134,35 @@ function forgetAccess() {
   if (raw) { removeKept(FLOW); writeKept(FLOW, withoutRefused(raw)); }
 }
 
+/**
+ * The session ended without a sign-out (new password, cookies erased): the data leaves the screen but is not lost. Only
+ * `takeBack`, after the server recognised the same student, puts it in place again. Another sign-in erases it.
+ */
+export function putAside(owner: string) {
+  const grab = (s: Storage) => Object.fromEntries([...personalKeys(s), CONSENT_KEY].flatMap((k) => { const v = s.getItem(k); return v === null ? [] : [[k, v]]; }));
+  const local = attempt(() => grab(localStorage)) ?? {}, tab = attempt(() => grab(sessionStorage)) ?? {};
+  wipeDevice();
+  // What the student did not agree to keep stays in this tab only.
+  attempt(() => sessionStorage.setItem(ASIDE, JSON.stringify({ owner, at: Date.now(), data: tab })));
+  if (Object.keys(local).length) attempt(() => localStorage.setItem(ASIDE, JSON.stringify({ owner, at: Date.now(), data: local })));
+}
+
+export function takeBack(owner: string): boolean {
+  let found = false;
+  const all = [() => localStorage, () => sessionStorage].map((s) => ({ s, kept: parse(attempt(() => s().getItem(ASIDE))) }));
+  if (!all.some(({ kept }) => kept?.owner === owner && Date.now() - Number(kept.at) < ASIDE_DAYS * 86_400_000)) { for (const { s } of all) attempt(() => s().removeItem(ASIDE)); return false; }
+  wipeDevice();
+  for (const { s, kept } of all) {
+    if (kept?.owner !== owner) continue;
+    for (const [k, v] of Object.entries(kept.data as Record<string, string>)) attempt(() => s().setItem(k, v));
+    found = true;
+  }
+  return found;
+}
+
 /** Everything about the person on this device: storage, and pages an old version saved for offline use. */
 export function wipeDevice() {
-  for (const s of [() => localStorage, () => sessionStorage]) attempt(() => { for (const k of [...personalKeys(s()), CONSENT_KEY]) s().removeItem(k); });
+  for (const s of [() => localStorage, () => sessionStorage]) attempt(() => { for (const k of [...personalKeys(s()), CONSENT_KEY, ASIDE]) s().removeItem(k); });
   if (typeof caches !== "undefined") void caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).catch(() => {});
 }
 

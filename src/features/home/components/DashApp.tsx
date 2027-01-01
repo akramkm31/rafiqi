@@ -15,6 +15,7 @@ import { ts } from "@/i18n/copySignup";
 import { initialState } from "@/features/assistant/flow";
 import { detectLang, loadDash, loadFlow, loadHub, saveDash, saveFlow, saveHub, saveLang, type DashState, type HubState } from "@/lib/storage";
 import { needsSync, syncConsents } from "@/lib/consents";
+import { checkOwner, watchOwner } from "@/lib/owner";
 import { currentMember, type ServerMember } from "@/lib/session";
 import { AskOnce } from "@/features/consent/Consent";
 import type { FlowState, Lang } from "@/lib/types";
@@ -93,10 +94,17 @@ function Dash() {
   const [asked, setAsked] = useState(false);
   useEffect(() => {
     let live = true;
-    currentMember().then((m) => { if (live) setMember(m); }, (e) => console.error("session: could not read the account", e))
+    currentMember().then((m) => {
+      if (!live) return;
+      const owner = checkOwner(m);
+      if (owner === "reload") window.location.reload();
+      else if (owner === "out") window.location.replace("/connexion");
+      else setMember(m);
+    }, (e) => console.error("session: could not read the account", e))
       .finally(() => { if (live) setAsked(true); });
     if (needsSync()) void syncConsents();
-    return () => { live = false; };
+    const unwatch = watchOwner();
+    return () => { live = false; unwatch(); };
   }, []);
   const account = useMemo<Account | undefined>(() => (member
     ? { ...(local?.matricule === member.matricule ? local : { createdAt: "" }), ...member } : local), [local, member]);
