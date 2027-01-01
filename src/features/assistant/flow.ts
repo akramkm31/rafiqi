@@ -515,6 +515,7 @@ export const filledCount = (p: Profile) => summarize(p).filter((r) => r.value &&
 /** Route the dashboard (page 02) will use. */
 export function dashboardRoute(p: Profile): string {
   if (p.role === "rafiq") return "/accueil?as=rafiq";
-  if (p.origin === "foreign") return "/accueil?as=foreign";
-  return "/accueil?as=newcomer";
+  // The last answer said where to begin: open that page, not the home page.
+  const first = { match: "#rafiq", guide: "#journey", browse: "#services", safe: "" }[p.next ?? "safe"];
+  return `/accueil?as=${p.origin === "foreign" ? "foreign" : "newcomer"}${first}`;
 }

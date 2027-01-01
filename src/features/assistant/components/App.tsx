@@ -15,25 +15,27 @@ import { loadAccount } from "@/lib/account";
 import { clearFlow, detectLang, loadFlow, saveFlow } from "@/lib/storage";
 import type { Lang, StepId } from "@/lib/types";
 import { usePrefs } from "@/hooks/usePrefs";
-import { A11yPanel } from "@/features/accessibility/components/A11yPanel";
 import { Composer } from "@/features/assistant/components/Composer";
-import { Header } from "@/features/assistant/components/Header";
+import { FilmDoor, FilmWait } from "@/features/film/FilmDoor";
+import { btnGhost } from "@/components/ui";
 import { Icon } from "@/components/ui/Icon";
+import { L } from "@/features/hub/kit";
 import { Modal } from "@/components/ui/Modal";
 import { ProfileCard } from "@/features/assistant/components/ProfileCard";
 import { Progress } from "@/features/assistant/components/Progress";
 import { SafeSpace } from "@/features/assistant/components/SafeSpace";
 import { Thread } from "@/features/assistant/components/Thread";
-import { SKIP_AI, Welcome } from "@/features/assistant/components/Welcome";
+import { Welcome } from "@/features/assistant/components/Welcome";
 import { CountryForm, FinalCard, MultiChips, NextCards, PlaceForm, Recap, RoleCards, SingleChips } from "@/features/assistant/components/Widgets";
+
+const MY_SPACE = L("Mon espace", "My space", "فضائي");
 
 export function App() {
   const router = useRouter();
   const hydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
-  const { prefs, setPrefs, reset: resetPrefs, reduceMotion } = usePrefs();
+  const { prefs, setPrefs, reduceMotion } = usePrefs();
   const [state, dispatch] = useReducer(reducer, undefined, () => loadFlow() ?? initialState(detectLang()));
   const [profileOpen, setProfileOpen] = useState(false);
-  const [a11yOpen, setA11yOpen] = useState(false);
   const [safeOpen, setSafeOpen] = useState(false);
   // Without Claude on the server there is nothing to agree to, so nothing is asked.
   const [aiOn, setAiOn] = useState(false);
@@ -86,7 +88,9 @@ export function App() {
       return;
     }
     const fromCard = !!prefillFromAccount(loadAccount(), lang)?.card;
-    if (fromCard || (!state.started && new URLSearchParams(window.location.search).has("chat"))) startChat();
+    // ?go=1: "talk to the assistant" was already chosen on the page before, so the welcome is not shown again.
+    const asked = ["chat", "go"].some((k) => new URLSearchParams(window.location.search).has(k));
+    if (fromCard || (!state.started && asked)) startChat();
   });
 
   /** Concrete accessibility help chosen in the chat is applied to the UI immediately. */
@@ -212,96 +216,67 @@ export function App() {
     }
   })();
 
-  const safeButton = (
-    <button
-      type="button"
-      onClick={() => setSafeOpen(true)}
-      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-calm-line bg-white px-3.5 text-sm font-semibold text-ink-900 hover:border-calm-accent"
-    >
-      <Icon name="shield" size={18} className="text-calm-accent" />
-      {t(lang, "s.open")}
-    </button>
-  );
-
-  if (!hydrated) {
-    return <div className="grid min-h-dvh place-items-center" aria-busy="true" />;
-  }
+  if (!hydrated) return <FilmWait />;
 
   return (
-    <div className={`flex h-dvh flex-col ${state.started ? "bg-linear-to-b from-[#eef8fa] to-[#fefefe]" : "bg-white"}`}>
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-50 focus:rounded-xl focus:bg-white focus:px-4 focus:py-3 focus:font-semibold focus:shadow-e3">
-        {t(lang, "app.skip")}
-      </a>
-      <Header
-        lang={lang}
-        onLang={setLang}
-        onA11y={() => setA11yOpen(true)}
-        onProfile={state.started ? () => setProfileOpen(true) : undefined}
-        profileCount={filledCount(state.profile)}
-      />
-
-      <main id="main" className="relative flex min-h-0 flex-1">
-        {!state.started ? (
-          <div className="flex min-w-0 flex-1 overflow-y-auto">
-            <Welcome lang={lang} onLang={setLang} onStart={startChat} onSkip={skipAssistant} />
-          </div>
-        ) : (
-          <>
-            <div className="flex min-w-0 flex-1 flex-col">
-              <Progress lang={lang} n={prog.n} total={prog.total} ratio={prog.ratio} done={finished} />
+    <>
+      <FilmDoor film="home" title={t(lang, "w.title")} sub={state.started} lang={lang} setLang={setLang} a11y={{ prefs, setPrefs }}>
+        {!state.started ? <Welcome lang={lang} onLang={setLang} onStart={startChat} onSkip={skipAssistant} /> : (
+          <div className="flex min-h-[calc(100dvh-11rem)] flex-col">
+            <Progress lang={lang} n={prog.n} total={prog.total} ratio={prog.ratio} done={finished} />
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2">
+              <button type="button" onClick={() => setProfileOpen(true)} className={`${btnGhost} !px-0`}>
+                <Icon name="user" size={18} />
+                {t(lang, "hdr.profile")} ({filledCount(state.profile)})
+              </button>
               {!finished && (
-                <div className="flex justify-end px-4 pt-2 sm:px-6">
-                  <button type="button" onClick={skipAssistant} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-ink-300 bg-white px-4 text-sm font-semibold text-ink-700 hover:border-brand-500 hover:text-brand-700">
-                    {SKIP_AI[lang]}
-                    <Icon name="send" size={16} className="rtl:rotate-180" />
-                  </button>
-                </div>
-              )}
-              <div className="thin-scroll min-h-0 flex-1 overflow-y-auto">
-                <Thread
-                  messages={state.messages}
-                  lang={lang}
-                  reduceMotion={reduceMotion}
-                  readAloud={prefs.readAloud}
-                  widgetKey={finished ? "final" : step}
-                  widget={widget}
-                  focusFallback={() => composerRef.current?.focus({ preventScroll: true })}
-                  paused={profileOpen || a11yOpen || safeOpen}
-                  pendingText={pendingText}
-                />
-              </div>
-              {!finished && aiOn && <AskOnce lang={lang} purpose="assistant" className="mx-4 mb-2 sm:mx-6" />}
-              {!finished && (
-                <Composer
-                  lang={lang}
-                  placeholder={step === "name" ? t(lang, "n.ph") : t(lang, "c.placeholder")}
-                  onSubmit={sendText}
-                  busy={!!pendingText}
-                  canBack={!pendingText && state.past.length > 0}
-                  onBack={() => dispatch({ type: "BACK" })}
-                  canSkip={!pendingText && step !== "recap" && step !== "next"}
-                  onSkip={() => dispatch({ type: "SKIP" })}
-                  inputRef={composerRef}
-                  extra={
-                    <span className="ms-1 inline-flex items-center gap-2">{safeButton}</span>
-                  }
-                />
+                <button type="button" onClick={skipAssistant} className={`${btnGhost} !px-0`}>
+                  {MY_SPACE[lang]}
+                  <Icon name="send" size={16} className="rtl:rotate-180" />
+                </button>
               )}
             </div>
-            <aside className="thin-scroll hidden w-[340px] shrink-0 overflow-y-auto border-s border-ink-100 bg-white/60 p-5 lg:block xl:w-[360px]">
-              <ProfileCard profile={state.profile} onEdit={edit} />
-            </aside>
-          </>
+            <div className="flex-1">
+              <Thread
+                messages={state.messages}
+                lang={lang}
+                reduceMotion={reduceMotion}
+                readAloud={prefs.readAloud}
+                widgetKey={finished ? "final" : step}
+                widget={widget}
+                focusFallback={() => composerRef.current?.focus({ preventScroll: true })}
+                paused={profileOpen || safeOpen}
+                pendingText={pendingText}
+              />
+            </div>
+            {!finished && aiOn && <AskOnce lang={lang} purpose="assistant" className="mb-2" />}
+            {!finished && (
+              <Composer
+                lang={lang}
+                placeholder={step === "name" ? t(lang, "n.ph") : t(lang, "c.placeholder")}
+                onSubmit={sendText}
+                busy={!!pendingText}
+                canBack={!pendingText && state.past.length > 0}
+                onBack={() => dispatch({ type: "BACK" })}
+                canSkip={!pendingText && step !== "recap" && step !== "next"}
+                onSkip={() => dispatch({ type: "SKIP" })}
+                inputRef={composerRef}
+                note={aiOn}
+              />
+            )}
+            {!finished && (
+              <button type="button" onClick={() => setSafeOpen(true)} className={`${btnGhost} mt-2 self-center`}>
+                <Icon name="shield" size={18} className="text-calm-accent" />
+                {t(lang, "s.open")}
+              </button>
+            )}
+          </div>
         )}
-      </main>
-
-      <Modal open={profileOpen} onClose={() => setProfileOpen(false)} label={t(lang, "pr.title")} variant="drawer" className="bg-ink-50">
-        <div className="h-full p-3"><ProfileCard profile={state.profile} onEdit={edit} onClose={() => setProfileOpen(false)} /></div>
-      </Modal>
-      <Modal open={a11yOpen} onClose={() => setA11yOpen(false)} label={t(lang, "x.title")} variant="drawer">
-        <A11yPanel lang={lang} prefs={prefs} setPrefs={setPrefs} reset={resetPrefs} onClose={() => setA11yOpen(false)} />
-      </Modal>
+        <Modal open={profileOpen} onClose={() => setProfileOpen(false)} label={t(lang, "pr.title")} variant="drawer" className="bg-ink-50">
+          <div className="h-full p-3"><ProfileCard profile={state.profile} onEdit={edit} onClose={() => setProfileOpen(false)} /></div>
+        </Modal>
+      </FilmDoor>
       <SafeSpace open={safeOpen} lang={lang} onClose={() => setSafeOpen(false)} />
-    </div>
+    </>
   );
 }

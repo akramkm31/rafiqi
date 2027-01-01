@@ -10,7 +10,7 @@ import { Icon } from "@/components/ui/Icon";
 import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
 import type { CopyKey } from "@/i18n/copy";
 import { CONSENTS } from "@/features/consent/texts";
-import type { Purpose } from "@/lib/consents";
+import { allows, type Purpose } from "@/lib/consents";
 import { accessPurpose } from "@/lib/keep";
 
 type Accent = "brand" | "sun";
@@ -89,7 +89,7 @@ export function MultiChips({
 
   return (
     <div data-widget>
-      <div role="group" aria-label={label} className="grid gap-3 sm:grid-cols-2">
+      <div role="group" aria-label={label} className="grid gap-2 sm:grid-cols-2">
         {options.map((o) => {
           const picked = sel.includes(o.id);
           return (
@@ -99,7 +99,7 @@ export function MultiChips({
               data-card
               aria-pressed={picked}
               onClick={() => toggle(o.id)}
-              className={`relative flex min-h-16 items-center gap-3 rounded-2xl border bg-white px-4 text-start shadow-e1 transition hover:shadow-e2 active:scale-[.99] ${picked ? on : "border-ink-100 hover:border-brand-500"}`}
+              className={`relative flex min-h-14 items-center gap-3 rounded-2xl border bg-white px-4 text-start shadow-e1 transition hover:shadow-e2 active:scale-[.99] ${picked ? on : "border-ink-100 hover:border-brand-500"}`}
             >
               <span className={`grid size-10 shrink-0 place-items-center rounded-full ${tile(accent)}`}>
                 <Icon name={o.icon} size={20} />
@@ -115,11 +115,12 @@ export function MultiChips({
           );
         })}
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="button" className={`${btnPrimary} !rounded-xl`} disabled={!sel.length} onClick={() => onSubmit(sel)}>
+      {/* Once something is chosen the way on stays in sight, above the box to write. */}
+      <div className={`mt-4 flex flex-wrap items-center gap-3 ${sel.length ? "sticky bottom-32 z-10" : ""}`}>
+        <button type="button" className={`${btnPrimary} !rounded-xl ${sel.length ? "w-full shadow-e3" : ""}`} disabled={!sel.length} onClick={() => onSubmit(sel)}>
           {sel.length ? t(lang, "m.validateN", { n: sel.length }) : t(lang, "m.validate")}
         </button>
-        <p className="text-sm text-ink-500">{hint ?? t(lang, "m.hint")}</p>
+        {!sel.length && <p className="text-sm text-ink-500">{hint ?? t(lang, "m.hint")}</p>}
       </div>
     </div>
   );
@@ -203,7 +204,8 @@ export function Recap({
   profile, onConfirm, onEdit,
 }: { profile: Profile; onConfirm: (granted: Purpose[] | null) => void; onEdit: (s: StepId) => void }) {
   const lang = profile.language;
-  const [consent, setConsent] = useState(false);
+  // Already accepted a moment ago, when the account was made: shown as it is, not asked a second time.
+  const [consent, setConsent] = useState(() => allows("save"));
   const [sensitive, setSensitive] = useState<Purpose[]>([]);
   // Asked apart, and only about answers that were really given.
   const asked = [...new Set(profile.access.map(accessPurpose).filter((p) => p !== undefined))];

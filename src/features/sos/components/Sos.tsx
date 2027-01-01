@@ -55,7 +55,7 @@ function SosPanel({ lang, onClose }: { lang: Lang; onClose: () => void }) {
         {EMERGENCY.map((e) => (
           <li key={e.n}>
             <a href={`tel:${e.n}`} className={`${row} border-danger-600 bg-danger-100 text-danger-600`}>
-              <Icon name="chat" size={28} />
+              <Icon name="phone" size={28} />
               <span className="flex-1">{tc(lang, "u.call", { n: e.n })}<span className="block text-sm font-normal text-ink-700">{tc(lang, e.k)}</span></span>
               <span dir="ltr" className="text-3xl">{e.n}</span>
             </a>

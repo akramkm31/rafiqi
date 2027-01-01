@@ -2,14 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
-import { Wordmark } from "@/components/ui/Brand";
-import { Icon } from "@/components/ui/Icon";
 import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
 import { useHydrated } from "@/hooks/useHydrated";
 import { useLang } from "@/hooks/useLang";
 import { loadAccount, normalizeMatricule, saveAccount } from "@/lib/account";
-import { LANGS } from "@/i18n/copy";
 import { tc } from "@/i18n/copyCare";
+import { FilmDoor, FilmWait } from "@/features/film/FilmDoor";
 import { L } from "@/features/hub/kit";
 import { choices, syncConsents } from "@/lib/consents";
 import { wipeDevice } from "@/lib/keep";
@@ -45,22 +43,11 @@ export function Login() {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   }, [lang]);
+  if (!hydrated) return <FilmWait />;
   return (
-    <div className="min-h-dvh bg-linear-to-b from-[#eef8fa] to-[#fefefe]">
-      <header className="border-b border-ink-100 bg-white">
-        <div className="mx-auto flex h-16 w-full max-w-[1160px] items-center justify-between gap-3 px-4 sm:h-[72px] sm:px-6">
-          <Link href="/" aria-label="My Rafiqi" className="rounded-lg py-2"><Wordmark width={104} /></Link>
-          <div className="relative">
-            <label htmlFor="lg-lang" className="sr-only">{LANGS.find((l) => l.id === lang)?.label}</label>
-            <select id="lg-lang" value={lang} onChange={(e) => setLang(e.target.value as typeof lang)} className="h-11 appearance-none rounded-xl border border-ink-100 bg-white ps-3.5 pe-9 text-sm font-semibold">
-              {LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
-            </select>
-            <Icon name="chev" size={16} className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2" />
-          </div>
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-[1160px] px-4 py-6 sm:px-6 lg:py-16">{hydrated ? <Form lang={lang} /> : <div aria-busy="true" className="h-64" />}</main>
-    </div>
+    <FilmDoor film="home" title={tc(lang, "lg.title")} lang={lang} setLang={setLang}>
+      <Form lang={lang} />
+    </FilmDoor>
   );
 }
 
@@ -141,16 +128,10 @@ function Form({ lang }: { lang: ReturnType<typeof useLang>[0] }) {
   const ready = !!mat.trim() && !!password && (!activating || (!!birth && !!code.trim()));
 
   return (
-    <section className="mx-auto grid max-w-xl items-start gap-6 lg:max-w-none lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)] lg:gap-16">
+    <section>
+      <p className="mb-4 text-ink-700">{tc(lang, "lg.sub")}</p>
       <div>
-        <h1 className="font-display text-3xl font-semibold leading-tight sm:text-4xl lg:text-5xl">{tc(lang, "lg.title")}</h1>
-        <p className="mt-3 max-w-md text-lg text-ink-700">{tc(lang, "lg.sub")}</p>
-        <p className="mt-6 hidden max-w-md items-start gap-3 rounded-2xl border border-brand-200 bg-white p-4 text-sm font-semibold text-brand-700 lg:flex">
-          <Icon name="shield" size={22} className="shrink-0" />{tc(lang, "lg.note")}
-        </p>
-      </div>
-      <div>
-        <div className="rounded-2xl border border-ink-100 bg-white p-5 shadow-e2 sm:p-8">
+        <div className="rounded-2xl border border-ink-100 bg-white p-5">
           <PendingSignOut lang={lang} />
           <form onSubmit={submit} className="space-y-4" noValidate>
             <div>
@@ -185,7 +166,7 @@ function Form({ lang }: { lang: ReturnType<typeof useLang>[0] }) {
             <Link href="/accueil#aide" className={`${btnGhost} w-full`}>{tc(lang, "lg.help")}</Link>
           </div>
         </div>
-        <p className="mt-4 px-1 text-sm text-ink-500 lg:hidden">{tc(lang, "lg.note")}</p>
+        <p className="mt-4 px-1 text-sm text-ink-500">{tc(lang, "lg.note")}</p>
       </div>
     </section>
   );

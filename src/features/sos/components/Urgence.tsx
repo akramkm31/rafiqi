@@ -44,7 +44,7 @@ export function Urgence() {
           {EMERGENCY.map((e) => (
             <li key={e.n}>
               <a href={`tel:${e.n}`} className="flex min-h-20 items-center gap-4 rounded-3xl border-2 border-danger-600 bg-danger-100 p-4 text-danger-600 active:scale-[.99]">
-                <span className="grid size-14 shrink-0 place-items-center rounded-full bg-danger-600 text-white"><Icon name="chat" size={28} /></span>
+                <span className="grid size-14 shrink-0 place-items-center rounded-full bg-danger-600 text-white"><Icon name="phone" size={28} /></span>
                 <span className="flex-1">
                   <span className="block font-display text-2xl font-semibold">{tc(lang, "u.call", { n: e.n })}</span>
                   <span className="block text-ink-700">{tc(lang, e.k)}</span>

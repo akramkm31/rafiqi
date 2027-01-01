@@ -240,7 +240,7 @@ export function QrScanner({ lang, onResult, onUseForm }: { lang: Lang; onResult:
             onDragOver={(e) => { e.preventDefault(); setOver(true); }}
             onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
             onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) fromFile(f); }}
-            className={`flex flex-col items-center rounded-2xl border-2 border-dashed px-4 py-7 text-center transition-colors ${over ? "border-brand-500 bg-brand-50" : "border-brand-200 bg-[#f7fbfb]"}`}
+            className={`flex flex-col items-center rounded-2xl border-2 border-dashed px-4 py-7 text-center transition-colors ${over ? "border-brand-500 bg-brand-50" : "border-brand-200 bg-ink-50"}`}
           >
             <CardArt />
             <p className="mt-5 font-display text-xl font-semibold">{UI.place[lang]}</p>
@@ -273,7 +273,7 @@ export function QrScanner({ lang, onResult, onUseForm }: { lang: Lang; onResult:
       )}
 
       {/* On a phone the camera takes the whole screen; the frame itself stays 3:4, which the card detection is tuned for. */}
-      <div className={active ? "max-sm:fixed max-sm:inset-0 max-sm:z-50 max-sm:flex max-sm:flex-col max-sm:justify-center max-sm:bg-black" : "hidden"}>
+      <div data-camera className={active ? "max-sm:fixed max-sm:inset-0 max-sm:z-50 max-sm:flex max-sm:flex-col max-sm:justify-center max-sm:bg-black" : "hidden"}>
       <div className="relative overflow-hidden bg-ink-900 sm:rounded-3xl" aria-label={ts(lang, "sc.frame")} role="group">
         <video ref={video} playsInline muted autoPlay className="aspect-[3/4] w-full object-cover sm:aspect-[4/3]" />
         {/* Viewfinder, in the shape of a card */}

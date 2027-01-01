@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
-import { Wordmark } from "@/components/ui/Brand";
 import { Icon, type IconId } from "@/components/ui/Icon";
 import { btnGhost, btnPrimary, btnSecondary, inputBase } from "@/components/ui";
 import { displayName, loadAccount, normalizeMatricule, saveAccount, type Account } from "@/lib/account";
@@ -11,9 +10,9 @@ import { hasIdentity, parseCard, type CardFields, type ParsedCard } from "@/feat
 import { AskConsent, AskOnce } from "@/features/consent/Consent";
 import { useConsents } from "@/hooks/useConsents";
 import { isGranted } from "@/lib/consents";
-import { LANGS } from "@/i18n/copy";
 import { ts, type SKey } from "@/i18n/copySignup";
 import { detectLang, loadFlow } from "@/lib/storage";
+import { FilmDoor, FilmWait } from "@/features/film/FilmDoor";
 import { L } from "@/features/hub/kit";
 import type { Lang } from "@/lib/types";
 import { QrScanner } from "@/features/verification/components/QrScanner";
@@ -51,7 +50,7 @@ const UI = {
 
 export function Signup() {
   const hydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
-  return hydrated ? <Flow /> : <div aria-busy="true" className="min-h-dvh" />;
+  return hydrated ? <Flow /> : <FilmWait />;
 }
 
 function Flow() {
@@ -106,21 +105,8 @@ function Flow() {
   };
 
   return (
-    <div className="min-h-dvh bg-linear-to-b from-[#eef8fa] to-[#fefefe]">
-      <header className="border-b border-ink-100 bg-white">
-        <div className="mx-auto flex h-16 w-full max-w-[1160px] items-center justify-between gap-3 px-4 sm:h-[72px] sm:px-6">
-        <Link href="/" aria-label="My Rafiqi" className="rounded-lg py-2"><Wordmark width={104} /></Link>
-        <div className="relative">
-          <label htmlFor="su-lang" className="sr-only">{LANGS.find((l) => l.id === lang)?.label}</label>
-          <select id="su-lang" value={lang} onChange={(e) => setLang(e.target.value as Lang)} className="h-11 appearance-none rounded-xl border border-ink-100 bg-white ps-3.5 pe-9 text-sm font-semibold">
-            {LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
-          </select>
-          <Icon name="chev" size={16} className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2" />
-        </div>
-        </div>
-      </header>
-
-      <main id="su-main" className={`mx-auto w-full px-4 py-6 sm:px-6 lg:py-12 ${step === "choose" ? "max-w-[1160px]" : "max-w-2xl"}`}>
+    <FilmDoor film="calendar" title={ts(lang, "su.title")} sub={step !== "choose"} lang={lang} setLang={setLang}>
+      <div id="su-main">
         <Steps lang={lang} current={step === "choose" ? 0 : step === "done" ? 2 : 1} />
         {step === "choose" && <Choose lang={lang} onCard={() => setStep("scan")} onForm={() => { setCard(null); setStep("form"); }} onVisitor={visitor} />}
 
@@ -145,8 +131,8 @@ function Flow() {
         )}
 
         {step === "done" && account && <Done lang={lang} account={account} />}
-      </main>
-    </div>
+      </div>
+    </FilmDoor>
   );
 }
 
@@ -159,15 +145,8 @@ function Choose({ lang, onCard, onForm, onVisitor }: { lang: Lang; onCard: () =>
     { id: "visit", icon: "eye", title: "su.o3", desc: "su.o3d", badge: "su.o3b", tone: "bg-ink-100 text-ink-700", run: onVisitor },
   ];
   return (
-    <section className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,36rem)] lg:gap-16">
-      <div>
-        <h1 className="font-display text-3xl font-semibold leading-tight sm:text-4xl lg:text-5xl">{ts(lang, "su.title")}</h1>
-        <p className="mt-3 max-w-md text-lg text-ink-700">{ts(lang, "su.sub")}</p>
-        <p className="mt-6 flex max-w-md items-start gap-3 rounded-2xl border border-brand-200 bg-white p-4 text-sm font-semibold text-brand-700">
-          <Icon name="shield" size={22} className="shrink-0" />{ts(lang, "su.promise")}
-        </p>
-        <p className="mt-4 max-w-md text-sm text-ink-500">{ts(lang, "su.local")}</p>
-      </div>
+    <section className="space-y-4">
+      <p className="text-ink-700">{ts(lang, "su.sub")}</p>
       <ul className="grid gap-4">
         {items.map((it) => (
           <li key={it.id}>
@@ -186,6 +165,10 @@ function Choose({ lang, onCard, onForm, onVisitor }: { lang: Lang; onCard: () =>
           </li>
         ))}
       </ul>
+      <p className="flex items-start gap-3 rounded-2xl border border-brand-200 bg-white p-4 text-sm font-semibold text-brand-700">
+        <Icon name="shield" size={22} className="shrink-0" />{ts(lang, "su.promise")}
+      </p>
+      <p className="text-sm text-ink-500">{ts(lang, "su.local")}</p>
     </section>
   );
 }
@@ -193,7 +176,7 @@ function Choose({ lang, onCard, onForm, onVisitor }: { lang: Lang; onCard: () =>
 /** Where the person is in the sign-up: choose, give details, done. */
 function Steps({ lang, current }: { lang: Lang; current: number }) {
   return (
-    <ol aria-label={UI.progress[lang]} className="mb-8 flex items-center gap-2 text-sm font-semibold sm:gap-3">
+    <ol aria-label={UI.progress[lang]} data-steps className="mb-6 flex w-fit items-center gap-2 text-sm font-semibold sm:gap-3">
       {UI.steps.map((label, i) => (
         <li key={i} aria-current={i === current ? "step" : undefined} className={`flex items-center gap-2 sm:gap-3 ${i <= current ? "text-ink-900" : "text-ink-500"}`}>
           {i > 0 && <span aria-hidden="true" className={`h-px w-4 sm:w-10 ${i <= current ? "bg-sun-500" : "bg-ink-300"}`} />}

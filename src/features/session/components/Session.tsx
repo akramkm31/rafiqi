@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
-import { btnPrimary, btnSecondary } from "@/components/ui";
+import { btnGhost, btnPrimary, btnSecondary } from "@/components/ui";
 import { L } from "@/features/hub/kit";
 import { EraseModal } from "./Erase";
 import { endServerSession, logout } from "@/lib/session";
@@ -59,9 +59,9 @@ export function LogoutButton({ lang, className = "" }: { lang: Lang; className?:
               <p className="mt-2 text-sm text-ink-500">{T.local[lang]}</p>
             </>
           )}
-          <div className="mt-5 flex flex-wrap justify-end gap-3">
+          <div className="mt-5 flex flex-col-reverse gap-2">
+            {state !== "failed" && <button type="button" className={btnGhost} onClick={() => { setOpen(false); setErasing(true); }}>{T.erase[lang]}</button>}
             {state !== "failed" && <button type="button" className={btnSecondary} onClick={() => setOpen(false)}>{T.cancel[lang]}</button>}
-            {state !== "failed" && <button type="button" className={btnSecondary} onClick={() => { setOpen(false); setErasing(true); }}>{T.erase[lang]}</button>}
             <button type="button" className={btnPrimary} disabled={state === "busy"} onClick={() => void go()}>{state === "busy" ? T.busy[lang] : state === "failed" ? T.retry[lang] : T.logout[lang]}</button>
           </div>
         </div>
@@ -102,8 +102,8 @@ export function InstallApp({ lang, className = "" }: { lang: Lang; className?: s
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   return (
     <>
-      <button type="button" onClick={() => void install()} className={`flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand-700 px-4 text-sm font-semibold text-white hover:brightness-110 ${className}`}>
-        <span aria-hidden="true">📲</span>{T.install[lang]}
+      <button type="button" onClick={() => void install()} className={`flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-ink-100 bg-white px-4 text-sm font-semibold text-ink-700 hover:border-brand-500 ${className}`}>
+        <Icon name="plus" size={18} />{T.install[lang]}
       </button>
       <Modal open={open} onClose={() => setOpen(false)} label={T.how[lang]}>
         <div className="p-6">

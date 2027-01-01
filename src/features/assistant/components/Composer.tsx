@@ -15,8 +15,8 @@ interface Props {
   canSkip: boolean;
   onSkip: () => void;
   inputRef: React.RefObject<HTMLInputElement | null>;
-  /** Extra control rendered in the action row (e.g. the mobile confidential-space button). */
-  extra?: React.ReactNode;
+  /** An AI can read what is written here: say so. */
+  note?: boolean;
   /** True while the assistant is reading the last message. */
   busy?: boolean;
 }
@@ -38,7 +38,7 @@ const getCtor = (): RecognitionCtor | undefined => {
 };
 const SPEECH_LANG: Record<Lang, string> = { fr: "fr-FR", ar: "ar-DZ", en: "en-US" };
 
-export function Composer({ lang, placeholder, onSubmit, canBack, onBack, canSkip, onSkip, inputRef, extra, busy = false }: Props) {
+export function Composer({ lang, placeholder, onSubmit, canBack, onBack, canSkip, onSkip, inputRef, note, busy = false }: Props) {
   const [text, setText] = useState("");
   const [listening, setListening] = useState(false);
   const rec = useRef<Recognition | null>(null);
@@ -67,8 +67,8 @@ export function Composer({ lang, placeholder, onSubmit, canBack, onBack, canSkip
   };
 
   return (
-    <div className="px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 sm:px-6">
-      <div className="mx-auto w-full max-w-[760px]">
+    <div data-dock className="sticky bottom-0 z-10 pb-[env(safe-area-inset-bottom)] pt-3">
+      <div>
         <form
           onSubmit={(e) => { e.preventDefault(); submit(); }}
           className="flex items-center gap-2 rounded-2xl border border-ink-100 bg-white py-2 ps-5 pe-2 shadow-e3 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/30"
@@ -105,18 +105,16 @@ export function Composer({ lang, placeholder, onSubmit, canBack, onBack, canSkip
             <Icon name="send" size={22} />
           </button>
         </form>
-        <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-1 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-x-1 text-sm">
           <button type="button" className={btnGhost} disabled={!canBack} onClick={onBack}>
             <Icon name="back" size={16} />
             {t(lang, "c.back")}
           </button>
-          <span aria-hidden="true" className="text-ink-300">|</span>
           <button type="button" className={btnGhost} disabled={!canSkip} onClick={onSkip}>
             {t(lang, "c.skip")}
           </button>
-          {extra}
         </div>
-        <p className="text-center text-xs text-ink-500">{t(lang, "c.aiNote")}</p>
+        {note && <p className="pb-2 text-center text-xs text-ink-500">{t(lang, "c.aiNote")}</p>}
       </div>
     </div>
   );

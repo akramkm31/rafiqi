@@ -1,3 +1,4 @@
+import "@/app/film-fonts.css";
 import Link from "next/link";
 import { btnPrimary, btnSecondary } from "@/components/ui";
 
@@ -5,6 +6,7 @@ export const metadata = { title: "Page introuvable — My Rafiqi" };
 
 export default function NotFound() {
   return (
+    <div className="film-app film-body" data-look="dark">
     <main className="mx-auto grid min-h-dvh max-w-md place-content-center gap-4 p-6 text-center">
       <h1 className="font-display text-3xl font-semibold">Cette page n&apos;existe pas</h1>
       <p className="text-ink-700">
@@ -15,5 +17,6 @@ export default function NotFound() {
         <Link href="/urgence" className={btnSecondary}>Urgence</Link>
       </div>
     </main>
+    </div>
   );
 }

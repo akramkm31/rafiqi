@@ -10,3 +10,14 @@ x-html, x-body { display: block }
 .f.inner[data-p] .say { display: none }
 @media (max-width: 899px) { .f.inner[data-p] .film { height: 240px } .f.inner[data-p] .slotd { padding-top: 150px } }
 @media (min-width: 900px) { .slotd, .footd { padding-inline: 0; max-width: 520px } .f.inner[data-p] .slotd { padding-top: 100px } }
+/* the sign-up on a tablet: the short film keeps the eyes of the student */
+@media (min-width: 600px) and (max-width: 899px) { .f.inner[data-p='calendar'] .film { height: 300px } .f.inner[data-p='calendar'] .film video { object-position: 50% 28%; transform: none } .f.inner[data-p='calendar'] .slotd { padding-top: 210px } }
+#am:empty { display: none }
+#am { color: var(--acc); font-weight: 700 }
+/* easy to touch, same drawing */
+.tick { position: relative } .tick::after { content: ''; position: absolute; inset: -8px }
+.roll button { min-width: 44px }
+/* the assistant on a phone: both faces above the title, the title below the film */
+@media (max-width: 899px) { .f.inner[data-p='home'] .film { height: 270px } .f.inner[data-p='home'] .slotd { padding-top: 190px } }
+/* what the app draws never comes over the menu */
+.slotd, .footd { position: relative; z-index: 0 }

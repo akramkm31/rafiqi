@@ -28,7 +28,7 @@ export function Thread({ messages, lang, reduceMotion, readAloud, widgetKey, wid
   const [shown, setShown] = useState(messages.length);
   const visible = Math.min(shown, messages.length);
   const settled = visible === messages.length;
-  const bottom = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLOListElement>(null);
   const widgetRef = useRef<HTMLDivElement>(null);
 
   // Reveal queued messages one by one (assistant ones after a short typing indicator).
@@ -44,9 +44,11 @@ export function Thread({ messages, lang, reduceMotion, readAloud, widgetKey, wid
     return () => clearTimeout(id);
   }, [shown, messages, reduceMotion]);
 
-  // Keep the latest content in view.
+  // The question comes to the top, with its answers under it: at the bottom, a long list would hide what is asked.
   useEffect(() => {
-    bottom.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "end" });
+    const said = [...(list.current?.querySelectorAll<HTMLElement>("[data-from]") ?? [])];
+    const mine = said.findLastIndex((x) => x.dataset.from === "user");
+    if (mine >= 0) (said[mine + 1] ?? said[mine]).scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
   }, [visible, settled, widgetKey, reduceMotion, pendingText]);
 
   // Move focus to the new question's first control (or the composer for free-text questions).
@@ -85,8 +87,8 @@ export function Thread({ messages, lang, reduceMotion, readAloud, widgetKey, wid
   const shownMessages = messages.slice(0, visible);
 
   return (
-    <div className="mx-auto flex w-full max-w-[760px] flex-col gap-3 px-4 pb-6 pt-4 sm:px-6">
-      <ol role="log" aria-live="polite" aria-relevant="additions" aria-label={t(lang, "ft.assistant")} className="flex flex-col gap-2.5">
+    <div className="flex w-full flex-col gap-3 pb-4 pt-3">
+      <ol ref={list} role="log" aria-live="polite" aria-relevant="additions" aria-label={t(lang, "ft.assistant")} className="flex flex-col gap-2.5">
         {shownMessages.map((m, i) => {
           const prev = shownMessages[i - 1];
           const mine = m.from === "user";
@@ -94,11 +96,12 @@ export function Thread({ messages, lang, reduceMotion, readAloud, widgetKey, wid
           return (
             <li
               key={m.id}
-              className={`flex items-end gap-2 motion-safe:animate-msg-in ${mine ? "justify-end" : ""} ${firstOfGroup && i > 0 ? "mt-2" : ""}`}
+              data-from={m.from}
+              className={`flex scroll-mt-4 items-end gap-2 motion-safe:animate-msg-in ${mine ? "justify-end" : ""} ${firstOfGroup && i > 0 ? "mt-2" : ""}`}
             >
               {!mine && (
-                <span className="flex w-10 shrink-0 items-end pb-1">
-                  {firstOfGroup && <Dots size={36} />}
+                <span className="flex w-8 shrink-0 items-end pb-1">
+                  {firstOfGroup && <Dots size={30} />}
                 </span>
               )}
               <p
@@ -106,7 +109,7 @@ export function Thread({ messages, lang, reduceMotion, readAloud, widgetKey, wid
                 dir="auto"
                 className={`max-w-[85%] text-[1.0625rem] leading-snug sm:max-w-[78%] ${
                   mine
-                    ? "rounded-2xl rounded-ee-md bg-brand-500 px-4 py-3 text-white"
+                    ? "rounded-2xl rounded-ee-md bg-brand-500 px-4 py-3 font-semibold text-white"
                     : `rounded-2xl rounded-es-md border border-ink-100 bg-white px-4 py-3 shadow-e1 ${m.strong ? "font-bold" : ""}`
                 }`}
               >
@@ -117,8 +120,8 @@ export function Thread({ messages, lang, reduceMotion, readAloud, widgetKey, wid
         })}
         {!settled && messages[visible]?.from === "assistant" && (
           <li className="flex items-end gap-2" role="status">
-            <span className="flex w-10 shrink-0 items-end pb-1">
-              {shownMessages[shownMessages.length - 1]?.from !== "assistant" && <Dots size={36} />}
+            <span className="flex w-8 shrink-0 items-end pb-1">
+              {shownMessages[shownMessages.length - 1]?.from !== "assistant" && <Dots size={30} />}
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-2xl rounded-es-md border border-ink-100 bg-white px-4 py-4 shadow-e1" data-bubble>
               <span className="sr-only">{t(lang, "c.typing")}</span>
@@ -130,7 +133,7 @@ export function Thread({ messages, lang, reduceMotion, readAloud, widgetKey, wid
         )}
         {pendingText && (
           <>
-            <li className="flex items-end justify-end gap-2">
+            <li data-from="user" className="flex scroll-mt-4 items-end justify-end gap-2">
               <p data-bubble dir="auto" className="max-w-[85%] rounded-2xl rounded-ee-md bg-brand-500 px-4 py-3 text-white text-[1.0625rem] leading-snug sm:max-w-[78%]">
                 {pendingText}
               </p>
@@ -141,11 +144,10 @@ export function Thread({ messages, lang, reduceMotion, readAloud, widgetKey, wid
       </ol>
 
       {settled && widget && (
-        <div ref={widgetRef} className="ps-12 motion-safe:animate-msg-in" key={widgetKey}>
+        <div ref={widgetRef} className="motion-safe:animate-msg-in" key={widgetKey}>
           {widget}
         </div>
       )}
-      <div ref={bottom} aria-hidden="true" />
     </div>
   );
 }

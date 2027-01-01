@@ -1,6 +1,6 @@
 import type { IconName } from "@/features/assistant/data";
 
-export type IconId = IconName | "send" | "mic" | "back" | "chev" | "access" | "undo" | "menu";
+export type IconId = IconName | "phone" | "send" | "mic" | "back" | "chev" | "access" | "undo" | "menu";
 
 const P: Record<IconId, React.ReactNode> = {
   pin: <><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></>,
@@ -28,6 +28,7 @@ const P: Record<IconId, React.ReactNode> = {
   lock: <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
   x: <path d="M6 6l12 12M18 6L6 18" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  phone: <path d="M6.5 4h3l1.5 4-2 1.5a11 11 0 0 0 5.5 5.5l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 6.2 2 2 0 0 1 6.5 4z" />,
   send: <path d="M5 12h14M13 6l6 6-6 6" />,
   mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></>,
   back: <path d="M19 12H5M11 6l-6 6 6 6" />,

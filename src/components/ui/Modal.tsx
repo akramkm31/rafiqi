@@ -25,6 +25,16 @@ export function Modal({ open, onClose, label, variant = "center", className = ""
     if (!open && d.open) d.close();
   }, [open]);
 
+  // Going back or to another page closes the window: it belongs to the page that opened it.
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; });
+  useEffect(() => {
+    if (!open) return;
+    const left = () => close.current();
+    window.addEventListener("hashchange", left);
+    return () => window.removeEventListener("hashchange", left);
+  }, [open]);
+
   const base =
     variant === "drawer"
       ? "m-0 ms-auto me-0 h-dvh max-h-dvh w-[min(94vw,400px)] rounded-s-[28px]"

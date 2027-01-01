@@ -10,10 +10,9 @@ import { btnGhost, btnPrimary, btnSecondary } from "@/components/ui";
 import { usePrefs } from "@/hooks/usePrefs";
 import { displayName, loadAccount, type Account } from "@/lib/account";
 import { buildAlerts, unreadCount } from "@/features/alerts/alerts";
-import { t } from "@/i18n/copy";
 import { td } from "@/i18n/copyDash";
 import { ts } from "@/i18n/copySignup";
-import { initialState, summarize } from "@/features/assistant/flow";
+import { initialState } from "@/features/assistant/flow";
 import { detectLang, loadDash, loadFlow, loadHub, saveDash, saveFlow, saveHub, saveLang, type DashState, type HubState } from "@/lib/storage";
 import { needsSync, syncConsents } from "@/lib/consents";
 import { currentMember, type ServerMember } from "@/lib/session";
@@ -25,7 +24,6 @@ import { Announcements } from "@/features/desk/components/Announcements";
 import { InstallApp, LogoutButton } from "@/features/session/components/Session";
 import { RafiqOptions } from "@/features/companion/components/RafiqRequests";
 import { Friendship } from "@/features/companion/components/Friendship";
-import { PICKUP_ENABLED } from "@/features/companion/pickup";
 import { SosButton } from "@/features/sos/components/Sos";
 import { HelpView } from "@/features/support/components/HelpView";
 import { ObstacleView } from "@/features/hub/components/Access";
@@ -50,7 +48,7 @@ const MARKET: Record<string, { title: L3; film: string }> = {
 };
 const MARKET_VIEWS = Object.keys(MARKET);
 const VIEW_IDS: ViewId[] = [...new Set([...MARKET_VIEWS, "home", "profile", "services", ...PAGES.map((p) => p.id)])];
-const VISITOR_VIEWS: ViewId[] = [...MARKET_VIEWS, "rafiq", "services", ...PAGES.filter((p) => !p.student).map((p) => p.id)];
+const VISITOR_VIEWS: ViewId[] = [...MARKET_VIEWS, "rafiq", "activities", "services", ...PAGES.filter((p) => !p.student).map((p) => p.id)];
 /** What a visitor sees with the invitation to create an account. */
 const INVITED = ["news", "map", "rafiq", "benefits", "rules", "activities"];
 const TITLES: Record<string, L3> = {
@@ -58,6 +56,11 @@ const TITLES: Record<string, L3> = {
 };
 const BROWSE = L("Voir les services", "Browse services", "تصفّح الخدمات");
 const SIGN_IN = L("J'ai déjà un compte", "I already have an account", "لدي حساب");
+const PRIVATE = L("Cette page est personnelle.", "This page is personal.", "هذه الصفحة شخصية.");
+const PRIVATE_WHY = L("Elle garde tes dates, tes notes ou tes choix. Crée ton compte pour l'ouvrir, ou continue ta visite.", "It keeps your dates, marks or choices. Create your account to open it, or keep looking around.", "تحفظ تواريخك وعلاماتك واختياراتك. أنشئ حسابك لفتحها، أو واصل زيارتك.");
+const HELPER = L("Tu as choisi d'aider. Regarde si un étudiant cherche un rafiq.", "You chose to help. See if a student is looking for a rafiq.", "اخترت أن تساعد. انظر إن كان هناك طالب يبحث عن رفيق.");
+const HELP = L("Aide un étudiant.", "Help a student.", "ساعد طالباً.");
+const REQUESTS = L("Voir les demandes", "See the requests", "عرض الطلبات");
 const COMPLETE = L("Compléter mon profil", "Complete my profile", "أكمل ملفي");
 const COMPLETE_WHY = L("Quelques questions pour adapter My Rafiqi à toi.", "A few questions to fit My Rafiqi to you.", "بعض الأسئلة ليتكيّف رفيقي معك.");
 
@@ -160,7 +163,8 @@ function Dash() {
   const alerts = useMemo(() => buildAlerts(hub, today, lang), [hub, today, lang]);
   const unread = unreadCount(alerts, hub);
 
-  const student = !!flow?.started && !visitor && flow.profile.role !== "rafiq";
+  const student = !!flow?.started && !visitor;
+  const helper = student && flow!.profile.role === "rafiq";
   // The SOS button belongs to the foreign student's dashboard only.
   const sos = student && flow?.profile.origin === "foreign";
 
@@ -184,7 +188,17 @@ function Dash() {
   let film = view, param = "", slot = false, sub = false, title: string | undefined, body: React.ReactNode, bare = false;
   const real = (node: React.ReactNode, o: { film?: string; title?: string; sub?: boolean } = {}) => { slot = true; body = node; film = o.film ?? view; title = o.title; sub = !!o.sub; };
 
-  if (MARKET[view]) real(<MarketplaceView lang={lang} page={view} sub={hashParam} />, { film: MARKET[view].film, title: MARKET[view].title[lang] });
+  if (visitor && requested !== "home" && VIEW_IDS.includes(requested) && !VISITOR_VIEWS.includes(requested)) {
+    real(
+      <section className="rounded-2xl border border-ink-100 bg-white p-5">
+        <p className="text-ink-700">{PRIVATE_WHY[lang]}</p>
+        <div className="mt-5 flex flex-col gap-2">
+          <Link href="/inscription" className={`${btnPrimary} w-full !rounded-xl`}>{ts(lang, "vi.create")}</Link>
+          <Link href="/connexion" className={`${btnSecondary} w-full !rounded-xl`}>{SIGN_IN[lang]}</Link>
+          <a href="#services" className={`${btnGhost} w-full`}>{BROWSE[lang]}</a>
+        </div>
+      </section>, { film: "home", title: PRIVATE[lang] });
+  } else if (MARKET[view]) real(<MarketplaceView lang={lang} page={view} sub={hashParam} />, { film: MARKET[view].film, title: MARKET[view].title[lang] });
   // Asking for help and reporting an obstacle are open to everyone, with or without an account.
   else if (view === "aide") real(<HelpView lang={lang} who={who} ticketId={hashParam} />, { sub: !!hashParam });
   else if (view === "obstacle") real(<ObstacleView lang={lang} />);
@@ -200,22 +214,11 @@ function Dash() {
         {/* Signed in but without a profile on this device: they must still be able to leave a shared computer. */}
         {signedIn && <LogoutButton lang={lang} className="mt-4" />}
       </Gate>, { film: "home", title: td(lang, "x.noProfile") });
-  } else if (props && flow!.profile.role === "rafiq" && (view === "home" || view === "profile" || view === "rafiq" || PAGE[view]?.student)) {
-    bare = true;
-    real(
-      <Gate lang={lang} text={td(lang, "x.rafiqText")} done>
-        <div className="mt-4 flex flex-wrap justify-center gap-2">
-          {PICKUP_ENABLED && <a href="#rafiq/rapide" className={btnPrimary}>{L("Demandes d'accueil à l'aéroport", "Airport pickup requests", "طلبات الاستقبال في المطار")[lang]}</a>}
-          <a href="#rafiq/amitie" className={btnPrimary}>{L("Demandes d'amitié", "Friendship requests", "طلبات الصداقة")[lang]}</a>
-        </div>
-        {signedIn && <LogoutButton lang={lang} className="mt-4" />}
-        <dl className="mt-4 divide-y divide-ink-100 text-start">
-          {summarize(flow!.profile).filter((r) => r.value).map((r) => (
-            <div key={r.id} className="py-2"><dt className="text-xs font-bold uppercase text-ink-500">{t(lang, r.label)}</dt><dd className="font-semibold">{r.value}</dd></div>
-          ))}
-        </dl>
-      </Gate>, { film: "rafiq", title: td(lang, "x.rafiqSoon") });
-  } else if (props && view === "rafiq") real(<RafiqFlow lang={lang} profile={flow!.profile} sub={hashParam} today={today} />, { sub: !!hashParam });
+  } else if (helper && view === "rafiq" && !hashParam) {
+    // Someone who came to help sees who is looking for help, not the form to ask for a companion.
+    real(<Invite text={HELPER[lang]} href="#rafiq/amitie" label={REQUESTS[lang]} />, { title: HELP[lang] });
+  }
+  else if (props && view === "rafiq") real(<RafiqFlow lang={lang} profile={flow!.profile} sub={hashParam} today={today} />, { sub: !!hashParam });
   else if (props && view === "activities") real(<div className="space-y-5"><ActivityGroups lang={lang} /><ActivitiesView lang={lang} hub={hub} setHub={setHub} today={today} /></div>);
   else if (props && view === "profile") real(<ProfileView {...props} />, { film: "moi", title: TITLES.profile[lang] });
   else {
@@ -226,13 +229,14 @@ function Dash() {
         {(view === "home" || view === "news") && <Announcements lang={lang} />}
         {loggedIn && (view === "home" || view === "moi") && <AskOnce lang={lang} purpose="save" />}
         {view === "home" && !kept?.started && member && <Invite text={COMPLETE_WHY[lang]} href="/bienvenue" label={COMPLETE[lang]} />}
+        {helper && view === "home" && <Invite text={HELPER[lang]} href="#rafiq/amitie" label={REQUESTS[lang]} />}
         {visitor && INVITED.includes(view) && <Invite text={ts(lang, "vi.banner")} href="/inscription" label={ts(lang, "vi.create")} />}
         {(view === "moi" || view === "home" || view === "services") && <InstallApp lang={lang} />}
         {loggedIn && view === "moi" && <LogoutButton lang={lang} />}
       </div>
     );
   }
-  if (visitor && slot && INVITED.includes(view) && !hashParam) body = <div className="space-y-5">{body}<Invite text={ts(lang, "vi.banner")} href="/inscription" label={ts(lang, "vi.create")} /></div>;
+  if (visitor && slot && film === view && INVITED.includes(view) && !hashParam) body = <div className="space-y-5">{body}<Invite text={ts(lang, "vi.banner")} href="/inscription" label={ts(lang, "vi.create")} /></div>;
   if (slot && view === "profile" && loggedIn && !bare) body = <div className="space-y-5">{body}<LogoutButton lang={lang} /></div>;
 
   return (
@@ -252,23 +256,23 @@ function Dash() {
 const Invite = ({ text, href, label }: { text: string; href: string; label: string }) => (
   <div role="note" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ink-100 bg-white px-4 py-4 text-sm font-semibold">
     <span className="min-w-0 flex-1 basis-52">{text}</span>
-    <Link href={href} className={btnPrimary}>{label}</Link>
+    {/* the router would change the address without telling the dashboard */}
+    {href[0] === "#" ? <a href={href} className={btnPrimary}>{label}</a> : <Link href={href} className={btnPrimary}>{label}</Link>}
   </div>
 );
 
 /** The dark page while the browser loads what the student saved. */
 const Skeleton = () => <div aria-busy="true" className="min-h-dvh bg-[#18130d]" />;
 
-/** `done`: the assistant was already completed, so the only way on is back to it. */
-function Gate({ lang, text, done, signedIn, children }: { lang: Lang; text: string; done?: boolean; signedIn?: boolean; children?: React.ReactNode }) {
+function Gate({ lang, text, signedIn, children }: { lang: Lang; text: string; signedIn?: boolean; children?: React.ReactNode }) {
   return (
     <section className="mx-auto max-w-xl rounded-2xl border border-ink-100 bg-white p-6 text-center">
       <p className="text-ink-700">{text}</p>
       {children}
       <div className="mt-6 flex flex-col gap-2">
-        <Link href="/bienvenue" className={`${btnPrimary} w-full !rounded-xl`}>{td(lang, done ? "x.back" : "x.start")}</Link>
-        {!done && !signedIn && <Link href="/connexion" className={`${btnSecondary} w-full !rounded-xl`}>{SIGN_IN[lang]}</Link>}
-        {!done && <a href="#services" className={`${btnGhost} w-full`}>{BROWSE[lang]}</a>}
+        <Link href="/bienvenue?go=1" className={`${btnPrimary} w-full !rounded-xl`}>{td(lang, "x.start")}</Link>
+        {!signedIn && <Link href="/connexion" className={`${btnSecondary} w-full !rounded-xl`}>{SIGN_IN[lang]}</Link>}
+        <a href="#services" className={`${btnGhost} w-full`}>{BROWSE[lang]}</a>
       </div>
     </section>
   );

@@ -346,6 +346,39 @@ html.hc :is(header.h-16, aside.border-ink-100) {
   --color-ink-900: #0b2630;
   --color-brand-100: #d8f1ef;
 }
+/* not ready yet: still readable */
+.film-app[data-look="dark"] .bg-sun-500:disabled {
+  --color-ink-500: #cbbfad;
+}
+/* the teal headers of the marketplace, in the colours of the dark design */
+.film-app[data-look="dark"] [class*="from-[#015a61]"] {
+  --color-brand-100: #e8dfd1;
+  background: #362e24;
+  border: 1px solid #54493b;
+}
+html.hc .film-app[data-look="dark"] [class*="from-[#015a61]"] {
+  background: #18130d;
+  border-color: #fff;
+}
+/* the box to write stays at the bottom of the screen, over the conversation */
+.film-app [data-dock] {
+  background: linear-gradient(transparent, #ebe5da 14px);
+}
+.film-app[data-look="dark"] [data-dock] {
+  background: linear-gradient(transparent, #18130d 14px);
+}
+/* on the live camera, white is white in both modes */
+.film-app [data-camera] {
+  --color-white: #ffffff;
+  --color-ink-900: #0b2630;
+}
+/* the steps of the sign-up are on the film */
+.film-door [data-steps] {
+  padding-block: 6px;
+  padding-inline: 6px 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-white) 90%, transparent);
+}
 html.hc .film-app[data-look="light"] {
   --color-ink-100: #14272a;
   --color-ink-300: #14272a;
