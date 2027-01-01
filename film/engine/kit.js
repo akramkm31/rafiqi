@@ -28,7 +28,7 @@ const LINK = { journey: [go('journey'), ['Mes démarches', 'My paperwork', 'إج
 export const links = (...k) => `<p class="links">${k.map(n => `<a href="${LINK[n][0]}" ${LINK[n][0].startsWith('page') ? '' : out}>${t(LINK[n][1])}</a>`).join('')}</p>`, linkOf = n => LINK[n];
 /* the film: two files (wide and tall) for the older ones, one 3:4 file for the new ones */
 const tall = innerWidth / innerHeight < .8 ? '-t' : '', /* the picture alone when the reader wants less motion, or when the phone saves data */
-  still = calm || !!navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType || ''), video = s => `<div class="film"><video muted loop playsinline ${still ? '' : `autoplay data-src="/film/img/${s}.mp4"`} poster="/film/img/${s}.webp"></video></div>`;
+  still = calm || !!navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType || ''), video = s => `<div class="film"><video muted loop playsinline disablepictureinpicture disableremoteplayback ${still ? '' : `data-film="${s}"`} poster="/film/img/${s}.webp"></video></div>`;
 /* studies: one 3:4 Higgsfield film for every screen */
 const ONE = ['revisions', 'resultats', 'competences', 'profs', 'rules', 'orientation', 'tutorat', 'forum', 'rafiq', 'messages', 'traducteur', 'clubs', 'activities', 'evenements', 'restaurants', 'marketplace', 'moi', 'confidentialite', 'notifications', 'contact-confiance', 'faq', 'aide', 'legal', 'partenaires', 'calendar', 'alerts', 'news', 'benefits', 'benevolat', 'ateliers', 'echange-langues', 'groupes-cours', 'accessibilite', 'handicap', 'minorites', 'trajet', 'obstacle', 'amenagement', 'voiture', 'profil-pro', 'marche', 'remises', 'emplois', 'reseau', 'pack-arrivee'];
 /* first days: a 3:4 cut for upright screens, the wide film for a computer */
@@ -52,15 +52,26 @@ const NAV = [['dots', ['Services', 'Services', 'الخدمات'], 'services'], [
 const STUDENT = [['home', ['Accueil', 'Home', 'الرئيسية'], 'home'], ['map', ['Carte', 'Map', 'الخريطة'], 'map'], ['two', ['Mon rafiq', 'My rafiq', 'رفيقي'], 'rafiq'], ['dots', ['Services', 'Services', 'الخدمات'], 'services'], ['user', ['Moi', 'Me', 'أنا'], 'moi']], FIRST = ['home', 'etape', 'journey', 'ou-aller', 'guides', 'carte-a-montrer', 'services', 'revisions', 'resultats', 'competences', 'profs', 'rules', 'orientation', 'tutorat', 'forum', 'rafiq', 'messages', 'traducteur', 'clubs', 'activities', 'evenements', 'restaurants', 'marketplace', 'moi', 'confidentialite', 'notifications', 'contact-confiance', 'faq', 'aide', 'legal', 'partenaires', 'calendar', 'alerts', 'news', 'benefits', 'benevolat', 'ateliers', 'echange-langues', 'groupes-cours', 'accessibilite', 'handicap', 'minorites', 'trajet', 'obstacle', 'amenagement', 'voiture', 'profil-pro', 'marche', 'remises', 'emplois', 'reseau', 'pack-arrivee'];
 const MINE = ['moi', 'confidentialite', 'notifications', 'contact-confiance', 'faq', 'aide', 'legal', 'partenaires', 'accessibilite', 'profil-pro'], studentNav = () => `<nav class="nav">${STUDENT.map(([i, l, h]) => `<a href="${ALL.includes(h) ? go(h) : LIVE + h}" ${ALL.includes(h) ? '' : out} ${h === (APP.slot && p === 'home' ? '' : p === 'home' || p === 'map' ? p : p === 'rafiq' || p === 'messages' ? 'rafiq' : MINE.includes(p) ? 'moi' : 'services') ? 'aria-current="page"' : ''}>${ic(i)}<span>${t(l)}</span></a>`).join('')}</nav>`;
 export const nav = () => APP.menu === 'none' ? '' : APP.menu === 'student' ? studentNav() : `<nav class="nav">${NAV.map(([i, l, h], k) => `<a href="${ALL.includes(h) ? go(h) : LIVE + h}" ${ALL.includes(h) ? '' : out} ${k === ({ map: 3, rafiq: 1, news: 2, benefits: 4 }[p] ?? 0) ? 'aria-current="page"' : ''}>${ic(i)}<span>${t(l)}</span></a>`).join('')}</nav>`;
-/* the picture first, then the film, then the pictures of a few pages one tap away: all at once they hold each other up, and the server is small */
+/* A film is fetched whole, then shown: until it is ready the reader sees its first image, never a film that stops and starts.
+   The one of the first page was asked for before this script (src/features/film/FilmFirst.tsx). A film seen once stays ready. */
 const OLD = { map: 'open', transport: 'tram', sante: 'care', budget: 'desk' }, WIDE = ['home', 'etape', 'journey', 'ou-aller', 'guides', 'services', 'carte-a-montrer'];
 const still1 = id => '/film/img/' + (OLD[id] ? OLD[id] + tall : FIRST.includes(id) ? 'f-' + id + (WIDE.includes(id) && innerWidth / innerHeight >= 1.2 ? '-w' : '') : id) + '.webp';
+const FILMS = window.rafiqiFilms ??= {}, V = '?v=2';
+const get = (s, priority = 'auto') => FILMS[s] ??= (() => { const c = new AbortController(), f = { stop: () => c.abort() }; f.blob = fetch(`/film/img/${s}.mp4${V}`, { priority, signal: c.signal }).then(r => { if (!r.ok) throw Error(r.status); return r.blob(); }).then(b => f.url = URL.createObjectURL(b)); f.blob.catch(() => { if (FILMS[s] === f) delete FILMS[s]; }); return f; })();
+const name = h => h.match(/^#([a-z-]+)$/)?.[1], filmOf = id => still1(id).match(/([^/]+)\.webp$/)[1];
 export const roll = () => {
-  const v = $('.film video'); if (!v) return; const here = () => v.isConnected, img = new Image();
-  const next = async () => { for (const id of new Set($$('.nav a, main a').map(a => (a.getAttribute('href') || '').match(/^#([a-z-]+)$/)?.[1]).filter(x => x !== p && ALL.includes(x)).slice(0, 5))) { if (!here()) return; await new Promise(r => { const i = new Image(); i.fetchPriority = 'low'; i.onload = i.onerror = r; i.src = still1(id); }); } };
+  const v = $('.film video'); if (!v) return; const here = () => v.isConnected, mine = v.dataset.film, img = new Image();
+  /* a page left before its film came: its download stops, so it does not hold up this one */
+  for (const s in FILMS) if (s !== mine && !FILMS[s].url) { FILMS[s].stop(); delete FILMS[s]; }
+  const next = async () => { for (const id of new Set($$('.nav a, main a').map(a => name(a.getAttribute('href') || '')).filter(x => x !== p && ALL.includes(x)).slice(0, 5))) { if (!here()) return; await new Promise(r => { const i = new Image(); i.fetchPriority = 'low'; i.onload = i.onerror = r; i.src = still1(id); }); } };
   let done = false; const after = () => { if (done || !here()) return; done = true; if (!navigator.connection?.saveData) next(); };
-  const film = () => { if (!here()) return; const s = v.dataset.src; if (!s) return after(); v.onloadeddata = v.onerror = after; setTimeout(after, 6000); v.src = s; v.play?.()?.catch(() => {}); };
-  img.fetchPriority = 'high'; img.onload = img.onerror = () => setTimeout(film, 250); img.src = v.poster;
+  img.fetchPriority = 'high'; img.src = v.poster;
+  if (!mine) { img.onload = img.onerror = after; return; }
+  const play = u => { if (!here()) return; v.onloadeddata = v.onerror = after; v.src = u; v.play?.()?.catch(() => {}); };
+  const f = get(mine); setTimeout(after, 6000);
+  if (f.url) play(f.url); else f.blob.then(play, () => play(`/film/img/${mine}.mp4${V}`));
+  /* the finger is on a link: its film starts coming before the page opens */
+  app.onpointerdown = e => { const id = name(e.target.closest?.('a')?.getAttribute('href') || ''); if (id && id !== p && ALL.includes(id)) get(filmOf(id)); };
 };
 /* a list to tick, with its count */
 export const count = (a, b) => t(X.ticked).replace('{a}', a).replace('{b}', b);

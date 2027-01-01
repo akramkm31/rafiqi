@@ -262,7 +262,7 @@ const Invite = ({ text, href, label }: { text: string; href: string; label: stri
 );
 
 /** The dark page while the browser loads what the student saved. */
-const Skeleton = () => <div aria-busy="true" className="min-h-dvh bg-[#18130d]" />;
+const Skeleton = () => <div aria-busy="true" className="film-wait min-h-dvh" />;
 
 function Gate({ lang, text, signedIn, children }: { lang: Lang; text: string; signedIn?: boolean; children?: React.ReactNode }) {
   return (

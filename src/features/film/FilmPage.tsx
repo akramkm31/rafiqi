@@ -30,6 +30,7 @@ interface Props extends App {
   setLang: (l: Lang) => void;
   links: Links;
   openSafe: () => void;
+  oneLang?: boolean;
   children?: React.ReactNode;
 }
 
@@ -52,7 +53,7 @@ if (typeof window !== "undefined") window.addEventListener("hashchange", () => {
  * One page of the approved design. It lives in a shadow root, so its styles and those of the app never mix; what is
  * passed as children is shown inside it and keeps the app's own styles and behaviour.
  */
-export function FilmPage({ page, param = "", sub = false, lang, setLang, links, openSafe, children, slot, title, menu, who, number, foreign, unread, back }: Props) {
+export function FilmPage({ page, param = "", sub = false, lang, setLang, links, openSafe, children, slot, title, menu, who, number, foreign, unread, back, oneLang }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [turn, setTurn] = useState(0);
   const now = useRef({ links, setLang, openSafe, unread });
@@ -126,5 +127,5 @@ export function FilmPage({ page, param = "", sub = false, lang, setLang, links, 
     };
   }, [page, param, sub, lang, slot, title, menu, named, known, foreign, back, turn]);
 
-  return <div ref={host} data-film={page}><div className={`film-body ${slot && !sub ? "film-root" : ""}`}>{children}</div></div>;
+  return <div ref={host} data-film={page} data-one-lang={oneLang || undefined}><div className={`film-body ${slot && !sub ? "film-root" : ""}`}>{children}</div></div>;
 }

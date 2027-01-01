@@ -399,3 +399,9 @@ html.dys .film-app {
   --font-display: var(--font-atkinson, "Atkinson Hyperlegible"), "IBM Plex Sans Arabic", system-ui, sans-serif;
   --font-body: var(--font-atkinson, "Atkinson Hyperlegible"), "IBM Plex Sans Arabic", system-ui, sans-serif;
 }
+
+/* While the page gets ready: its own colours and, on a phone, its picture where it will be (src/features/film/FilmFirst.tsx) */
+.film-wait { position: relative; overflow: hidden; background: #18130d; }
+.film-light .film-wait { background: #ece6da; }
+.film-first .film-wait::before { content: ""; position: absolute; inset: 0 0 auto; height: min(133.4vw, 84vh); background: var(--film-first) 50% 40% / cover; transform: scale(1.07); mask-image: linear-gradient(#000 40%, transparent 88%); -webkit-mask-image: linear-gradient(#000 40%, transparent 88%); filter: brightness(.82); }
+.film-first.film-light .film-wait::before { mask-image: linear-gradient(#000 56%, transparent 84%); -webkit-mask-image: linear-gradient(#000 56%, transparent 84%); filter: brightness(.97); }

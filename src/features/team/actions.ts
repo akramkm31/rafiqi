@@ -29,7 +29,13 @@ export async function teamSignIn(_previous: string | null, form: FormData): Prom
 
   const h = await headers();
   const ip = addressFrom(h);
-  const result = await checkTeamCredentials(parsed.data, ip);
+  let result: Awaited<ReturnType<typeof checkTeamCredentials>>;
+  try {
+    result = await checkTeamCredentials(parsed.data, ip);
+  } catch (e) {
+    console.error("team: the sign-in could not be checked", e);
+    return "Connexion impossible pour le moment : le service ne répond pas. Réessaie plus tard.";
+  }
   if (!result.ok) return result.code === "locked" ? "Trop d'essais. Réessaie dans 15 minutes." : "Identifiant ou code incorrect.";
 
   // Logged first: without a line in the log there is no session.

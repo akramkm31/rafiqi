@@ -27,9 +27,9 @@ const nextConfig = {
       headers: [{ key: "Cache-Control", value: "no-cache, must-revalidate" }, stayOnHttp2],
     }, {
       source: "/day/:folder(app|brand|film|services|js|fonts)/:path*",
-      headers: [{ key: "Cache-Control", value: "public, max-age=86400" }, stayOnHttp2],
+      headers: [{ key: "Cache-Control", value: "public, max-age=604800" }, stayOnHttp2],
     }, {
-      // The films of the dashboard. A changed film gets a new name.
+      // The films of the dashboard. A changed film gets a new number at the end of its address (?v=2 in film/engine/kit.js, FilmFirst.tsx, film/day.mjs).
       source: "/film/:path*",
       headers: [{ key: "Cache-Control", value: "public, max-age=604800" }, stayOnHttp2],
     }];

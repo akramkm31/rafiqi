@@ -48,7 +48,7 @@ export function ShowCard({ lang }: { lang: Lang }) {
             <input id="cm-phone" type="tel" dir="ltr" value={form.contactPhone} onChange={(e) => setForm({ ...form, contactPhone: e.target.value })} className={inputBase} autoComplete="off" />
           </div>
         </div>
-        <p className="flex items-center gap-2 text-sm text-ink-500"><Icon name="lock" size={14} />{tc(lang, "cm.private")}</p>
+        <p className="flex items-center gap-2 text-sm text-ink-500"><Icon name="lock" size={14} className="shrink-0" />{tc(lang, "cm.private")}</p>
         <button type="submit" className={btnPrimary}>{tc(lang, "cm.save")}</button>
       </form>
     );

@@ -18,13 +18,17 @@ interface Props {
   setLang: (l: Lang) => void;
   /** The accessibility settings, when the page itself reads or changes them too. */
   a11y?: Pick<Links, "prefs" | "setPrefs">;
+  /** Where the back button leads. */
+  back?: string;
+  /** A page written in one language only: no language button. */
+  oneLang?: boolean;
   children: React.ReactNode;
 }
 
 const nothing = () => {};
 
 /** The sign-in and sign-up pages in the film design: same look as the dashboard, without its menu. Browser only. */
-export function FilmDoor({ film, title, sub, lang, setLang, a11y, children }: Props) {
+export function FilmDoor({ film, title, sub, lang, setLang, a11y, back = "/", oneLang, children }: Props) {
   const own = usePrefs();
   const { prefs, setPrefs } = a11y ?? own;
   const [look, setLookState] = useState<Look>(readLook);
@@ -35,7 +39,7 @@ export function FilmDoor({ film, title, sub, lang, setLang, a11y, children }: Pr
   const links: Links = { dash, setDash: nothing, hub, setHub: nothing, prefs, setPrefs, look, setLook };
   return (
     <div className="film-app film-door min-h-dvh" data-look={look}>
-      <FilmPage page={film} slot sub={sub} title={title} menu="none" back="/" foreign={false} unread={0} lang={lang} setLang={setLang} links={links} openSafe={nothing}>
+      <FilmPage page={film} slot sub={sub} title={title} menu="none" back={back} oneLang={oneLang} foreign={false} unread={0} lang={lang} setLang={setLang} links={links} openSafe={nothing}>
         {children}
       </FilmPage>
     </div>
@@ -43,4 +47,4 @@ export function FilmDoor({ film, title, sub, lang, setLang, a11y, children }: Pr
 }
 
 /** While the browser reads what is on this device. */
-export const FilmWait = () => <div aria-busy="true" className="min-h-dvh bg-[#18130d]" />;
+export const FilmWait = () => <div aria-busy="true" className="film-wait min-h-dvh" />;
