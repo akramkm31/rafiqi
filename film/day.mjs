@@ -1,6 +1,6 @@
 /**
  * node film/day.mjs : the films of the home page (public/day) start at once. Run it after the page was brought over from
- * Lovable (live.cjs writes public/day again). It changes two places: the head asks for the first film with the first
+ * Lovable (live.cjs writes public/day again). It changes three places: the styles go inside the page, the head asks for the first film with the first
  * files, and the page shows a film only once it is whole. Running it twice changes nothing more.
  */
 import { createHash } from "node:crypto";
@@ -23,5 +23,9 @@ html = html.replaceAll(old, now);
 // with the first files, on the first (HTTP/2) connection: later ones crawl on some networks
 const film = (name, media) => `<link rel="preload" as="fetch" crossorigin href="/day/film/${name}.mp4?v=2" media="(prefers-reduced-motion:no-preference) and ${media}">`;
 html = once(html, `<link rel="modulepreload" href="/day/js/scene-`, (m) => `${film("open-t", "(max-aspect-ratio:11/10)")}\n${film("open", "(min-aspect-ratio:11/10)")}\n${m}`);
+// the styles inside the page: on a slow connection the words waited for that file
+const css = readFileSync(new URL("style.css", dir), "utf8");
+if (css.includes("</style") || /url\((?!["']?(\/|data:))/.test(css)) throw Error("these styles cannot go inside the page");
+html = once(html, `<link rel="stylesheet" href="/day/style\\.css[^>]*>`, () => `<style>${css}</style>`);
 writeFileSync(page, html);
 console.log("ok", now);
