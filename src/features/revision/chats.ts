@@ -14,6 +14,7 @@ export interface QuizItem {
   /** Absent until every question is corrected. */ results?: Result[];
   /** The mastery before this evaluation: a contested answer is counted again from it. */ before?: Mastery;
   contested?: number[];
+  /** Mistakes still to be made up for after this evaluation. */ left?: number;
 }
 export interface TextItem { kind: "text"; id: string; role: "student" | "tutor"; text: string; /** The sheet written at the end of a module: how many notions it holds. */ summary?: number }
 export type Item = TextItem | QuizItem;

@@ -60,6 +60,19 @@ it("drops the questions whose answer is not found again", async () => {
   await expect(quiz("k", "m", p)).rejects.toThrow("0 questions out of 1");
 });
 
+it("explains and asks again about the mistakes only", async () => {
+  const missed = [{ q: "Combien vaut f(2) ?", right: "4", given: "2", gap: "oublie le carré" }];
+  await teach("k", "m", { notion, approach: "analogy", gaps: ["oublie le carré"], missed, first: false, history: [], teach: "fr" });
+  expect(asked()).toContain("ONLY these points");
+  expect(asked()).toContain("new concrete example");
+  ask.mockResolvedValueOnce(JSON.stringify({ questions: [{ kind: "open", q: "f(3) ?", expected: "9", explain: "", point: 0 }] }));
+  answers([{ right: [], sound: true }]);
+  expect(await quiz("k", "m", { notion, exerciseTypes: [], gaps: [], missed, previous: [], count: 1, teach: "fr" })).toMatchObject([{ point: 0 }]);
+  const first = (ask.mock.calls.at(-2)![2] as { input: string }).input;
+  expect(first).toContain("exactly 1 new question:");
+  expect(first).not.toContain("0 \"mcq\"");
+});
+
 it("always leaves something to explain again after a wrong answer", async () => {
   answers([verdict(false), verdict(true)]);
   expect((await grade("k", "m", { notion, items, teach: "fr" })).map((r) => r.gap)).toEqual(["1", ""]);

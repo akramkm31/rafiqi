@@ -99,7 +99,7 @@ export function Chat({ lang, r, tutor, modules, moduleId, onModule, onFiles, rea
                     <p className="max-w-md text-ink-700">{K.helloText[lang]}</p>
                     {following && <button type="button" className={`${btnPrimary} max-w-full py-2`} onClick={() => void tutor.start(moduleId)}><span>{fill((progress?.mastered.length || progress?.learning.length ? K.goOn : K.begin)[lang], { n: following.name })}</span></button>}
                   </>
-                ) : reading ? <div className="grid justify-items-center gap-1"><Thinking text={reading} /><p className="text-sm text-ink-500">{K.mayStay[lang]}</p></div> : (
+                ) : reading ? <div className="grid justify-items-center gap-1"><Thinking text={reading} /><p className="text-sm text-ink-500">{K.mayStay[lang]}</p><div className="mt-4"><FileButton lang={lang} label={K.addMore[lang]} onFiles={onFiles} /></div></div> : (
                   <>
                     <h2 className="text-2xl">{K.drop[lang]}</h2>
                     <p className="max-w-md text-ink-700">{K.dropText[lang]}</p>
@@ -128,13 +128,13 @@ export function Chat({ lang, r, tutor, modules, moduleId, onModule, onFiles, rea
             {/* After every explanation. Writing it works too: the assistant reads it in the message. */}
             {chat && notion && m && !quiz && !here && !reading && last?.kind === "text" && !last.summary && (m.explained > 0 || m.state === "mastered") && (
               <div className="ps-11">
-                <button type="button" disabled={!!busy} className={`${m.state === "mastered" ? btnSecondary : btnPrimary} max-w-full py-2`} onClick={() => void tutor.check(chat.id, notion)}><Icon name="check" size={20} /><span>{(m.streak ? K.again : K.understood)[lang]}</span></button>
+                <button type="button" disabled={!!busy} className={`${m.state === "mastered" ? btnSecondary : btnPrimary} max-w-full py-2`} onClick={() => void tutor.check(chat.id, notion)}><Icon name="check" size={20} /><span>{m.state !== "mastered" && m.redo?.length ? fill(K.againOn[lang], { n: m.redo.length }) : (m.streak ? K.again : K.understood)[lang]}</span></button>
                 {m.state !== "mastered" && <p className="mt-2 text-sm text-ink-500">{K.orAskMore[lang]}</p>}
               </div>
             )}
             {quiz && chat && (
               <div data-last className="rounded-3xl border-2 border-brand-200 bg-brand-50/50 p-4 sm:p-5">
-                <QuizStep lang={lang} title={fill(quiz.recall ? U.recallTitle[lang] : K.quiz[lang], { n: notion?.name ?? "" })} intro={(quiz.recall ? U.recallText : K.quizText)[lang]}
+                <QuizStep lang={lang} title={fill(quiz.recall ? U.recallTitle[lang] : K.quiz[lang], { n: notion?.name ?? "" })} intro={(quiz.recall ? U.recallText : quiz.questions.some((q) => q.of) ? K.redoText : K.quizText)[lang]}
                   questions={quiz.questions} index={quiz.at} answers={quiz.answers} marks={quiz.marks ?? {}} busy={!!busy} onMove={(at) => tutor.move(chat.id, quiz, { at })}
                   onAnswer={(id, v) => tutor.move(chat.id, quiz, { answers: { ...quiz.answers, [id]: v } })} onCheck={() => void tutor.checkAnswer(chat.id, quiz)} onNext={() => tutor.onward(chat.id, quiz)} />
               </div>
@@ -245,6 +245,8 @@ export function FileButton({ lang, label, onFiles, wide = false }: { lang: Lang;
       className={`inline-flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-3xl border-2 border-dashed px-8 py-4 font-bold text-brand-700 focus-within:ring-2 focus-within:ring-brand-500 focus-within:ring-offset-2 ${wide ? "w-full" : ""} ${over ? "border-brand-500 bg-brand-100" : "border-brand-400 bg-brand-50 hover:bg-brand-100"}`}>
       <span className="flex items-center gap-2"><Icon name="plus" size={20} />{label}</span>
       <span className="text-sm font-normal text-ink-500">{lang === "ar" ? "PDF، JPG، PNG" : "PDF, JPG, PNG"}</span>
+      <span className="max-w-72 text-center text-sm font-normal text-ink-700 pointer-coarse:hidden">{K.several[lang]}</span>
+      <span className="hidden max-w-72 text-center text-sm font-normal text-ink-700 pointer-coarse:block">{K.severalTouch[lang]}</span>
       <FileInput label={label} onFiles={onFiles} />
     </label>
   );
@@ -252,11 +254,11 @@ export function FileButton({ lang, label, onFiles, wide = false }: { lang: Lang;
 
 /** An evaluation once marked. Each correction was read as it came: they are closed, to leave room for the explanation. */
 function Marked({ lang, item, name, busy, canContest, onContest }: { lang: Lang; item: QuizItem; name: string; busy: boolean; canContest: boolean; onContest: (i: number) => void }) {
-  const results = item.results!, ok = results.filter((x) => x.correct).length, all = ok === results.length;
+  const results = item.results!, ok = results.filter((x) => x.correct).length, right = ok === results.length, all = right && !item.left;
   return (
     <div className={`rounded-3xl p-4 sm:p-5 ${all ? "bg-success-100" : "bg-sun-50"}`}>
       <p className="flex items-center gap-2 font-display text-xl"><Icon name={all ? "check" : "undo"} size={22} />{fill(U.score[lang], { ok, n: results.length })}</p>
-      <p className="mt-1">{all ? (item.recall ? U.recallDone[lang] : fill(U.mastered[lang], { n: name })) : K.notYet[lang]}</p>
+      <p className="mt-1">{all ? (item.recall ? U.recallDone[lang] : fill(U.mastered[lang], { n: name })) : right ? fill(K.someLeft[lang], { n: item.left! }) : K.notYet[lang]}</p>
       <details open={!all && !item.marks} className="mt-2">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-brand-700">{K.seeAnswers[lang]}</summary>
         <div className="rounded-2xl bg-white px-4"><Corrections lang={lang} questions={item.questions} answers={item.answers} results={results} contested={item.contested ?? []} canContest={canContest} busy={busy} onContest={onContest} /></div>

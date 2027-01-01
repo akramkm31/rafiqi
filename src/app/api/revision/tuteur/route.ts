@@ -26,6 +26,8 @@ const text = (max: number) => z.string().trim().min(1).max(max);
 const lang = z.enum(["ar", "fr", "en"]), spoken = z.enum(SPOKEN);
 const notion = z.strictObject({ module: text(80), name: text(120), keyPoints: z.string().trim().max(1_500), exercise: z.string().trim().max(600).optional() });
 const gaps = z.array(text(200)).max(5);
+/** The questions answered wrong: explained again, then asked about in another way. */
+const missed = z.array(z.strictObject({ q: text(600), right: text(800), given: z.string().trim().max(400), gap: text(200) })).min(1).max(5).optional();
 const history = z.array(z.strictObject({ role: z.enum(["student", "tutor"]), text: text(6_000) })).max(12);
 
 /** How each kind of file starts, read in base64: the type said by the browser is not enough. */
@@ -46,7 +48,7 @@ const schema = z.discriminatedUnion("mode", [
     known: z.array(text(120)).max(300).optional(),
   }),
   z.strictObject({
-    mode: z.literal("teach"), teach: spoken, notion, approach: z.enum(APPROACHES), gaps, first: z.boolean(), history }),
+    mode: z.literal("teach"), teach: spoken, notion, approach: z.enum(APPROACHES), gaps, missed, first: z.boolean(), history }),
   z.strictObject({
     mode: z.literal("chat"), teach: spoken, notion: notion.optional(), module: text(80).optional(), approach: z.enum(APPROACHES), gaps, history,
     question: text(2_000), notions: z.array(text(120)).max(300), pending: text(600).optional(), mastered: z.boolean(),
@@ -56,7 +58,7 @@ const schema = z.discriminatedUnion("mode", [
     notions: z.array(z.strictObject({ name: text(120), keyPoints: z.string().trim().max(1_500) })).min(1).max(12),
   }),
   z.strictObject({
-    mode: z.literal("quiz"), teach: spoken, notion, gaps, count: z.number().int().min(3).max(5),
+    mode: z.literal("quiz"), teach: spoken, notion, gaps, missed, count: z.number().int().min(1).max(5),
     exerciseTypes: z.array(text(120)).max(8), previous: z.array(text(600)).max(12),
     /** A recall check of a notion mastered days ago. */
     recall: z.boolean().optional(),

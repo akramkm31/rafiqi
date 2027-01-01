@@ -130,6 +130,8 @@ ${known.length ? `- The student already works on these notions: ${JSON.stringify
 /* ───────── Teaching ───────── */
 
 export interface NotionIn { module: string; name: string; keyPoints: string; exercise?: string }
+/** A question answered wrong in the last evaluation. */
+export interface MissedIn { q: string; right: string; given: string; gap: string }
 export interface Turn { role: "student" | "tutor"; text: string }
 
 const notionText = (n: NotionIn) =>
@@ -142,9 +144,15 @@ const CHECK_QUESTION = "Finish with one short question about this notion that th
  * One explanation of a notion. `gaps` are the misunderstandings that the last evaluation showed: the explanation starts
  * from them and must differ from the previous one.
  */
-export async function teach(key: string, model: string, p: { notion: NotionIn; approach: Approach; gaps: string[]; first: boolean; history: Turn[]; teach: TeachIn }, report?: Report) {
+export async function teach(key: string, model: string, p: { notion: NotionIn; approach: Approach; gaps: string[]; missed?: MissedIn[]; first: boolean; history: Turn[]; teach: TeachIn }, report?: Report) {
   const talk = talkOf(p.history);
-  const task = p.gaps.length
+  const task = p.missed?.length
+    ? `The student answered these questions wrong; the rest of the test was right: ${JSON.stringify(p.missed)} ("right": the right answer, "given": theirs, "gap": what it shows they confused). Explain again ONLY these points, one by one, leaving none out. Do not go over what they got right. For each one, in a short paragraph that starts with the point in a few words:
+- say kindly what was confused and why it does not hold;
+- explain it in another way than the correction they just read${talk ? " and than the explanations above" : ""}. ${APPROACH[p.approach]} Keep it to what this point needs;
+- give one new concrete example, worked out to its result, with other values or another situation than the question. Check every calculation.
+Under ${80 + 90 * p.missed.length} words in all. End with one short encouraging sentence and no question: new questions on these points come next.`
+    : p.gaps.length
     ? `The student's last answers showed these misunderstandings: ${JSON.stringify(p.gaps)}. Take them one by one: say kindly what was confused, why it does not hold, and what is right, with a small concrete example. Leave none out. Then tie them together by explaining the notion again${talk ? ", differently from the explanations above" : ""}. ${APPROACH[p.approach]} Under ${p.gaps.length > 1 ? 260 : 180} words. ${CHECK_QUESTION}`
     : `${p.first ? "This is the first time the student meets this notion: start with one sentence saying what it is useful for in this course. " : talk ? "Explain it differently from the explanations above. " : "The student already started this notion on another day: recall in one sentence what it is about, then explain it afresh. "}${APPROACH[p.approach]} Under 180 words. ${CHECK_QUESTION}`;
   return mended(await ask(key, model, {
@@ -237,6 +245,7 @@ const QUIZ_JSON = {
           answer: { type: "integer" },
           expected: { type: "string" },
           explain: { type: "string" },
+          point: { type: "integer" },
         },
         required: ["kind", "q", "explain"],
       },
@@ -245,17 +254,17 @@ const QUIZ_JSON = {
   required: ["questions"],
 };
 
-/** A quiz on one notion, solved a second time before it is shown. After a wrong evaluation it comes back on each mistake, with new questions. */
-export async function quiz(key: string, model: string, p: { notion: NotionIn; exerciseTypes: string[]; gaps: string[]; previous: string[]; count: number; recall?: boolean; teach: TeachIn }, report?: Report): Promise<unknown[]> {
+/** A quiz on one notion, solved a second time before it is shown. After mistakes (`missed`), one new question on each of them and nothing else. */
+export async function quiz(key: string, model: string, p: { notion: NotionIn; exerciseTypes: string[]; gaps: string[]; missed?: MissedIn[]; previous: string[]; count: number; recall?: boolean; teach: TeachIn }, report?: Report): Promise<unknown[]> {
   // Two calls, one cost: each report replaces the one before.
   const spent: Usage["usage"][] = [];
   const add: Report = report && ((u) => { spent.push(u.usage); report({ model: u.model, usage: { iterations: [...spent] } }); });
   const text = await ask(key, model, {
     system_instruction: system(p.teach),
     input: `${notionText(p.notion)}\nKinds of exercise in the TDs: ${JSON.stringify(p.exerciseTypes)}.
-${p.recall ? `The student mastered this notion some days ago. Write ${p.count} questions to check, without any reminder, that they still remember and can use it: no hint of the answer in the question.` : `Write ${p.count} questions to check that the student has really understood this notion, not just memorised words.`}
-- ${p.count - 1} "mcq", from understanding to application in a short exercise like the exam ones: 3 or 4 choices; wrong choices are mistakes students really make; exactly one is right and the others are clearly wrong; "answer" is its index, from 0; the choices are shown in another order, so never write "all of the above" and never name a choice by its letter or place. Solve each one yourself before writing "answer".
-- One last "open" question, answered in one or two sentences: the student explains the idea in their own words or justifies a result ("expected": the key ideas the answer must contain, not a fixed sentence).
+${p.missed?.length ? `The student answered these questions wrong, and they were explained again since: ${JSON.stringify(p.missed)}. Write exactly ${p.missed.length} new question${p.missed.length > 1 ? "s, one for each, in the same order" : ""}: "point" is the index of the wrong question it comes back on, from 0. It tests the SAME difficulty, but what it asks the student to do changes: find the mistake in someone’s reasoning, pick the case where a statement fails, calculate, predict a result, or justify, whichever the wrong question did not ask. Other values and another situation too: never the same question with new numbers, and nothing about what they got right.` : p.recall ? `The student mastered this notion some days ago. Write ${p.count} questions to check, without any reminder, that they still remember and can use it: no hint of the answer in the question.` : `Write ${p.count} questions to check that the student has really understood this notion, not just memorised words.`}
+- ${p.missed?.length ? `"mcq", or "open" when the point is to explain or justify. A "mcq" has 4 choices` : `${p.count - 1} "mcq", from understanding to application in a short exercise like the exam ones: 3 or 4 choices`}; wrong choices are mistakes students really make; exactly one is right and the others are clearly wrong; "answer" is its index, from 0; the choices are shown in another order, so never write "all of the above" and never name a choice by its letter or place. Solve each one yourself before writing "answer".
+- ${p.missed?.length ? `An "open" question is` : `One last "open" question,`} answered in one or two sentences: the student explains the idea in their own words or justifies a result ("expected": the key ideas the answer must contain, not a fixed sentence).
 - Each question can be answered from the key points, in a few lines, without a calculator when possible.
 ${p.gaps.length ? `- The student misunderstood: ${JSON.stringify(p.gaps)}. Ask at least one question on EACH of these points, from a new angle.\n` : ""}${p.previous.length ? `- Do not repeat these earlier questions: ${JSON.stringify(p.previous.slice(-12))}.\n` : ""}- "explain": the correction in two to four sentences: why the right answer is right, step by step if there is a calculation, and what makes the most tempting wrong one wrong.
 ${p.teach === "dz" ? `- Write "q", "choices" and "expected" in the language of the course, as the exam will be; only "explain" is in darja, without parentheses.\n` : ""}${ACCENTS}`,

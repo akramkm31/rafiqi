@@ -28,6 +28,32 @@ describe("the learning loop", () => {
     expect(evaluated(m, [{ correct: true }, { correct: true }, { correct: true }]).state).toBe("mastered");
   });
 
+  it("asks again only about the mistakes, until each one is made up for", () => {
+    const raw = (n: number, point = false) => Array.from({ length: n }, (_, i) => ({ kind: "mcq", q: `Q${i}`, choices: ["A", "B"], answer: 0, explain: "", ...(point && { point: i }) }));
+    const answers = (qs: ReturnType<typeof usableQuestions>) => Object.fromEntries(qs.map((q) => [q.id, 0]));
+    const marks = (...ok: boolean[]) => ok.map((correct) => ({ correct, gap: correct ? "" : "confond" }));
+    let k = 0;
+    const id = () => `q${k++}`, day = new Date(2027, 0, 4);
+    // 3 out of 5: two mistakes are left.
+    const first = usableQuestions(raw(5), id);
+    let m = evaluated(explained(freshMastery("a")), marks(true, false, true, false, true), day, undefined, { questions: first, answers: answers(first) });
+    expect(m).toMatchObject({ state: "learning", gaps: ["confond"] });
+    expect(m.redo!.map((x) => x.id)).toEqual([first[1].id, first[3].id]);
+    // One question for each, whatever else the model wrote.
+    const second = usableQuestions([...raw(3, true), ...raw(1, true), ...raw(1)], id, undefined, m.redo);
+    expect(second.map((q) => q.of)).toEqual([first[1].id, first[3].id]);
+    m = evaluated(m, marks(true, false), day, undefined, { questions: second, answers: answers(second) });
+    expect(m).toMatchObject({ state: "learning", asked: 7, correct: 4 });
+    expect(m.redo!.map((x) => x.id)).toEqual([second[1].id]);
+    // One question is enough here: the four others were already right.
+    const third = usableQuestions(raw(1, true), id, undefined, m.redo);
+    const last = evaluated(m, marks(true), day, undefined, { questions: third, answers: answers(third) });
+    expect(last).toMatchObject({ state: "mastered", gaps: [], redo: undefined, due: "2027-01-05" });
+    // A mistake that got no question is not forgotten.
+    const two = { ...m, redo: [...m.redo!, { id: "other", q: "Q", right: "A", given: "B", gap: "signe" }] };
+    expect(evaluated(two, marks(true), day, undefined, { questions: third, answers: answers(third) })).toMatchObject({ state: "learning", gaps: ["signe"] });
+  });
+
   it("keeps what was not understood for the next explanation, and forgets it once mastered", () => {
     let m = explained(freshMastery("a"));
     m = evaluated(m, [{ correct: true }, { correct: false, gap: "  signe de la dérivée " }, { correct: false }]);

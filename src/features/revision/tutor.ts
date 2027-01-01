@@ -38,6 +38,9 @@ export interface Course {
   sources?: Source[];
 }
 
+/** A question answered wrong: what the next explanation takes up, and what the next test asks about in another way. */
+export interface Missed { /** The question's id. */ id: string; q: string; right: string; given: string; gap: string }
+
 export type MasteryState = "new" | "learning" | "mastered";
 export interface Mastery {
   notionId: string;
@@ -50,6 +53,8 @@ export interface Mastery {
   correct: number;
   /** What the last wrong answers showed the student had not understood. */
   gaps: string[];
+  /** The questions still to be made up for. The next test asks only about these: what was answered right is not asked again. */
+  redo?: Missed[];
   /** Evaluations not all right since the last success: past a few, the student may set the notion aside for later. */
   streak?: number;
   /** Set aside by the student: taught again after the other notions, never dropped. */
@@ -119,15 +124,27 @@ export const postponed = (m: Mastery): Mastery => ({ ...m, later: true, streak: 
 
 export const explained = (m: Mastery): Mastery => ({ ...m, explained: m.explained + 1, state: m.state === "new" ? "learning" : m.state });
 
+/** What was asked and answered in an evaluation, in the order of its results. */
+export interface Paper { questions: Question[]; answers: Record<string, string | number> }
+
 /**
- * The result of one evaluation. Mastered only when every answer is right and there were enough questions; otherwise
- * the notion stays in learning, and the gaps found are kept for the next explanation and the next questions.
+ * The result of one evaluation. Mastered when every answer is right and there were enough questions. Otherwise the
+ * notion stays in learning, and each mistake is kept: the next test asks about those alone, and the notion is mastered
+ * once every one of them was made up for with a right answer to another question.
  */
-export function evaluated(m: Mastery, results: { correct: boolean; gap?: string }[], today = new Date(), exam?: string): Mastery {
+export function evaluated(m: Mastery, results: { correct: boolean; gap?: string }[], today = new Date(), exam?: string, paper?: Paper): Mastery {
   const right = results.filter((r) => r.correct).length;
-  const all = results.length >= VALIDATION_SIZE && right === results.length;
+  const retest = !!paper?.questions.some((q) => q.of);
+  const wrong = (paper?.questions ?? []).flatMap((q, i): Missed[] => {
+    if (!results[i] || results[i].correct) return [];
+    const given = paper!.answers[q.id];
+    return [{ id: q.id, q: q.q, right: q.kind === "mcq" ? q.choices[q.answer] : q.expected, given: (q.kind === "mcq" ? q.choices[given as number] ?? "" : String(given ?? "").trim()).slice(0, 400), gap: (results[i].gap?.trim() || q.q).slice(0, 200) }];
+  });
+  // A mistake that got no question this time is still to be made up for.
+  const redo = retest ? [...(m.redo ?? []).filter((x) => !paper!.questions.some((q) => q.of === x.id)), ...wrong] : wrong;
+  const all = right === results.length && (retest ? !redo.length : results.length >= VALIDATION_SIZE);
   // The same misunderstanding seen in two answers is one gap.
-  const gaps = [...new Set(results.flatMap((r) => (!r.correct && r.gap?.trim() ? [r.gap.trim().slice(0, 200)] : [])))];
+  const gaps = [...new Set((paper ? redo : results.filter((r) => !r.correct)).flatMap((r) => (r.gap?.trim() ? [r.gap.trim().slice(0, 200)] : [])))];
   // A recall check passed pushes the next one further; a failed one sends the notion back to learning.
   const reviews = m.state === "mastered" ? (m.reviews ?? 0) + 1 : 0;
   return {
@@ -137,6 +154,7 @@ export function evaluated(m: Mastery, results: { correct: boolean; gap?: string 
     correct: m.correct + right,
     failedRounds: all ? m.failedRounds : m.failedRounds + 1,
     gaps: all ? [] : gaps.slice(0, 5),
+    redo: all ? undefined : redo.slice(0, QUIZ_SIZE),
     streak: all ? 0 : (m.streak ?? 0) + 1,
     later: all ? false : m.later,
     reviews: all ? reviews : 0,
@@ -145,7 +163,7 @@ export function evaluated(m: Mastery, results: { correct: boolean; gap?: string 
 }
 
 /** The student starts a notion again, for instance before the exam: its history stays, its mastery does not. */
-export const reopened = (m: Mastery): Mastery => ({ ...m, state: "learning", gaps: [], reviews: 0, due: undefined });
+export const reopened = (m: Mastery): Mastery => ({ ...m, state: "learning", gaps: [], redo: undefined, reviews: 0, due: undefined });
 
 const WEIGHT: Record<Priority, number> = { 1: 3, 2: 2, 3: 1 };
 
@@ -193,8 +211,9 @@ export function progressOf(course: Course, all: Record<string, Mastery>, today =
 
 /* ───────── Questions ───────── */
 
-export interface McqQuestion { kind: "mcq"; id: string; q: string; choices: string[]; answer: number; explain: string }
-export interface OpenQuestion { kind: "open"; id: string; q: string; expected: string; explain: string }
+/** `of`: in a new test, the mistake (Missed.id) this question makes up for. */
+export interface McqQuestion { kind: "mcq"; id: string; of?: string; q: string; choices: string[]; answer: number; explain: string }
+export interface OpenQuestion { kind: "open"; id: string; of?: string; q: string; expected: string; explain: string }
 export type Question = McqQuestion | OpenQuestion;
 
 /** A multiple-choice answer is checked here, without AI. */
@@ -215,8 +234,9 @@ function shuffled<T>(list: T[], random: () => number): T[] {
 /**
  * Questions as the AI wrote them, kept only if they can be used: a choice question with its answer among its choices.
  * The choices are mixed again, because a model tends to put the right one in the same place.
+ * With `missed`, one question for each mistake, found by its "point"; the others are dropped.
  */
-export function usableQuestions(raw: unknown[], newId: () => string, random = Math.random): Question[] {
+export function usableQuestions(raw: unknown[], newId: () => string, random = Math.random, missed?: Missed[]): Question[] {
   const out: Question[] = [];
   for (const r of raw) {
     if (!r || typeof r !== "object") continue;
@@ -224,15 +244,17 @@ export function usableQuestions(raw: unknown[], newId: () => string, random = Ma
     const q = typeof x.q === "string" ? x.q.trim().slice(0, 600) : "";
     const explain = typeof x.explain === "string" ? x.explain.trim().slice(0, 800) : "";
     if (!q) continue;
+    const of = missed?.[Number(x.point ?? NaN)]?.id, mark = of ? { of } : {};
+    if (missed && (!of || out.some((o) => o.of === of))) continue;
     if (x.kind === "mcq" && Array.isArray(x.choices)) {
       const choices = x.choices.filter((c): c is string => typeof c === "string" && !!c.trim()).map((c) => c.trim().slice(0, 200)).slice(0, 5);
       const answer = Number(x.answer);
       if (choices.length >= 2 && Number.isInteger(answer) && answer >= 0 && answer < choices.length && new Set(choices).size === choices.length) {
         const mixed = shuffled(choices, random);
-        out.push({ kind: "mcq", id: newId(), q, choices: mixed, answer: mixed.indexOf(choices[answer]), explain });
+        out.push({ kind: "mcq", id: newId(), q, choices: mixed, answer: mixed.indexOf(choices[answer]), explain, ...mark });
       }
     } else if (x.kind === "open" && typeof x.expected === "string" && x.expected.trim()) {
-      out.push({ kind: "open", id: newId(), q, expected: x.expected.trim().slice(0, 800), explain });
+      out.push({ kind: "open", id: newId(), q, expected: x.expected.trim().slice(0, 800), explain, ...mark });
     }
   }
   return out.slice(0, 5);

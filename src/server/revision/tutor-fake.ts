@@ -50,10 +50,10 @@ export async function summary(_key: string, _model: string, p: { notions: { name
   return `[test, sans IA]\n${p.notions.map((n) => `${n.name}\n• ${n.keyPoints}`).join("\n\n")}`;
 }
 
-export async function quiz(_key: string, _model: string, p: { notion: { name: string }; count: number }): Promise<unknown[]> {
+export async function quiz(_key: string, _model: string, p: { notion: { name: string }; count: number; missed?: unknown[] }): Promise<unknown[]> {
   return Array.from({ length: p.count }, (_, i) => (i % 2
-    ? { kind: "open", q: `[test] Question ouverte ${i + 1} sur ${p.notion.name} (10 caractères ou plus = juste)`, expected: "Une réponse d'au moins dix caractères.", explain: "Correction d'essai." }
-    : { kind: "mcq", q: `[test] Question ${i + 1} sur ${p.notion.name} : choisis A`, choices: ["A", "B", "C"], answer: 0, explain: "La bonne réponse était A." }));
+    ? { kind: "open", ...(p.missed && { point: i }), q: `[test] Question ouverte ${i + 1} sur ${p.notion.name} (10 caractères ou plus = juste)`, expected: "Une réponse d'au moins dix caractères.", explain: "Correction d'essai." }
+    : { kind: "mcq", ...(p.missed && { point: i }), q: `[test] Question ${i + 1} sur ${p.notion.name} : choisis A`, choices: ["A", "B", "C"], answer: 0, explain: "La bonne réponse était A." }));
 }
 
 export async function grade(_key: string, _model: string, p: { items: ToGrade[]; contest?: boolean }) {

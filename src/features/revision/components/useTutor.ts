@@ -10,7 +10,7 @@ import { sameName } from "../names";
 import type { Revision } from "../state";
 import { K, U, V } from "../texts";
 import {
-  approachFor, dueReviews, evaluated, explained, fullEvaluation, masteryOf, nextNotion, postponed, usableQuestions, QUIZ_SIZE, type Mastery, type TNotion,
+  approachFor, dueReviews, evaluated, explained, fullEvaluation, masteryOf, nextNotion, postponed, usableQuestions, QUIZ_SIZE, type Mastery, type Missed, type Question, type TNotion,
 } from "../tutor";
 import { errorText, TUTOR_URL } from "./FileRead";
 
@@ -19,6 +19,9 @@ interface Reply { answer?: string; action?: string; notion?: string; questions?:
 export interface StudyModule { id: string; name: string; /** When its exam is, said to the student. */ exam?: string; date?: string }
 
 export const speaks = (r: Revision, lang: Lang): Spoken => (r.speaks?.page === lang ? r.speaks.in : lang);
+
+/** What the assistant is told of the mistakes. */
+const missedOf = (list: Missed[]) => list.map(({ q, right, given, gap }) => ({ q, right, given, gap }));
 
 /** Notions in one call for the sheet: more would make each one too short. */
 const PER_SHEET = 10;
@@ -96,7 +99,7 @@ export function useTutor({ lang, read, change, nameOf, dateOf, moduleId }: {
     if (!x || working.current) return;
     onto(id, n);
     const m = mastery(n.id);
-    const reply = await call(id, { mode: "teach", notion: sent(x.moduleId, n), approach: approachFor(n, m), gaps, first: m.explained === 0, history: turnsOf(x) }, U.thinking[lang]);
+    const reply = await call(id, { mode: "teach", notion: sent(x.moduleId, n), approach: approachFor(n, m), gaps, ...(m.redo?.length && { missed: missedOf(m.redo) }), first: m.explained === 0, history: turnsOf(x) }, U.thinking[lang]);
     if (!reply.answer) { if (!reply.stop) setRetry({ chat: id, run: () => void explain(id, n, gaps) }); return; }
     add(id, { kind: "text", id: newId(), role: "tutor", text: reply.answer });
     setMastery(explained(mastery(n.id)));
@@ -108,12 +111,20 @@ export function useTutor({ lang, read, change, nameOf, dateOf, moduleId }: {
     onto(id, n);
     const m = mastery(n.id);
     const previous = all.current.filter((k) => k.moduleId === x.moduleId).flatMap((k) => k.items).flatMap((i) => (i.kind === "quiz" && i.notionId === n.id ? i.questions.map((q) => q.q) : []));
-    const body = { mode: "quiz", notion: sent(x.moduleId, n), gaps: m.gaps, count: QUIZ_SIZE, exerciseTypes: courseOf(x.moduleId)?.exerciseTypes ?? [], previous: previous.slice(-12), ...(recall && { recall: true }) };
-    let reply = await call(id, body, U.thinking[lang]);
-    let questions = usableQuestions(reply.questions ?? [], newId);
+    // After mistakes, one new question on each of them: what was answered right is not asked again.
+    const redo = recall || m.state === "mastered" ? [] : m.redo ?? [];
+    const body = { mode: "quiz", notion: sent(x.moduleId, n), gaps: redo.length ? [] : m.gaps, count: QUIZ_SIZE, exerciseTypes: courseOf(x.moduleId)?.exerciseTypes ?? [], previous: previous.slice(-12), ...(recall && { recall: true }) };
+    let reply: Reply = {}, questions: Question[] = [];
     // Too few questions, or only choices to pick from: asked once more before telling the student.
-    if (reply.questions && !fullEvaluation(questions)) { reply = await call(id, body, U.thinking[lang]); questions = usableQuestions(reply.questions ?? [], newId); }
-    if (!fullEvaluation(questions)) {
+    for (let turn = 0; turn < 2; turn++) {
+      const left = redo.filter((k) => !questions.some((q) => q.of === k.id));
+      reply = await call(id, redo.length ? { ...body, count: left.length, missed: missedOf(left) } : body, U.thinking[lang]);
+      const made = usableQuestions(reply.questions ?? [], newId, undefined, redo.length ? left : undefined);
+      questions = redo.length ? [...questions, ...made] : made;
+      if (!reply.questions || (redo.length ? questions.length === redo.length : fullEvaluation(questions))) break;
+    }
+    // A mistake without a question stays to be made up for: the student is not kept waiting for it.
+    if (redo.length ? !questions.length : !fullEvaluation(questions)) {
       if (!reply.error && !reply.stop) setNote(U.failed[lang]);
       setRetry({ chat: id, run: () => void evaluate(id, n, recall) });
       return;
@@ -241,9 +252,9 @@ export function useTutor({ lang, read, change, nameOf, dateOf, moduleId }: {
     const done = await readAnswers(id, quiz), results = done && resultsOf(done);
     const x = get(id), n = x && courseOf(x.moduleId)?.notions.find((k) => k.id === quiz.notionId);
     if (!x || !n || !results) return;
-    const before = mastery(n.id), after = evaluated(before, results, new Date(), dateOf(x.moduleId));
+    const before = mastery(n.id), after = evaluated(before, results, new Date(), dateOf(x.moduleId), done);
     // Last, even when they talked during the evaluation: the result is what they are waiting for.
-    edit(id, (k) => ({ ...k, items: [...k.items.filter((i) => i.id !== quiz.id), { ...done, results, before }] }));
+    edit(id, (k) => ({ ...k, items: [...k.items.filter((i) => i.id !== quiz.id), { ...done, results, before, left: after.redo?.length ?? 0 }] }));
     setMastery(after);
     if (after.state !== "mastered") await explain(id, n, after.gaps);
   };
@@ -259,9 +270,10 @@ export function useTutor({ lang, read, change, nameOf, dateOf, moduleId }: {
     const again = reply.results?.[0];
     if (!again) return;
     const results = quiz.results.map((r, k) => (k === i ? again : r));
-    setQuiz(id, quiz.id, { results, contested: [...(quiz.contested ?? []), i] });
+    const after = evaluated(quiz.before, results, new Date(), dateOf(x.moduleId), quiz);
+    setQuiz(id, quiz.id, { results, contested: [...(quiz.contested ?? []), i], left: after.redo?.length ?? 0 });
     // Explanations given since then still count.
-    setMastery({ ...evaluated(quiz.before, results, new Date(), dateOf(x.moduleId)), explained: mastery(n.id).explained });
+    setMastery({ ...after, explained: mastery(n.id).explained });
   };
 
   return {
