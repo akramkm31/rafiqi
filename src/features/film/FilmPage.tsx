@@ -59,7 +59,7 @@ export function FilmPage({ page, param = "", sub = false, lang, setLang, links, 
   const now = useRef({ links, setLang, openSafe, unread });
   useLayoutEffect(() => { now.current = { links, setLang, openSafe, unread }; });
   // Only these pages say who is there: the others are not drawn again when the name arrives.
-  const named = page === "home" || page === "moi" ? who : undefined;
+  const named = page === "home" || page === "moi" || page === "ask" ? who : undefined;
   const known = page === "moi" ? number : undefined;
 
   useLayoutEffect(() => {
@@ -95,7 +95,7 @@ export function FilmPage({ page, param = "", sub = false, lang, setLang, links, 
         now.current.links = { ...now.current.links, [k]: { ...now.current.links[k], ...p } };
         set(p);
       };
-      return { ...l, setDash: also("dash", l.setDash), setHub: also("hub", l.setHub), setPrefs: also("prefs", l.setPrefs), setLook: (look) => { now.current.links = { ...now.current.links, look }; l.setLook(look); } };
+      return { ...l, setDash: also("dash", l.setDash), setHub: also("hub", l.setHub), setPrefs: also("prefs", l.setPrefs), setSpace: (space) => { now.current.links = { ...now.current.links, space }; l.setSpace?.(space); }, setLook: (look) => { now.current.links = { ...now.current.links, look }; l.setLook(look); } };
     };
     const store = storeOf(links);
     try {

@@ -5,6 +5,7 @@ import { GUIDES } from '../../src/features/hub/guides.ts';
 import { PAGE, PAGES, CATS, searchPages } from '../../src/features/hub/registry.ts';
 import APPI from './appicons.json';
 import { ALL, q, lang, t, calm, esc, ic, $, $$, on, press, app, film2, top, nav, go, LIVE, out } from './kit.js';
+import { ask, mine, spaceHome } from './space.js';
 
 const fr = s => (lang === 'fr' ? s.replace(/ ([:;?!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0') : s), T = (k, v) => fr(td(lang, k, v)), C = (k, v) => fr(tc(lang, k, v)), o = x => fr(x[lang]);
 const ai = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${APPI[n] || APPI.dots}</svg>`;
@@ -30,8 +31,11 @@ const lux = () => document.body.style.setProperty('--lux', 1 - rest().length / S
 const segs = () => { const n = STEPS.length, done = n - rest().length, b = $('#pg'); b.setAttribute('aria-label', T('h.progress', { done, total: n })); b.innerHTML = `<span aria-hidden="true">${STEPS.map((x, i) => `<i class="${i < done ? 'on' : i === done ? 'at' : ''}"></i>`).join('')}</span><b dir="ltr" aria-hidden="true">${done}/${n}</b>`; lux(); };
 
 export const first = {
+  ask,
+
   /* only what a student needs when opening the app: the next step, six doors, someone to talk to. Each step done brings more light, as in Logement */
   home() {
+    if (mine()) return spaceHome({ nextStep, segs, mark, T, stepText: s => fr(s.c[lang].title) });
     const WALL = [['revisions', ['Réviser', 'Revise', 'المراجعة']], ['logement', ['Logement', 'Housing', 'السكن']], ['transport', ['Transport', 'Transport', 'النقل']], ['sante', ['Santé', 'Health', 'الصحة']], ['argent', ['Argent', 'Money', 'المال']], ['manger', ['Manger', 'Food', 'الأكل']]];
     page('home', `<section class="say"><h1 dir="auto">${APP.who ? esc(T('h.hello', { name: APP.who })) : t(['Salam', 'Salam', 'سلام'])}.</h1><a class="segs" id="pg" href="${go('journey')}"></a></section>
 <section class="sheet"><div class="nx" id="nx" aria-live="polite"></div></section>

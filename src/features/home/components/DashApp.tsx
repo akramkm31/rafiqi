@@ -14,7 +14,7 @@ import { td } from "@/i18n/copyDash";
 import { ts } from "@/i18n/copySignup";
 import { initialState } from "@/features/assistant/flow";
 import { detectLang, loadDash, loadFlow, loadHub, saveDash, saveFlow, saveHub, saveLang, type DashState, type HubState } from "@/lib/storage";
-import { needsSync, syncConsents } from "@/lib/consents";
+import { choices, needsSync, syncConsents } from "@/lib/consents";
 import { checkOwner, watchOwner } from "@/lib/owner";
 import { currentMember, type ServerMember } from "@/lib/session";
 import { AskOnce } from "@/features/consent/Consent";
@@ -30,7 +30,9 @@ import { HelpView } from "@/features/support/components/HelpView";
 import { ObstacleView } from "@/features/hub/components/Access";
 import { OffersView } from "@/features/offers/components/OffersView";
 import { FilmPage } from "@/features/film/FilmPage";
-import { keepLook, readLook, type Links, type Look } from "@/features/film/bridge";
+import { keepLook, readLook, type Links, type Look, type SpaceDraft } from "@/features/film/bridge";
+import { UI } from "@/features/space/content";
+import { toProfile } from "@/features/space/rules";
 import { L, type L3 } from "@/features/hub/kit";
 import { PAGE, PAGES } from "@/features/hub/registry";
 
@@ -48,12 +50,12 @@ const MARKET: Record<string, { title: L3; film: string }> = {
   "mes-demandes": { title: L("Mes demandes", "My requests", "طلباتي"), film: "marketplace" },
 };
 const MARKET_VIEWS = Object.keys(MARKET);
-const VIEW_IDS: ViewId[] = [...new Set([...MARKET_VIEWS, "home", "profile", "services", ...PAGES.map((p) => p.id)])];
+const VIEW_IDS: ViewId[] = [...new Set([...MARKET_VIEWS, "home", "profile", "services", "espace", ...PAGES.map((p) => p.id)])];
 const VISITOR_VIEWS: ViewId[] = [...MARKET_VIEWS, "rafiq", "activities", "services", ...PAGES.filter((p) => !p.student).map((p) => p.id)];
 /** What a visitor sees with the invitation to create an account. */
 const INVITED = ["news", "map", "rafiq", "benefits", "rules", "activities"];
 const TITLES: Record<string, L3> = {
-  home: L("Accueil", "Home", "الرئيسية"), services: L("Services", "Services", "الخدمات"), profile: L("Mon profil", "My profile", "ملفي"),
+  home: L("Accueil", "Home", "الرئيسية"), services: L("Services", "Services", "الخدمات"), profile: L("Mon profil", "My profile", "ملفي"), espace: L("Mon espace", "My space", "فضائي"),
 };
 const BROWSE = L("Voir les services", "Browse services", "تصفّح الخدمات");
 const SIGN_IN = L("J'ai déjà un compte", "I already have an account", "لدي حساب");
@@ -62,8 +64,6 @@ const PRIVATE_WHY = L("Elle garde tes dates, tes notes ou tes choix. Crée ton c
 const HELPER = L("Tu as choisi d'aider. Regarde si un étudiant cherche un rafiq.", "You chose to help. See if a student is looking for a rafiq.", "اخترت أن تساعد. انظر إن كان هناك طالب يبحث عن رفيق.");
 const HELP = L("Aide un étudiant.", "Help a student.", "ساعد طالباً.");
 const REQUESTS = L("Voir les demandes", "See the requests", "عرض الطلبات");
-const COMPLETE = L("Compléter mon profil", "Complete my profile", "أكمل ملفي");
-const COMPLETE_WHY = L("Quelques questions pour adapter My Rafiqi à toi.", "A few questions to fit My Rafiqi to you.", "بعض الأسئلة ليتكيّف رفيقي معك.");
 
 /** A signed-in student whose answers are not on this device: the server knows them, so the dashboard opens anyway. */
 const flowOf = (m: ServerMember, lang: Lang): FlowState => {
@@ -111,6 +111,8 @@ function Dash() {
   const [fallbackLang, setFallbackLang] = useState<Lang>(() => detectLang());
   const [today] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); });
   const [safeOpen, setSafeOpen] = useState(false);
+  const [draft, setDraft] = useState<SpaceDraft>();
+  const [settled] = useState(() => !!choices().save);
   const hash = useSyncExternalStore(subscribeHash, () => window.location.hash, () => "");
 
   const flow = useMemo(() => (kept?.started ? kept : member ? flowOf(member, fallbackLang) : kept), [kept, member, fallbackLang]);
@@ -186,7 +188,20 @@ function Dash() {
   // Without answers on this device, wait for the server: a signed-in student must not see the invitation to start.
   if (!asked && !kept?.started && !visitor) return <Skeleton />;
 
-  const links: Links = { dash, setDash, hub, setHub, prefs, setPrefs, look, setLook };
+  // Answers being corrected (#espace) count once the last one is given; what is moved on the home page counts at once.
+  const answering = view === "espace" && !!props;
+  if (!answering && draft) setDraft(undefined);
+  const own = flow?.profile.space;
+  const space: SpaceDraft = (answering && draft) || { space: own ?? {}, city: flow?.profile.city, ready: !!own && !answering };
+  const setSpace = (d: SpaceDraft) => {
+    if (!flow || d.none) return;
+    if (answering && !d.done) return setDraft(d);
+    const next: FlowState = { ...flow, started: true, profile: { ...toProfile(flow.profile, d.space), city: d.city } };
+    setFlow(next);
+    saveFlow(next);
+    if (d.done) window.location.replace("#home"); // the question does not stay behind the home page
+  };
+  const links: Links = { dash, setDash, hub, setHub, prefs, setPrefs, look, setLook, space, setSpace };
   const loggedIn = !visitor && (!!flow?.started || signedIn);
   const menu = visitor ? "visitor" : student ? "student" : "none";
   const start = visitor ? "#services" : "#home";
@@ -215,7 +230,7 @@ function Dash() {
   else if (view === "rafiq" && (hashParam === "rapide" || hashParam === "amitie")) real(<Friendship key={hashParam} lang={lang} profile={flow?.profile} kind={hashParam} />, { sub: true });
   else if (view === "rafiq" && visitor) real(<RafiqOptions lang={lang} />);
   else if (view === "activities" && visitor) real(<ActivityGroups lang={lang} />);
-  else if (!props && (view === "home" || view === "profile" || view === "rafiq" || PAGE[view]?.student)) {
+  else if (!props && (view === "home" || view === "profile" || view === "espace" || view === "rafiq" || PAGE[view]?.student)) {
     bare = true;
     real(
       <Gate lang={lang} text={td(lang, "x.noProfileText")} signedIn={signedIn}>
@@ -228,6 +243,7 @@ function Dash() {
   }
   else if (props && view === "rafiq") real(<RafiqFlow lang={lang} profile={flow!.profile} sub={hashParam} today={today} />, { sub: !!hashParam });
   else if (props && view === "activities") real(<div className="space-y-5"><ActivityGroups lang={lang} /><ActivitiesView lang={lang} hub={hub} setHub={setHub} today={today} /></div>);
+  else if (answering) { bare = true; film = "ask"; param = hashParam ? `fix=${encodeURIComponent(hashParam)}` : ""; }
   else if (props && view === "profile") real(<ProfileView {...props} />, { film: "moi", title: TITLES.profile[lang] });
   else {
     // A page of the design, with everything it does.
@@ -236,10 +252,11 @@ function Dash() {
       <div className="space-y-4 empty:hidden">
         {(view === "home" || view === "news") && <Announcements lang={lang} />}
         {loggedIn && (view === "home" || view === "moi") && <AskOnce lang={lang} purpose="save" />}
-        {view === "home" && !kept?.started && member && <Invite text={COMPLETE_WHY[lang]} href="/bienvenue" label={COMPLETE[lang]} />}
+        {view === "home" && student && !flow?.profile.space && <Invite text={UI.buildWhy[lang]} href="#espace" label={UI.build[lang]} />}
         {helper && view === "home" && <Invite text={HELPER[lang]} href="#rafiq/amitie" label={REQUESTS[lang]} />}
         {visitor && INVITED.includes(view) && <Invite text={ts(lang, "vi.banner")} href="/inscription" label={ts(lang, "vi.create")} />}
-        {(view === "moi" || view === "home" || view === "services") && <InstallApp lang={lang} />}
+        {/* one question at a time: whether to keep the answers comes before installing */}
+        {(view === "moi" || (view === "home" && (settled || !flow?.profile.space)) || view === "services") && <InstallApp lang={lang} />}
         {loggedIn && view === "moi" && <LogoutButton lang={lang} />}
       </div>
     );

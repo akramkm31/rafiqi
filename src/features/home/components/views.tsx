@@ -327,7 +327,7 @@ export function ProfileView({ lang, flow, hub, setHub, setLang, account }: ViewP
             </div>
           ))}
         </dl>
-        <Link href="/bienvenue" className={`${btnSecondary} mt-4`}>{td(lang, "p.edit")}</Link>
+        <a href="#espace" className={`${btnSecondary} mt-4`}>{td(lang, "p.edit")}</a>
       </header>
 
       {account && account.status !== "visitor" && (

@@ -1,0 +1,68 @@
+/* The student's own space: the questions (data-p=ask) and the home page made of the answers (.sp) */
+.f[data-p=ask].light { --bg: #f1e9dc; --acc: #00595b; --ring: #00595b } .f[data-p=ask].dark { --bg: #18130d; --onf: #18130d }
+.sp { --mute: color-mix(in srgb, var(--fg) 82%, transparent) }
+.sp .film { z-index: -1 } .sp .film video { object-position: 50% var(--y, 20%) }
+.txt { min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; white-space: nowrap; min-width: 48px }
+.sp .sheet + .footd { padding-top: 14px }
+.fly { position: fixed; z-index: 30; border-radius: 12px; object-fit: cover; pointer-events: none }
+
+/* ───── the questions ───── */
+.f[data-p=ask] .film { height: 340px; -webkit-mask-image: linear-gradient(#000 50%, transparent); mask-image: linear-gradient(#000 50%, transparent) }
+#ask { padding: 190px var(--side) 150px } #ask h1 { white-space: pre-line; text-wrap: balance; line-height: 1.06 } #ask h1.long { font-size: clamp(1.875rem, 8.2vw, 2.4rem); line-height: 1.12 } [dir=rtl] #ask h1, [dir=rtl] #ask h1.long { line-height: 1.3 } #ask h1:focus { outline: 0 }
+.sqh { margin-top: 8px; color: var(--mute) }
+.walk { display: flex; margin-bottom: 10px } .walk li { flex: 1 } .walk li:last-child { flex: none }
+.walk :is(button, span) { display: flex; align-items: center; width: 100%; min-height: 44px; gap: 6px; font-weight: 700; white-space: nowrap }
+.walk i { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--fg); background: var(--bg) } .walk li:not(:last-child) :is(button, span)::after { content: ''; flex: 1; height: 2px; background: color-mix(in srgb, var(--fg) 40%, transparent); margin-inline-end: 6px }
+.walk .done i { background: var(--acc); border-color: var(--acc) } .walk .done button::after { background: var(--acc) !important } .walk .sq-at i { width: 15px; height: 15px; background: var(--acc); border-color: var(--acc); box-shadow: 0 0 0 5px color-mix(in srgb, var(--acc) 30%, transparent) }
+.walk b { display: none } .walk .sq-at b { display: inline }
+.sqg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px } .sqg.six { grid-template-columns: repeat(3, 1fr) }
+.sqo { position: relative; display: block; width: 100%; height: 132px; border-radius: 16px; overflow: hidden; text-align: start; color: #fff; background: #241c13; isolation: isolate; transition: transform .2s var(--ease) }
+.sqo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .7s var(--ease) } .sqo:hover img { transform: scale(1.05) } .sqo:active { transform: scale(.97) }
+.sqo::after { content: ''; position: absolute; inset: 24% 0 0; background: linear-gradient(transparent, rgba(14, 9, 4, .92) 70%) }
+.sqo > span { position: absolute; z-index: 1; inset: auto 12px 10px; font-weight: 600; line-height: 1.2; overflow-wrap: break-word } .six .sqo > span { inset-inline: 9px; font-size: .9375rem }
+.sqo em { position: absolute; z-index: 1; top: 8px; inset-inline-end: 8px; width: 30px; height: 30px; border-radius: 50%; background: var(--gold); color: var(--navy); font: 700 1rem/30px var(--ff); display: grid; place-items: center } .sqo em .i { width: 18px; height: 18px }
+.sqo[aria-pressed=true], .sqp[aria-pressed=true] { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--gold) }
+.sqc, .sqv select { width: 100%; min-height: 56px; border-radius: 14px; background: var(--card); font: inherit; font-weight: 600; color: inherit; padding: 0 16px; text-align: start; border: 0 } .sqc[aria-pressed=true] { background: var(--gold); color: var(--navy) }
+.sqv label { grid-column: 1 / -1; position: relative } .sqv select { appearance: none; -webkit-appearance: none } .sqv option { background: #fff; color: var(--navy) } .f .sqv label .i { position: absolute; inset-inline-end: 16px; top: 17px; transform: rotate(90deg); pointer-events: none }
+.sqp { min-height: 186px; border-radius: 18px; background: var(--card); padding: 14px; display: flex; flex-direction: column; gap: 12px; text-align: start; font-weight: 600 } .sqp > span { flex: 1; display: grid; gap: 6px; width: 100% } .sqp u { background: color-mix(in srgb, var(--fg) 24%, transparent); border-radius: 7px } .sqp u:first-child { background: var(--gold) }
+.sqp .p-one { grid-template-rows: 3fr 1fr } .sqp .p-all { grid-template: 1.4fr 1fr 1fr / repeat(3, 1fr) } .sqp .p-all u:first-child { grid-column: 1 / -1 }
+.sqf { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px } .sqf .cta { width: auto; min-width: 200px }
+.sqs { position: fixed; z-index: 6; inset: auto 0 0; display: flex; align-items: center; gap: 12px; padding: 10px var(--side) calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line) }
+.sqs p { flex: 1; min-width: 92px; font-size: .875rem; line-height: 1.3 } .sqs p b { display: block; font-size: 1rem } .sqs ul { display: flex; gap: 7px } .sqs li { width: 46px; height: 60px } .sqs li img { width: 100%; height: 100%; border-radius: 9px; object-fit: cover; object-position: 50% 15%; display: block } .sqs li span { display: none } .sqs li.sq-no { border-radius: 9px; border: 2px dashed color-mix(in srgb, var(--fg) 34%, transparent) }
+/* the opening: the film first, the words near the thumb */
+#ask.opening .lead { margin: 10px 0 24px } #ask.opening .links { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 10px } .opening .links :is(a, button) { min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; text-decoration: underline; text-underline-offset: 4px }
+
+@media (max-width: 899px) {
+  .f[data-p=ask]:has(.opening) .film { height: 74vh; height: 74dvh } #ask.opening { min-height: 100vh; min-height: 100dvh; display: flex; align-items: flex-end; padding-block: 260px max(20px, env(safe-area-inset-bottom)) } .opening .mid { width: 100% }
+  .sqs .go { width: 76px; min-height: 58px; flex: none; justify-content: center; padding: 0; margin-inline-start: auto } .sqs .sq-off { display: none } .sqf .cta { display: none }
+  .f.light[data-p=ask]:not(:has(.opening)) .film { -webkit-mask-image: linear-gradient(#000 30%, transparent 64%); mask-image: linear-gradient(#000 30%, transparent 64%) } .f.light[data-p=ask]:has(.opening) .film { -webkit-mask-image: linear-gradient(#000 46%, transparent 76%); mask-image: linear-gradient(#000 46%, transparent 76%) }
+}
+@media (max-width: 599px) and (max-height: 780px) { .f[data-p=ask]:not(:has(.opening)) .film { height: 270px } #ask:not(.opening) { padding-top: 130px } }
+@media (max-width: 359px) { .sqg.six { grid-template-columns: 1fr 1fr } .sqs li:nth-child(n+4) { display: none } }
+@media (min-width: 600px) and (max-width: 899px) { .f[data-p=ask] .film { height: 460px } #ask { padding-top: 300px } .sqo { height: 170px } .sqf .cta { display: flex } .sqs .go { display: none } .sqs .sq-off { display: block } }
+
+/* ───── the home page made of the answers ───── */
+.because { display: flex; gap: 9px; align-items: flex-start; margin: 0 0 16px } .f .nx h2 + .because { margin-top: -8px } .nx .because, .f .nx p.because { color: inherit; opacity: .86; font-weight: 500 } .because .i { color: var(--acc); width: 20px; height: 20px; margin-top: 1px } .nx .cta.sq-one { grid-column: 1 / -1 }
+.f34.sp main > .sqn:not(.say, .sheet) { margin-top: 30px } .hd { display: flex; align-items: center; justify-content: space-between; gap: 12px } .sqn .small, .heard .small { margin-top: 0 }
+.sqt { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--card); border-radius: 15px; padding: 4px; margin-top: 10px } .sqt button { border-radius: 12px; font-weight: 600; min-height: 46px } .sqt [aria-pressed=true] { background: var(--gold); color: var(--navy) }
+.sql { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px } .sql .sqo, .addt { height: 168px } .sql .sqo small { display: block; font-weight: 400; font-size: .875rem; line-height: 1.3; margin-top: 3px } .sql em { inset-inline: 8px auto }
+.sql li:nth-child(3):last-child { grid-column: 1 / -1 } .moving .sqo { box-shadow: 0 0 0 2px var(--gold) } .addt { width: 100%; border-radius: 16px; border: 2px dashed color-mix(in srgb, var(--fg) 40%, transparent); font-weight: 600; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; text-align: center; padding: 0 12px }
+.says { font-size: 1.1875rem; line-height: 1.9; margin-top: 6px } .says a { font-weight: 700; color: var(--acc); text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; padding-block: 5px }
+.sp .talk { display: grid; gap: 9px } .sp .talk a > .i:first-child { color: var(--acc) }
+.sqd .whys { display: grid; gap: 8px; margin: 8px 0 14px } .sqd .whys li { display: flex; gap: 10px } .sqd .whys .i { color: #00797a } .f.dark .sqd .whys .i { color: var(--gold) }
+.sqa button, .addl button { width: 100%; min-height: 54px; display: flex; align-items: center; gap: 14px; text-align: start; font-weight: 600 } .sqa button + button, .addl button + button { border-top: 1px solid var(--line) } .addl { margin-top: 10px } .addl button { min-height: 68px } .addl img { width: 46px; height: 52px; border-radius: 9px; object-fit: cover; flex: none }
+.sqm { position: fixed; z-index: 20; inset: auto 16px calc(82px + env(safe-area-inset-bottom)); max-width: 420px; margin-inline: auto; background: var(--fg); color: var(--bg); border-radius: 14px; padding: 6px 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px } .sqm button { min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px }
+@media (min-width: 600px) and (max-width: 899px) { .sql { grid-template-columns: repeat(3, 1fr) } .sql li:nth-child(3):last-child { grid-column: auto } }
+
+@media (min-width: 900px) {
+  .f[data-p=ask] .film { height: 100vh; inset: 0 0 0 auto; width: 60vw; -webkit-mask-image: linear-gradient(90deg, transparent, #000 34%); mask-image: linear-gradient(90deg, transparent, #000 34%) } [dir=rtl] .f[data-p=ask] .film { inset: 0 auto 0 0; -webkit-mask-image: linear-gradient(-90deg, transparent, #000 34%); mask-image: linear-gradient(-90deg, transparent, #000 34%) }
+  .f[data-p=ask] main#ask { width: 50vw; min-width: 500px; max-width: 800px; min-height: 100vh; margin: 0; padding: 96px 0 40px clamp(40px, 5vw, 84px); display: flex; align-items: center } [dir=rtl] .f[data-p=ask] main#ask { padding: 96px clamp(40px, 5vw, 84px) 40px 0 } .mid { width: 100% }
+  #ask.opening h1 { font-size: clamp(3rem, 5vw, 4.5rem) } #ask h1.long { font-size: clamp(2.25rem, 3.4vw, 3.25rem) } .opening .cta { max-width: 400px } #ask .sqo { height: clamp(130px, 20vh, 190px) }
+  .sqs { inset: auto 28px 28px auto; display: block; width: 408px; border: 0; border-radius: 20px; padding: 16px 18px 18px } [dir=rtl] .sqs { inset: auto auto 28px 28px } .sqs .go { display: none } .sqs p { margin-bottom: 10px } .sqs ul { gap: 8px } .sqs li { width: 68px; height: auto; font-size: .8125rem; line-height: 1.2; text-align: center } .sqs li img { height: 84px; border-radius: 11px } .sqs li span { display: block; margin-top: 5px; overflow-wrap: anywhere; hyphens: auto } .sqs li.sq-no { height: 84px; border-radius: 11px }
+  .f.f34.sp[data-p=home] .film video { object-position: 50% var(--y, 20%) } .sp[data-p=home] main > section, .sp[data-p=home] .footd { max-width: none } .sp .nx { max-width: 520px }
+  .sql { grid-template-columns: repeat(3, 1fr) } .sql li:nth-child(3):last-child { grid-column: auto } .sql .sqo, .addt { height: 190px } .sqm { inset-block-end: 28px }
+}
+@media (min-width: 900px) and (max-width: 1150px) { .sqs { width: 250px } .sqs li:nth-child(n+4) { display: none } }
+x-html[data-scale="125"] .sqg.six, x-html[data-scale="150"] .sqg.six { grid-template-columns: 1fr 1fr } x-html[data-scale="150"] .sql { grid-template-columns: 1fr } x-html[data-scale] .sql li:only-child { grid-column: 1 / -1 }
+x-html.hc .sqo, x-html.hc .sqc, x-html.hc .sqp, x-html.hc .sqt { box-shadow: inset 0 0 0 2px var(--fg) } x-html.hc .sqo::after { background: rgba(0, 0, 0, .78) } x-html.hc :is(.sqh, .because) { opacity: 1; color: var(--fg) }
+@media (max-width: 359px) { .sqf { flex-wrap: wrap; gap: 0 16px } }

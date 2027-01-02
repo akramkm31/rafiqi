@@ -27,7 +27,7 @@ const scope = (css) => css
   .replace(/:root\b/g, "x-html")
   .replace(/(^|[\s,{}(>])html(?=[\s.:[,{)>])/g, "$1x-html")
   .replace(/(^|[\s,{}(>])body(?=[\s.:[,{)>])/g, "$1x-body");
-const css = await Promise.all(["page.css", "modes.css", "app.css"].map((f) => readFile(path.join(here, f), "utf8")));
+const css = await Promise.all(["page.css", "modes.css", "app.css", "space.css"].map((f) => readFile(path.join(here, f), "utf8")));
 const small = (await transform(scope(css.join("\n")), { loader: "css", minify: true, charset: "utf8", target: "es2021" })).code;
 
 await writeFile(path.join(src, "features/film/engine.js"), `/* Made by film/build.mjs. Change the files in film/, then run it again. */

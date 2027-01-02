@@ -1,3 +1,4 @@
+import { readSpace } from "@/features/space/rules";
 import type { Revision } from "@/features/revision/state";
 import { LANG_KEY, prepareStorage, readKept, writeKept } from "@/lib/keep";
 import type { FlowState, Lang, Prefs } from "@/lib/types";
@@ -30,7 +31,7 @@ export function loadFlow(): FlowState | undefined {
     // Profiles saved by an older version can lack the list fields, and every screen reads them as arrays.
     const list = (v: unknown) => (Array.isArray(v) ? (v as string[]) : []);
     const p = s.profile;
-    const profile = { ...p, seeking: list(p.seeking), offering: list(p.offering), access: list(p.access), accessPrefs: list(p.accessPrefs) };
+    const profile = { ...p, seeking: list(p.seeking), offering: list(p.offering), access: list(p.access), accessPrefs: list(p.accessPrefs), space: readSpace(p.space) };
     const flow: FlowState = { ...s, profile, messages: [], past: [], misses: s.misses ?? 0 };
     if (s.messages.length) saveFlow(flow); // kept by an older version
     return flow;

@@ -1,8 +1,8 @@
 import { FilmFirst } from "@/features/film/FilmFirst";
-import { App } from "@/features/assistant/components/App";
+import { SpaceApp } from "@/features/space/SpaceApp";
 
-export const metadata = { title: "Assistant — My Rafiqi" };
+export const metadata = { title: "Mon espace — My Rafiqi" };
 
 export default function Bienvenue() {
-  return <><FilmFirst page="home" /><App /></>;
+  return <><FilmFirst page="ask" /><SpaceApp /></>;
 }

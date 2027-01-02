@@ -49,6 +49,6 @@ if (APP.slot) {
   const m = $('main'), say = $('.say'); for (const e of [...m.children]) if (e !== say) e.remove();
   if (APP.title) { const h = $('h1'); h.textContent = APP.title; h.classList.add('long'); say.querySelectorAll('.lead, .segs').forEach(e => e.remove()); }
   m.insertAdjacentHTML('beforeend', '<div class="slotd"><slot></slot></div>'); $$('dialog').forEach(e => e.remove());
-} else $('main')?.insertAdjacentHTML('beforeend', '<div class="footd"><slot></slot></div>');
+} else if (p !== 'ask' && !$('.footd')) $('main')?.insertAdjacentHTML('beforeend', '<div class="footd"><slot></slot></div>');
 bar(); if (SOON.includes(p) && !APP.slot) markSoon();
 document.body.classList.add('ready'); roll();

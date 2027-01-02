@@ -21,6 +21,23 @@ export type StepId =
   | "recap"
   | "next";
 
+/** What the student told the assistant to build their home page, and what they changed there by hand. */
+export interface Space {
+  who?: string;
+  /** In order of importance. */
+  worry?: string[];
+  give?: string[];
+  evening?: string;
+  pace?: string;
+  pin?: string[];
+  out?: string[];
+  add?: string[];
+  /** "Show everything" or "show less", when it differs from `pace`. */
+  all?: boolean;
+  /** The film of the home page at the last visit: asked for before the scripts (film/FilmFirst.tsx). */
+  film?: string;
+}
+
 export interface Profile {
   language: Lang;
   name?: string;
@@ -42,6 +59,7 @@ export interface Profile {
   accessPrefs: string[]; // chosen help ids, applied to the UI immediately
   consent: boolean;
   next?: NextChoice;
+  space?: Space;
 }
 
 /** Assistant text is stored as a key + vars so it re-renders when the language changes. */

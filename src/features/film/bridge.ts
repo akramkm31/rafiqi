@@ -3,7 +3,7 @@ import { examId, revisionOf } from "@/features/revision/state";
 import { choices, isGranted, PURPOSES, type Purpose } from "@/lib/consents";
 import { readKept, setConsent, writeKept } from "@/lib/keep";
 import type { DashState, HubState } from "@/lib/storage";
-import type { Prefs } from "@/lib/types";
+import type { Prefs, Space } from "@/lib/types";
 
 /**
  * The pages of the film design read and write under a few names of their own. Each name is tied here to what the app
@@ -14,6 +14,21 @@ export interface Links {
   hub: HubState; setHub: (p: Partial<HubState>) => void;
   prefs: Prefs; setPrefs: (p: Partial<Prefs>) => void;
   look: Look; setLook: (l: Look) => void;
+  /** The student's own space (features/space): only the home page and its questions use it. */
+  space?: SpaceDraft; setSpace?: (d: SpaceDraft) => void;
+}
+export interface SpaceDraft {
+  space: Space;
+  city?: string;
+  /** The city comes from the student card: it is not asked. */
+  known?: boolean;
+  /** The question on the screen. */
+  at?: string;
+  /** The home page follows these answers. */
+  ready?: boolean;
+  /** The last answer was given, or the person goes in without answering. */
+  done?: boolean;
+  none?: boolean;
 }
 export type Look = "dark" | "light";
 
@@ -38,6 +53,7 @@ interface Card { a?: string; n?: string; p?: string }
 const isPlan = (e: { id: string }) => list<Module>(bag(TOOLS).grades).some((m) => examId(m.id) === e.id);
 
 const DOORS: Record<string, Door> = {
+  "rafiqi-preview-space": door<SpaceDraft>((l) => l.space ?? {}, (l, v) => l.setSpace?.(v)),
   "rafiqi-preview-dash": door<DashState>((l) => l.dash, (l, v) => l.setDash({ done: v.done, skipped: v.skipped })),
   "rafiqi-preview-a11y": door<{ scale?: Prefs["scale"]; hc?: boolean; dys?: boolean; rm?: boolean; mode?: Look }>(
     ({ prefs: p, look }) => ({ scale: p.scale, hc: p.contrast, dys: p.dyslexia, rm: p.reduceMotion, mode: look }),
